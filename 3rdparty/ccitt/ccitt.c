@@ -371,7 +371,8 @@ ccitt_lut_add(
  *
  * Must be called before any decode function.  Subsequent calls are no-ops.
  * Not thread-safe; callers must ensure serialization
- * (for example, call once at module initialization under a lock). */
+ * (for example, call once at module initialization under a lock).
+ */
 void
 ccitt_lut_init(void)
 {
@@ -576,7 +577,8 @@ ccitt_bitstream_exhausted(
  * Makeup codes accumulate; a terminating code (0-63) finalizes the run.
  *
  * Always returns 0.  On invalid or truncated input the remaining pixels
- * are filled with white (robust/lenient decoding). */
+ * are filled with white (robust/lenient decoding).
+ */
 static int
 ccitt_decode_1d_line(
     ccitt_bitstream_t *bs,
@@ -674,7 +676,8 @@ ccitt_decode_1d_line(
  * Returns:
  *   1: EOL found and consumed
  *   0: EOL not found (bitstream unchanged)
- *  -1: input exhausted                                                 */
+ *  -1: input exhausted
+ */
 static int
 ccitt_find_eol(
     ccitt_bitstream_t *bs,
@@ -745,7 +748,8 @@ ccitt_find_eol(
  *
  * Returns:
  *   1: EOL found and consumed
- *   0: EOL not found within maxbits (bitstream unchanged) */
+ *   0: EOL not found within maxbits (bitstream unchanged)
+ */
 static int
 ccitt_scan_to_eol(
     ccitt_bitstream_t *bs,
@@ -777,7 +781,8 @@ ccitt_scan_to_eol(
 /* Decode a single Huffman-coded run length (makeup + terminating).
  *
  * Uses the given lookup table (white or black).
- * Returns the run length (>= 0), or -1 on error. */
+ * Returns the run length (>= 0), or -1 on error.
+ */
 static ssize_t
 ccitt_decode_run(
     ccitt_bitstream_t *bs,
@@ -824,72 +829,67 @@ ccitt_decode_run(
 
 /**************************** CCITT 2D Line Decoder **************************/
 
-/* Find b1 and b2 on the reference line relative to position a0.
+/* Changing elements of a line for 2D decoding.
  *
- * b1: first changing element on the reference line strictly to the right of
- *     a0 whose color is opposite to a0_color.
- * b2: next changing element on the reference line to the right of b1.
- *
- * A changing element is a position where the pixel color differs from the
- * previous pixel (position 0 is implicitly preceded by white).
- *
- * b1 and/or b2 are set to rowlen when not found. */
-static void
-ccitt_find_b1b2(
-    const uint8_t *ref,
-    const ssize_t rowlen,
-    const ssize_t a0,
-    const int a0_color,
-    ssize_t *b1,
-    ssize_t *b2)
+ * chg[0] is 0, chg[1..n] are the positions of all color changes in order,
+ * including those of zero-length runs, and chg[n+1..n+CCITT_CHG_PAD] are
+ * rowlen.  Odd indices are changes to black, even indices to white.
+ * Like libtiff, zero-length runs are kept since they affect b1 and b2.
+ */
+
+#define CCITT_CHG_PAD 4
+
+/* Number of elements to allocate per changing element array. */
+#define CCITT_CHG_SIZE(rowlen) (2 * (rowlen) + 16)
+
+
+/* Allocate two changing element arrays, initialized to white lines. */
+static ssize_t*
+ccitt_changes_new(const ssize_t rowlen)
 {
-    ssize_t pos;
-    int ref_at_a0;
+    ssize_t *chg;
+    ssize_t i;
 
-    pos = (a0 < 0) ? 0 : a0 + 1;
-
-    if (pos >= rowlen) {
-        *b1 = rowlen;
-        *b2 = rowlen;
-        return;
+    if (rowlen > (PTRDIFF_MAX / (ssize_t)sizeof(ssize_t) - 32) / 4) {
+        return NULL;
     }
+    chg = (ssize_t *)malloc(
+        (size_t)(2 * CCITT_CHG_SIZE(rowlen)) * sizeof(ssize_t)
+    );
+    if (chg == NULL) {
+        return NULL;
+    }
+    chg[0] = 0;
+    for (i = 1; i <= CCITT_CHG_PAD; i++) {
+        chg[i] = rowlen;
+    }
+    return chg;
+}
 
-    /* Color of the reference line at position a0 (imaginary white
-     * if a0 < 0 or past end) */
-    ref_at_a0 = (a0 >= 0 && a0 < rowlen) ? (int)ref[a0] : 0;
 
-    if (ref_at_a0 == a0_color) {
-        /* Reference has same color as a0 at this position.
-         * Advance to the first pixel with opposite color. */
-        while (pos < rowlen && (int)ref[pos] == a0_color) {
-            pos++;
+/* Fill chg with the changing elements of a decoded line.
+   Return number of changing elements. */
+static ssize_t
+ccitt_line_changes(
+    const uint8_t *line,
+    const ssize_t rowlen,
+    ssize_t *chg)
+{
+    ssize_t n = 0;
+    ssize_t i;
+    uint8_t color = 0;
+
+    chg[0] = 0;
+    for (i = 0; i < rowlen; i++) {
+        if (line[i] != color) {
+            chg[++n] = i;
+            color ^= 1;
         }
     }
-    else {
-        /* Reference already has opposite color at a0's position.
-         * This opposite-color run started before a0, so its start is not
-         * to the right of a0.  Skip past this opposite-color run, then
-         * past the following same-color run, to find the next transition
-         * to opposite color. */
-        while (pos < rowlen && (int)ref[pos] != a0_color) {
-            pos++;
-        }
-        while (pos < rowlen && (int)ref[pos] == a0_color) {
-            pos++;
-        }
+    for (i = 1; i <= CCITT_CHG_PAD; i++) {
+        chg[n + i] = rowlen;
     }
-
-    *b1 = pos;
-
-    /* b2: end of the run starting at b1 */
-    if (pos < rowlen) {
-        int b1_color = (int)ref[pos];
-        pos++;
-        while (pos < rowlen && (int)ref[pos] == b1_color) {
-            pos++;
-        }
-    }
-    *b2 = pos;
+    return n;
 }
 
 
@@ -897,33 +897,57 @@ ccitt_find_b1b2(
  *
  * Implements ITU-T T.4 Table 4: Pass, Horizontal, and Vertical (V0, VR1-3,
  * VL1-3) modes.  Used by both Group 3 2D and Group 4 decoders.
- * Writes byte-per-pixel output (0=white, 1=black) to dst.
+ * b1 and b2 are tracked as in libtiff's EXPAND2D.
+ * Writes byte-per-pixel output (0=white, 1=black) to dst and the
+ * changing elements of the line to cur.
  *
- * Returns 0 on success, negative on error. */
+ * Returns 0 on success, negative on error.
+ */
 static int
 ccitt_decode_2d_line(
     ccitt_bitstream_t *bs,
     uint8_t *dst,
-    const uint8_t *ref,
+    const ssize_t *ref,
+    const ssize_t nref,
+    ssize_t *cur,
+    ssize_t *ncur,
     const ssize_t rowlen)
 {
-    ssize_t a0 = -1;    /* imaginary white element before position 0 */
-    int a0_color = 0;    /* white */
+    const ssize_t jmax = nref + CCITT_CHG_PAD;
+    ssize_t a0 = 0;
+    ssize_t fill = 0;  /* start of pixels not yet written */
+    ssize_t n = 0;     /* number of changing elements in cur */
+    ssize_t j = 1;     /* index of b1 in ref */
+    ssize_t b1 = ref[1];
+    int ncodes = 0;
+    ssize_t i;
+
+/* append changing element at pos, writing pixels of current color */
+#define CCITT_EMIT(pos) do { \
+    ssize_t p_ = (pos); \
+    if (p_ > rowlen) p_ = rowlen; \
+    if (p_ < fill) p_ = fill; \
+    memset(dst + fill, (int)(n & 1), (size_t)(p_ - fill)); \
+    fill = p_; \
+    cur[++n] = p_; \
+} while (0)
+
+    cur[0] = 0;
 
     while (a0 < rowlen) {
-        ssize_t b1, b2;
-        ssize_t start;
         uint32_t bits;
         int skip;
         int mode;           /* 0=vertical, 1=horizontal, 2=pass */
         ssize_t voffset = 0;
 
-        ccitt_find_b1b2(ref, rowlen, a0, a0_color, &b1, &b2);
+        if (n > 2 * rowlen) {
+            return CCITT_VALUE_ERROR;  /* too many changing elements */
+        }
 
         /* Read up to 7 bits for 2D mode code (Table 4/T.4) */
         ccitt_bitstream_fill(bs, 7);
         if (bs->bits < 1) {
-            if (a0 < 0) {
+            if (ncodes == 0) {
                 /* exhausted before any row progress */
                 return CCITT_VALUE_ERROR;
             }
@@ -978,28 +1002,34 @@ ccitt_decode_2d_line(
             break;  /* truncated */
         }
         ccitt_bitstream_skip(bs, skip);
+        ncodes++;
 
-        start = (a0 < 0) ? 0 : a0;
+        if (mode != 1 && n > 0) {
+            /* advance b1 past a0, keeping its color opposite to a0 */
+            while (b1 <= a0 && b1 < rowlen) {
+                j = (j + 2 > jmax) ? jmax : j + 2;
+                b1 = ref[j];
+            }
+        }
 
         if (mode == 0) {
             /* Vertical mode: a1 = b1 + voffset */
             ssize_t a1 = b1 + voffset;
 
-            if (a1 < start) {
-                a1 = start;
+            if (a1 < a0) {
+                a1 = a0;
             }
-            if (a1 > rowlen) {
-                a1 = rowlen;
+            CCITT_EMIT(a1);
+            a0 = cur[n];
+            if (voffset < 0) {
+                if (j > 0) {
+                    j--;
+                }
             }
-            if (a1 > start) {
-                memset(
-                    dst + start,
-                    (uint8_t)a0_color,
-                    (size_t)(a1 - start)
-                );
+            else if (j < jmax) {
+                j++;
             }
-            a0 = a1;
-            a0_color ^= 1;
+            b1 = ref[j];
         }
         else if (mode == 1) {
             /* Horizontal mode: two 1D-coded runs */
@@ -1007,70 +1037,54 @@ ccitt_decode_2d_line(
             const uint16_t *lut1, *lut2;
 
             /* First run uses a0's color table */
-            lut1 = a0_color ? ccitt_lut_black : ccitt_lut_white;
+            lut1 = (n & 1) ? ccitt_lut_black : ccitt_lut_white;
             run1 = ccitt_decode_run(bs, lut1);
             if (run1 < 0) {
                 return CCITT_VALUE_ERROR;
             }
 
             /* Second run uses opposite color table */
-            lut2 = a0_color ? ccitt_lut_white : ccitt_lut_black;
+            lut2 = (n & 1) ? ccitt_lut_white : ccitt_lut_black;
             run2 = ccitt_decode_run(bs, lut2);
             if (run2 < 0) {
                 return CCITT_VALUE_ERROR;
             }
 
-            /* Fill first run with a0's color */
-            if (run1 > rowlen - start) {
-                run1 = rowlen - start;
-            }
-            if (run1 > 0) {
-                memset(
-                    dst + start,
-                    (uint8_t)a0_color,
-                    (size_t)run1
-                );
-            }
-            start += run1;
-
-            /* Fill second run with opposite color */
-            if (run2 > rowlen - start) {
-                run2 = rowlen - start;
-            }
-            if (run2 > 0) {
-                memset(
-                    dst + start,
-                    (uint8_t)(a0_color ^ 1),
-                    (size_t)run2
-                );
-            }
-
-            a0 = start + run2;
-            /* a0_color unchanged after two alternating runs */
+            a0 = (run1 > rowlen - a0) ? rowlen : a0 + run1;
+            CCITT_EMIT(a0);
+            a0 = (run2 > rowlen - a0) ? rowlen : a0 + run2;
+            CCITT_EMIT(a0);
         }
         else {
             /* Pass mode: advance a0 to b2, color unchanged */
-            ssize_t end = (b2 > rowlen) ? rowlen : b2;
+            ssize_t b2 = ref[(j + 1 > jmax) ? jmax : j + 1];
 
-            if (end > start) {
-                memset(
-                    dst + start,
-                    (uint8_t)a0_color,
-                    (size_t)(end - start)
-                );
+            if (b2 > a0) {
+                a0 = b2;
             }
-            a0 = end;
+            j = (j + 2 > jmax) ? jmax : j + 2;
+            b1 = ref[j];
         }
     }
 
-    /* Fill any remaining pixels with white */
-    if (a0 >= 0 && a0 < rowlen) {
-        memset(dst + a0, 0, (size_t)(rowlen - a0));
+    /* Pixels after a final pass mode keep the current color */
+    if (a0 > fill) {
+        CCITT_EMIT(a0);
     }
-    else if (a0 < 0) {
-        memset(dst, 0, (size_t)rowlen);
+    /* Fill any remaining pixels with white */
+    if (fill < rowlen) {
+        if (n & 1) {
+            CCITT_EMIT(fill);
+        }
+        CCITT_EMIT(rowlen);
     }
 
+#undef CCITT_EMIT
+
+    for (i = 1; i <= CCITT_CHG_PAD; i++) {
+        cur[n + i] = rowlen;
+    }
+    *ncur = n;
     return 0;
 }
 
@@ -1240,7 +1254,11 @@ ssize_t ccitt_fax3_decode_size(
     const int byte_align = (t4options & 4) ? 1 : 0;
     ssize_t nrows = 0;
     uint8_t *line = NULL;
-    uint8_t *refline = NULL;
+    ssize_t *chg = NULL;
+    ssize_t *refchg = NULL;
+    ssize_t *curchg = NULL;
+    ssize_t nref = 0;
+    ssize_t ncur = 0;
 
     if ((src == NULL) || (srcsize < 0) || (rowlen <= 0)) {
         return CCITT_VALUE_ERROR;
@@ -1256,11 +1274,13 @@ ssize_t ccitt_fax3_decode_size(
         return CCITT_MEMORY_ERROR;
     }
     if (twod) {
-        refline = (uint8_t *)calloc((size_t)rowlen, sizeof(uint8_t));
-        if (refline == NULL) {
+        chg = ccitt_changes_new(rowlen);
+        if (chg == NULL) {
             free(line);
             return CCITT_MEMORY_ERROR;
         }
+        refchg = chg;
+        curchg = chg + CCITT_CHG_SIZE(rowlen);
     }
 
     ccitt_bitstream_init(&bs, src, srcsize);
@@ -1286,14 +1306,28 @@ ssize_t ccitt_fax3_decode_size(
 
             if (tag) {
                 ret = ccitt_decode_1d_line(&bs, line, rowlen);
+                ncur = ccitt_line_changes(line, rowlen, curchg);
             }
             else {
-                ret = ccitt_decode_2d_line(&bs, line, refline, rowlen);
+                ret = ccitt_decode_2d_line(
+                    &bs,
+                    line,
+                    refchg,
+                    nref,
+                    curchg,
+                    &ncur,
+                    rowlen
+                );
             }
             if (ret < 0) {
                 break;
             }
-            memcpy(refline, line, (size_t)rowlen);
+            {
+                ssize_t *tmp = refchg;
+                refchg = curchg;
+                curchg = tmp;
+                nref = ncur;
+            }
         }
         else {
             ret = ccitt_decode_1d_line(&bs, line, rowlen);
@@ -1311,9 +1345,7 @@ ssize_t ccitt_fax3_decode_size(
     }
 
     free(line);
-    if (refline != NULL) {
-        free(refline);
-    }
+    free(chg);
 
     if (nrows < 1) {
         return CCITT_VALUE_ERROR;
@@ -1336,7 +1368,11 @@ ssize_t ccitt_fax3_decode(
     const int byte_align = (t4options & 4) ? 1 : 0;  /* bit 2: fill bits */
     ssize_t nrows;
     ssize_t row;
-    uint8_t *refline = NULL;
+    ssize_t *chg = NULL;
+    ssize_t *refchg = NULL;
+    ssize_t *curchg = NULL;
+    ssize_t nref = 0;
+    ssize_t ncur = 0;
 
     if (
         (src == NULL) || (srcsize < 0) || (dst == NULL) || (dstsize < 0)
@@ -1357,12 +1393,13 @@ ssize_t ccitt_fax3_decode(
     ccitt_bitstream_init(&bs, src, srcsize);
 
     if (twod) {
-        /* Allocate reference line buffer for 2D decoding.
-         * The first reference line is all white. */
-        refline = (uint8_t *)calloc((size_t)rowlen, sizeof(uint8_t));
-        if (refline == NULL) {
+        /* The first reference line is all white. */
+        chg = ccitt_changes_new(rowlen);
+        if (chg == NULL) {
             return CCITT_MEMORY_ERROR;
         }
+        refchg = chg;
+        curchg = chg + CCITT_CHG_SIZE(rowlen);
     }
 
     /* Skip initial EOL if present.  Some streams contain preamble data
@@ -1395,18 +1432,32 @@ ssize_t ccitt_fax3_decode(
 
             if (tag) {
                 ret = ccitt_decode_1d_line(&bs, line, rowlen);
+                ncur = ccitt_line_changes(line, rowlen, curchg);
             }
             else {
-                ret = ccitt_decode_2d_line(&bs, line, refline, rowlen);
+                ret = ccitt_decode_2d_line(
+                    &bs,
+                    line,
+                    refchg,
+                    nref,
+                    curchg,
+                    &ncur,
+                    rowlen
+                );
             }
 
             if (ret < 0) {
-                free(refline);
+                free(chg);
                 return (ssize_t)ret;
             }
 
             /* Current line becomes reference for the next line */
-            memcpy(refline, line, (size_t)rowlen);
+            {
+                ssize_t *tmp = refchg;
+                refchg = curchg;
+                curchg = tmp;
+                nref = ncur;
+            }
         }
         else {
             /* Pure 1D mode */
@@ -1421,9 +1472,7 @@ ssize_t ccitt_fax3_decode(
         ccitt_find_eol(&bs, byte_align);
     }
 
-    if (refline != NULL) {
-        free(refline);
-    }
+    free(chg);
 
     return row;
 }
@@ -1448,7 +1497,11 @@ ssize_t ccitt_fax4_decode_size(
     ccitt_bitstream_t bs;
     ssize_t nrows = 0;
     uint8_t *line = NULL;
-    uint8_t *refline = NULL;
+    ssize_t *chg = NULL;
+    ssize_t *refchg;
+    ssize_t *curchg;
+    ssize_t nref = 0;
+    ssize_t ncur = 0;
 
     if ((src == NULL) || (srcsize < 0) || (rowlen <= 0)) {
         return CCITT_VALUE_ERROR;
@@ -1463,25 +1516,39 @@ ssize_t ccitt_fax4_decode_size(
     if (line == NULL) {
         return CCITT_MEMORY_ERROR;
     }
-    refline = (uint8_t *)calloc((size_t)rowlen, sizeof(uint8_t));
-    if (refline == NULL) {
+    chg = ccitt_changes_new(rowlen);
+    if (chg == NULL) {
         free(line);
         return CCITT_MEMORY_ERROR;
     }
+    refchg = chg;
+    curchg = chg + CCITT_CHG_SIZE(rowlen);
 
     ccitt_bitstream_init(&bs, src, srcsize);
 
     for (;;) {
-        int ret = ccitt_decode_2d_line(&bs, line, refline, rowlen);
+        ssize_t *tmp;
+        int ret = ccitt_decode_2d_line(
+            &bs,
+            line,
+            refchg,
+            nref,
+            curchg,
+            &ncur,
+            rowlen
+        );
         if (ret < 0) {
             break;  /* EOFB or invalid data */
         }
         nrows++;
-        memcpy(refline, line, (size_t)rowlen);
+        tmp = refchg;
+        refchg = curchg;
+        curchg = tmp;
+        nref = ncur;
     }
 
     free(line);
-    free(refline);
+    free(chg);
 
     if (nrows < 1) {
         return CCITT_VALUE_ERROR;
@@ -1507,7 +1574,11 @@ ssize_t ccitt_fax4_decode(
     ccitt_bitstream_t bs;
     ssize_t nrows;
     ssize_t row;
-    uint8_t *refline;
+    ssize_t *chg;
+    ssize_t *refchg;
+    ssize_t *curchg;
+    ssize_t nref = 0;
+    ssize_t ncur = 0;
 
     if (
         (src == NULL) || (srcsize < 0) || (dst == NULL) || (dstsize < 0)
@@ -1526,22 +1597,33 @@ ssize_t ccitt_fax4_decode(
     }
 
     /* Reference line starts as all white */
-    refline = (uint8_t *)calloc((size_t)rowlen, sizeof(uint8_t));
-    if (refline == NULL) {
+    chg = ccitt_changes_new(rowlen);
+    if (chg == NULL) {
         return CCITT_MEMORY_ERROR;
     }
+    refchg = chg;
+    curchg = chg + CCITT_CHG_SIZE(rowlen);
 
     ccitt_bitstream_init(&bs, src, srcsize);
 
     for (row = 0; row < nrows; row++) {
         uint8_t *line = dst + row * rowlen;
+        ssize_t *tmp;
         int ret;
 
         if (ccitt_bitstream_exhausted(&bs)) {
             break;
         }
 
-        ret = ccitt_decode_2d_line(&bs, line, refline, rowlen);
+        ret = ccitt_decode_2d_line(
+            &bs,
+            line,
+            refchg,
+            nref,
+            curchg,
+            &ncur,
+            rowlen
+        );
         if (ret < 0) {
             /* Check for EOFB (two consecutive EOL codes = 24 zero-bits
              * followed by two 1-bits, but the 2D decoder may have already
@@ -1553,14 +1635,17 @@ ssize_t ccitt_fax4_decode(
                 memset(line, 0, (size_t)remaining);
                 break;
             }
-            free(refline);
+            free(chg);
             return (ssize_t)ret;
         }
 
         /* Current line becomes reference for the next line */
-        memcpy(refline, line, (size_t)rowlen);
+        tmp = refchg;
+        refchg = curchg;
+        curchg = tmp;
+        nref = ncur;
     }
 
-    free(refline);
+    free(chg);
     return row;
 }
