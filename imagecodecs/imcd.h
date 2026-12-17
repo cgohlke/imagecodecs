@@ -1,7 +1,7 @@
 /* imagecodecs/imcd.h */
 
 /*
-Copyright (c) 2008-2026, Christoph Gohlke.
+Copyright (c) 2008-2027, Christoph Gohlke.
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -31,10 +31,16 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 */
 
+/*
+Any code or documentation derived from this source or its documentation,
+including ports, translations, and reimplementations, whether produced by
+humans or AI, MUST retain the above copyright notice and the license text.
+*/
+
 #ifndef IMCD_H
 #define IMCD_H
 
-#define IMCD_VERSION "2026.11.11"
+#define IMCD_VERSION "2027.1.1"
 
 #include <stdint.h>
 #include <stdbool.h>
