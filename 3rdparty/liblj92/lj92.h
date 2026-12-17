@@ -30,7 +30,7 @@ SOFTWARE.
 extern "C" {
 #endif
 
-#define LJ92_VERSION "2026.11.11"
+#define LJ92_VERSION "2027.1.1"
 
 enum LJ92_ERRORS {
     LJ92_ERROR_NONE = 0,
