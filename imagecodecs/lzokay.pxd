@@ -17,8 +17,8 @@ cdef extern from 'lzokay/lzokay-c.h' nogil:
         EResult_InputNotConsumed
 
     lzokay_EResult lzokay_decompress(
-        const uint8_t* src,
+        const uint8_t *src,
         size_t src_size,
-        uint8_t* output,
-        size_t* output_len
+        uint8_t *output,
+        size_t *output_len,
     )
