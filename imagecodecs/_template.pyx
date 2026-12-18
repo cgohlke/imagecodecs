@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2018-2026, Christoph Gohlke
+# Copyright (c) 2018-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """TEMPLATE codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,17 +47,27 @@ from templatelib cimport *
 
 
 class TEMPLATE:
-    """TEMPLATE codec constants."""
+    """TEMPLATE codec title.
+
+    TEMPLATE codec description ...
+
+    Implemented using the `template`_ library.
+
+    Specified in ...
+
+    See also :py:class:`CODEC`.
+
+    """
 
     available = True
 
 
 class TemplateError(RuntimeError):
-    """TEMPLATE codec exceptions."""
+    """TEMPLATE codec exception."""
 
 
 def template_version():
-    """Return templatelib library version string."""
+    """Return templatelib library version."""
     return 'templatelib n/a'
 
 
@@ -90,7 +104,6 @@ def template_info(
     data,
     /,
     index=None,
-
 ):
     """Return information about TEMPLATE encoded data (not implemented)."""
     raise NotImplementedError('template_info')
