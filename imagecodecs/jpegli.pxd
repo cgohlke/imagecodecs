@@ -47,16 +47,16 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
     int C_MAX_BLOCKS_IN_MCU
     int D_MAX_BLOCKS_IN_MCU
 
-    ctypedef JSAMPLE* JSAMPROW
-    ctypedef JSAMPROW* JSAMPARRAY
-    ctypedef JSAMPARRAY* JSAMPIMAGE
+    ctypedef JSAMPLE *JSAMPROW
+    ctypedef JSAMPROW *JSAMPARRAY
+    ctypedef JSAMPARRAY *JSAMPIMAGE
 
     ctypedef JCOEF[64] JBLOCK  # DCTSIZE2
-    ctypedef JBLOCK* JBLOCKROW
-    ctypedef JBLOCKROW* JBLOCKARRAY
-    ctypedef JBLOCKARRAY* JBLOCKIMAGE
+    ctypedef JBLOCK *JBLOCKROW
+    ctypedef JBLOCKROW *JBLOCKARRAY
+    ctypedef JBLOCKARRAY *JBLOCKIMAGE
 
-    ctypedef JCOEF* JCOEFPTR
+    ctypedef JCOEF *JCOEFPTR
 
     ctypedef struct JQUANT_TBL:
         UINT16[64] quantval  # DCTSIZE2
@@ -87,8 +87,8 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int MCU_sample_width
         int last_col_width
         int last_row_height
-        JQUANT_TBL* quant_table
-        void* dct_table
+        JQUANT_TBL *quant_table
+        void *dct_table
 
     ctypedef struct jpeg_scan_info:
         int comps_in_scan
@@ -98,14 +98,14 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int Ah
         int Al
 
-    ctypedef jpeg_marker_struct* jpeg_saved_marker_ptr
+    ctypedef jpeg_marker_struct *jpeg_saved_marker_ptr
 
     struct jpeg_marker_struct:
         jpeg_saved_marker_ptr next
         UINT8 marker
         unsigned int original_length
         unsigned int data_length
-        JOCTET* data
+        JOCTET *data
 
     int JCS_EXTENSIONS
     int JCS_ALPHA_EXTENSIONS
@@ -144,27 +144,27 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
 
     struct jpeg_common_struct:
         # jpeg_common_fields
-        jpeg_error_mgr* err
-        jpeg_memory_mgr* mem
-        jpeg_progress_mgr* progress
-        void* client_data
+        jpeg_error_mgr *err
+        jpeg_memory_mgr *mem
+        jpeg_progress_mgr *progress
+        void *client_data
         boolean is_decompressor
         int global_state
 
-    ctypedef jpeg_common_struct* j_common_ptr
-    ctypedef jpeg_compress_struct* j_compress_ptr
-    ctypedef jpeg_decompress_struct* j_decompress_ptr
+    ctypedef jpeg_common_struct *j_common_ptr
+    ctypedef jpeg_compress_struct *j_compress_ptr
+    ctypedef jpeg_decompress_struct *j_decompress_ptr
 
     struct jpeg_compress_struct:
         # jpeg_common_fields
-        jpeg_error_mgr* err
-        jpeg_memory_mgr* mem
-        jpeg_progress_mgr* progress
-        void* client_data
+        jpeg_error_mgr *err
+        jpeg_memory_mgr *mem
+        jpeg_progress_mgr *progress
+        void *client_data
         boolean is_decompressor
         int global_state
 
-        jpeg_destination_mgr* dest
+        jpeg_destination_mgr *dest
         JDIMENSION image_width
         JDIMENSION image_height
         int input_components
@@ -173,15 +173,15 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int data_precision
         int num_components
         J_COLOR_SPACE jpeg_color_space
-        jpeg_component_info* comp_info
-        (JQUANT_TBL*)[4] quant_tbl_ptrs  # NUM_QUANT_TBLS
-        (JHUFF_TBL*)[4] dc_huff_tbl_ptrs  # NUM_HUFF_TBLS
-        (JHUFF_TBL*)[4] ac_huff_tbl_ptrs  # NUM_HUFF_TBLS
+        jpeg_component_info *comp_info
+        (JQUANT_TBL *)[4] quant_tbl_ptrs  # NUM_QUANT_TBLS
+        (JHUFF_TBL *)[4] dc_huff_tbl_ptrs  # NUM_HUFF_TBLS
+        (JHUFF_TBL *)[4] ac_huff_tbl_ptrs  # NUM_HUFF_TBLS
         UINT8[16] arith_dc_L  # NUM_ARITH_TBLS
         UINT8[16] arith_dc_U  # NUM_ARITH_TBLS
         UINT8[16] arith_ac_K  # NUM_ARITH_TBLS
         int num_scans
-        const jpeg_scan_info* scan_info
+        const jpeg_scan_info *scan_info
         boolean raw_data_in
         boolean arith_code
         boolean optimize_coding
@@ -203,7 +203,7 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int max_v_samp_factor
         JDIMENSION total_iMCU_rows
         int comps_in_scan
-        (jpeg_component_info*)[4] cur_comp_info  # MAX_COMPS_IN_SCAN
+        (jpeg_component_info *)[4] cur_comp_info  # MAX_COMPS_IN_SCAN
         JDIMENSION MCUs_per_row
         JDIMENSION MCU_rows_in_scan
         int blocks_in_MCU
@@ -212,20 +212,20 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int Se
         int Ah
         int Al
-        jpeg_comp_master* master
-        jpeg_scan_info* script_space
+        jpeg_comp_master *master
+        jpeg_scan_info *script_space
         int script_space_size
 
     struct jpeg_decompress_struct:
         # jpeg_common_fields
-        jpeg_error_mgr* err
-        jpeg_memory_mgr* mem
-        jpeg_progress_mgr* progress
-        void* client_data
+        jpeg_error_mgr *err
+        jpeg_memory_mgr *mem
+        jpeg_progress_mgr *progress
+        void *client_data
         boolean is_decompressor
         int global_state
 
-        jpeg_source_mgr* src
+        jpeg_source_mgr *src
         JDIMENSION image_width
         JDIMENSION image_height
         int num_components
@@ -259,11 +259,11 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int output_scan_number
         JDIMENSION output_iMCU_row
         int (*coef_bits)[64]  # DCTSIZE2
-        (JQUANT_TBL*)[4] quant_tbl_ptrs  # NUM_QUANT_TBLS
-        (JHUFF_TBL*)[4] dc_huff_tbl_ptrs  # NUM_HUFF_TBLS
-        (JHUFF_TBL*)[4] ac_huff_tbl_ptrs  # NUM_HUFF_TBLS
+        (JQUANT_TBL *)[4] quant_tbl_ptrs  # NUM_QUANT_TBLS
+        (JHUFF_TBL *)[4] dc_huff_tbl_ptrs  # NUM_HUFF_TBLS
+        (JHUFF_TBL *)[4] ac_huff_tbl_ptrs  # NUM_HUFF_TBLS
         int data_precision
-        jpeg_component_info* comp_info
+        jpeg_component_info *comp_info
         boolean progressive_mode
         boolean arith_code
         UINT8[16] arith_dc_L  # NUM_ARITH_TBLS
@@ -284,9 +284,9 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int max_v_samp_factor
         int min_DCT_scaled_size
         JDIMENSION total_iMCU_rows
-        JSAMPLE* sample_range_limit
+        JSAMPLE *sample_range_limit
         int comps_in_scan
-        (jpeg_component_info*)[4] cur_comp_info  # MAX_COMPS_IN_SCAN
+        (jpeg_component_info *)[4] cur_comp_info  # MAX_COMPS_IN_SCAN
         JDIMENSION MCUs_per_row
         JDIMENSION MCU_rows_in_scan
         int blocks_in_MCU
@@ -296,7 +296,7 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int Ah
         int Al
         int unread_marker
-        jpeg_decomp_master* master
+        jpeg_decomp_master *master
 
     int JMSG_STR_PARM_MAX
     int JMSG_LENGTH_MAX
@@ -307,40 +307,40 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
 
     struct jpeg_error_mgr:
         void (*error_exit)(
-            j_common_ptr cinfo
+            j_common_ptr cinfo,
         ) nogil
 
         void (*emit_message)(
             j_common_ptr cinfo,
-            int msg_level
+            int msg_level,
         ) nogil
 
         void (*output_message)(
-            j_common_ptr cinfo
+            j_common_ptr cinfo,
         ) nogil
 
         void (*format_message)(
             j_common_ptr cinfo,
-            char* buffer
+            char *buffer,
         ) nogil
 
         void (*reset_error_mgr)(
-            j_common_ptr cinfo
+            j_common_ptr cinfo,
         ) nogil
 
         int msg_code
         _msg_parm msg_parm
         int trace_level
         long num_warnings
-        const char** jpeg_message_table
+        const char **jpeg_message_table
         int last_jpeg_message
-        const char** addon_message_table
+        const char **addon_message_table
         int first_addon_message
         int last_addon_message
 
     struct jpeg_progress_mgr:
         void (*progress_monitor)(
-            j_common_ptr cinfo
+            j_common_ptr cinfo,
         ) nogil
 
         long pass_counter
@@ -349,53 +349,53 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         int total_passes
 
     struct jpeg_destination_mgr:
-        JOCTET* next_output_byte
+        JOCTET *next_output_byte
         size_t free_in_buffer
 
         void (*init_destination)(
-            j_compress_ptr cinfo
+            j_compress_ptr cinfo,
         ) nogil
 
         boolean (*empty_output_buffer)(
-            j_compress_ptr cinfo
+            j_compress_ptr cinfo,
         ) nogil
 
         void (*term_destination)(
-            j_compress_ptr cinfo
+            j_compress_ptr cinfo,
         ) nogil
 
     struct jpeg_source_mgr:
-        const JOCTET* next_input_byte
+        const JOCTET *next_input_byte
         size_t bytes_in_buffer
 
         void (*init_source)(
-            j_decompress_ptr cinfo
+            j_decompress_ptr cinfo,
         ) nogil
 
         boolean (*fill_input_buffer)(
-            j_decompress_ptr cinfo
+            j_decompress_ptr cinfo,
         ) nogil
 
         void (*skip_input_data)(
             j_decompress_ptr cinfo,
-            long num_bytes
+            long num_bytes,
         ) nogil
 
         boolean (*resync_to_restart)(
             j_decompress_ptr cinfo,
-            int desired
+            int desired,
         ) nogil
 
         void (*term_source)(
-            j_decompress_ptr cinfo
+            j_decompress_ptr cinfo,
         ) nogil
 
     int JPOOL_PERMANENT
     int JPOOL_IMAGE
     int JPOOL_NUMPOOLS
 
-    ctypedef jvirt_sarray_control* jvirt_sarray_ptr
-    ctypedef jvirt_barray_control* jvirt_barray_ptr
+    ctypedef jvirt_sarray_control *jvirt_sarray_ptr
+    ctypedef jvirt_barray_control *jvirt_barray_ptr
 
     struct jpeg_memory_mgr:
         long dummy
@@ -413,7 +413,7 @@ cdef extern from 'jpegli/jpeglib.h' nogil:
         long dummy
 
     ctypedef boolean (*jpeg_marker_parser_method)(
-            j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     ) nogil
 
     int JPEG_SUSPENDED
@@ -445,177 +445,177 @@ cdef extern from 'jpegli/lib/jpegli/types.h' nogil:
         JPEGLI_BIG_ENDIAN
 
     int jpegli_bytes_per_sample(
-        JpegliDataType data_type
+        JpegliDataType data_type,
     )
 
 
 cdef extern from 'jpegli/lib/jpegli/common.h' nogil:
 
-    jpeg_error_mgr* jpegli_std_error(
-        jpeg_error_mgr* err
+    jpeg_error_mgr *jpegli_std_error(
+        jpeg_error_mgr *err,
     )
 
     void jpegli_abort(
-        j_common_ptr cinfo
+        j_common_ptr cinfo,
     )
 
     void jpegli_destroy(
-        j_common_ptr cinfo
+        j_common_ptr cinfo,
     )
 
-    JQUANT_TBL* jpegli_alloc_quant_table(
-        j_common_ptr cinfo
+    JQUANT_TBL *jpegli_alloc_quant_table(
+        j_common_ptr cinfo,
     )
 
-    JHUFF_TBL* jpegli_alloc_huff_table(
-        j_common_ptr cinfo
+    JHUFF_TBL *jpegli_alloc_huff_table(
+        j_common_ptr cinfo,
     )
 
 
 cdef extern from 'jpegli/lib/jpegli/encode.h' nogil:
 
     void jpegli_create_compress(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     void jpegli_CreateCompress(
         j_compress_ptr cinfo,
         int version,
-        size_t structsize
+        size_t structsize,
     )
 
     void jpegli_stdio_dest(
         j_compress_ptr cinfo,
-        FILE* outfile
+        FILE *outfile,
     )
 
     void jpegli_mem_dest(
         j_compress_ptr cinfo,
-        unsigned char** outbuffer,
-        unsigned long* outsize
+        unsigned char **outbuffer,
+        unsigned long *outsize,
     )
 
     void jpegli_set_defaults(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     void jpegli_default_colorspace(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     void jpegli_set_colorspace(
         j_compress_ptr cinfo,
-        J_COLOR_SPACE colorspace
+        J_COLOR_SPACE colorspace,
     )
 
     void jpegli_set_quality(
         j_compress_ptr cinfo,
         int quality,
-        boolean force_baseline
+        boolean force_baseline,
     )
 
     void jpegli_set_linear_quality(
         j_compress_ptr cinfo,
         int scale_factor,
-        boolean force_baseline
+        boolean force_baseline,
     )
 
     int jpegli_quality_scaling(
-        int quality
+        int quality,
     )
 
     void jpegli_add_quant_table(
         j_compress_ptr cinfo,
         int which_tbl,
-        const unsigned int* basic_table,
+        const unsigned int *basic_table,
         int scale_factor,
-        boolean force_baseline
+        boolean force_baseline,
     )
 
     void jpegli_simple_progression(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     void jpegli_suppress_tables(
         j_compress_ptr cinfo,
-        boolean suppress
+        boolean suppress,
     )
 
     void jpegli_copy_critical_parameters(
         j_decompress_ptr srcinfo,
-        j_compress_ptr dstinfo
+        j_compress_ptr dstinfo,
     )
 
     void jpegli_write_m_header(
         j_compress_ptr cinfo,
         int marker,
-        unsigned int datalen
+        unsigned int datalen,
     )
 
     void jpegli_write_m_byte(
         j_compress_ptr cinfo,
-        int val
+        int val,
     )
 
     void jpegli_write_marker(
         j_compress_ptr cinfo,
         int marker,
-        const JOCTET* dataptr,
-        unsigned int datalen
+        const JOCTET *dataptr,
+        unsigned int datalen,
     )
 
     void jpegli_write_icc_profile(
         j_compress_ptr cinfo,
-        const JOCTET* icc_data_ptr,
-        unsigned int icc_data_len
+        const JOCTET *icc_data_ptr,
+        unsigned int icc_data_len,
     )
 
     void jpegli_start_compress(
         j_compress_ptr cinfo,
-        boolean write_all_tables
+        boolean write_all_tables,
     )
 
     void jpegli_write_tables(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     JDIMENSION jpegli_write_scanlines(
         j_compress_ptr cinfo,
         JSAMPARRAY scanlines,
-        JDIMENSION num_lines
+        JDIMENSION num_lines,
     )
 
     JDIMENSION jpegli_write_raw_data(
         j_compress_ptr cinfo,
         JSAMPIMAGE data,
-        JDIMENSION num_lines
+        JDIMENSION num_lines,
     )
 
     void jpegli_write_coefficients(
         j_compress_ptr cinfo,
-        jvirt_barray_ptr* coef_arrays
+        jvirt_barray_ptr *coef_arrays,
     )
 
     void jpegli_finish_compress(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     void jpegli_abort_compress(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     void jpegli_destroy_compress(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     void jpegli_set_distance(
         j_compress_ptr cinfo,
         float distance,
-        boolean force_baseline
+        boolean force_baseline,
     )
 
     float jpegli_quality_to_distance(
-        int quality
+        int quality,
     )
 
     void jpegli_set_psnr(
@@ -623,164 +623,164 @@ cdef extern from 'jpegli/lib/jpegli/encode.h' nogil:
         float psnr,
         float tolerance,
         float min_distance,
-        float max_distance
+        float max_distance,
     )
 
     void jpegli_set_xyb_mode(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
     void jpegli_set_cicp_transfer_function(
         j_compress_ptr cinfo,
-        int code
+        int code,
     )
 
     void jpegli_set_input_format(
         j_compress_ptr cinfo,
         JpegliDataType data_type,
-        JpegliEndianness endianness
+        JpegliEndianness endianness,
     )
 
     void jpegli_enable_adaptive_quantization(
         j_compress_ptr cinfo,
-        boolean value
+        boolean value,
     )
 
     void jpegli_set_progressive_level(
         j_compress_ptr cinfo,
-        int level
+        int level,
     )
 
     void jpegli_use_standard_quant_tables(
-        j_compress_ptr cinfo
+        j_compress_ptr cinfo,
     )
 
 
 cdef extern from 'jpegli/lib/jpegli/decode.h' nogil:
 
     void jpegli_create_decompress(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     void jpegli_CreateDecompress(
         j_decompress_ptr cinfo,
         int version,
-        size_t structsize
+        size_t structsize,
     )
 
     void jpegli_stdio_src(
         j_decompress_ptr cinfo,
-        FILE* infile
+        FILE *infile,
     )
 
     void jpegli_mem_src(
         j_decompress_ptr cinfo,
-        const unsigned char* inbuffer,
-        unsigned long insize
+        const unsigned char *inbuffer,
+        unsigned long insize,
     )
 
     int jpegli_read_header(
         j_decompress_ptr cinfo,
-        boolean require_image
+        boolean require_image,
     )
 
     boolean jpegli_start_decompress(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     JDIMENSION jpegli_read_scanlines(
         j_decompress_ptr cinfo,
         JSAMPARRAY scanlines,
-        JDIMENSION max_lines
+        JDIMENSION max_lines,
     )
 
     JDIMENSION jpegli_skip_scanlines(
         j_decompress_ptr cinfo,
-        JDIMENSION num_lines
+        JDIMENSION num_lines,
     )
 
     void jpegli_crop_scanline(
         j_decompress_ptr cinfo,
-        JDIMENSION* xoffset,
-        JDIMENSION* width
+        JDIMENSION *xoffset,
+        JDIMENSION *width,
     )
 
     boolean jpegli_finish_decompress(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     JDIMENSION jpegli_read_raw_data(
         j_decompress_ptr cinfo,
         JSAMPIMAGE data,
-        JDIMENSION max_lines
+        JDIMENSION max_lines,
     )
 
-    jvirt_barray_ptr* jpegli_read_coefficients(
-        j_decompress_ptr cinfo
+    jvirt_barray_ptr *jpegli_read_coefficients(
+        j_decompress_ptr cinfo,
     )
 
     boolean jpegli_has_multiple_scans(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     boolean jpegli_start_output(
         j_decompress_ptr cinfo,
-        int scan_number
+        int scan_number,
     )
 
     boolean jpegli_finish_output(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     boolean jpegli_input_complete(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     int jpegli_consume_input(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     void jpegli_calc_output_dimensions(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     void jpegli_save_markers(
         j_decompress_ptr cinfo,
         int marker_code,
-        unsigned int length_limit
+        unsigned int length_limit,
     )
 
     void jpegli_set_marker_processor(
         j_decompress_ptr cinfo,
         int marker_code,
-        jpeg_marker_parser_method routine
+        jpeg_marker_parser_method routine,
     )
 
     boolean jpegli_resync_to_restart(
         j_decompress_ptr cinfo,
-        int desired
+        int desired,
     )
 
     boolean jpegli_read_icc_profile(
         j_decompress_ptr cinfo,
-        JOCTET** icc_data_ptr,
-        unsigned int* icc_data_len
+        JOCTET **icc_data_ptr,
+        unsigned int *icc_data_len,
     )
 
     void jpegli_abort_decompress(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     void jpegli_destroy_decompress(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     void jpegli_new_colormap(
-        j_decompress_ptr cinfo
+        j_decompress_ptr cinfo,
     )
 
     void jpegli_set_output_format(
         j_decompress_ptr cinfo,
         JpegliDataType data_type,
-        JpegliEndianness endianness
+        JpegliEndianness endianness,
     )
