@@ -13,15 +13,16 @@ cdef extern from 'brotli/types.h' nogil:
     BROTLI_BOOL BROTLI_TRUE
     BROTLI_BOOL BROTLI_FALSE
 
-    ctypedef void* (*brotli_alloc_func)(
-        void* opaque,
-        size_t size
+    ctypedef void * (*brotli_alloc_func)(
+        void *opaque,
+        size_t size,
     ) nogil
 
     ctypedef void (*brotli_free_func)(
-        void* opaque,
-        void* address
+        void *opaque,
+        void *address,
     ) nogil
+
 
 cdef extern from 'brotli/decode.h' nogil:
 
@@ -42,90 +43,92 @@ cdef extern from 'brotli/decode.h' nogil:
         BROTLI_DECODER_PARAM_LARGE_WINDOW
 
     BROTLI_BOOL BrotliDecoderSetParameter(
-        BrotliDecoderState* state,
+        BrotliDecoderState *state,
         BrotliDecoderParameter param,
-        uint32_t value
+        uint32_t value,
     )
 
     ctypedef struct BrotliSharedDictionaryType:
         pass
 
     BROTLI_BOOL BrotliDecoderAttachDictionary(
-        BrotliDecoderState* state,
+        BrotliDecoderState *state,
         BrotliSharedDictionaryType type_,
         size_t data_size,
-        const uint8_t* data
+        const uint8_t *data,
     )
 
-    BrotliDecoderState* BrotliDecoderCreateInstance(
+    BrotliDecoderState *BrotliDecoderCreateInstance(
         brotli_alloc_func alloc_func,
         brotli_free_func free_func,
-        void* opaque
+        void *opaque,
     )
 
     void BrotliDecoderDestroyInstance(
-        BrotliDecoderState* state
+        BrotliDecoderState *state,
     )
 
     BrotliDecoderResult BrotliDecoderDecompress(
         size_t encoded_size,
-        const uint8_t* encoded_buffer,
-        size_t* decoded_size,
-        uint8_t* decoded_buffer
+        const uint8_t *encoded_buffer,
+        size_t *decoded_size,
+        uint8_t *decoded_buffer,
     )
 
     BrotliDecoderResult BrotliDecoderDecompressStream(
-        BrotliDecoderState* state,
-        size_t* available_in,
-        const uint8_t** next_in,
-        size_t* available_out,
-        uint8_t** next_out,
-        size_t* total_out
+        BrotliDecoderState *state,
+        size_t *available_in,
+        const uint8_t **next_in,
+        size_t *available_out,
+        uint8_t **next_out,
+        size_t *total_out,
     )
 
     BROTLI_BOOL BrotliDecoderHasMoreOutput(
-        const BrotliDecoderState* state
+        const BrotliDecoderState *state,
     )
 
-    const uint8_t* BrotliDecoderTakeOutput(
-        BrotliDecoderState* state,
-        size_t* size
+    const uint8_t *BrotliDecoderTakeOutput(
+        BrotliDecoderState *state,
+        size_t *size,
     )
 
     BROTLI_BOOL BrotliDecoderIsUsed(
-        const BrotliDecoderState* state
+        const BrotliDecoderState *state,
     )
 
     BROTLI_BOOL BrotliDecoderIsFinished(
-        const BrotliDecoderState* state
+        const BrotliDecoderState *state,
     )
 
     BrotliDecoderErrorCode BrotliDecoderGetErrorCode(
-        const BrotliDecoderState* state
+        const BrotliDecoderState *state,
     )
 
-    const char* BrotliDecoderErrorString(
-        BrotliDecoderErrorCode c
+    const char *BrotliDecoderErrorString(
+        BrotliDecoderErrorCode c,
     )
 
     uint32_t BrotliDecoderVersion()
 
     ctypedef void (*brotli_decoder_metadata_start_func)(
-        void* opaque,
-        size_t size
+        void *opaque,
+        size_t size,
     ) nogil
 
     ctypedef void (*brotli_decoder_metadata_chunk_func)(
-        void* opaque,
-        const uint8_t* data,
-        size_t size
+        void *opaque,
+        const uint8_t *data,
+        size_t size,
     ) nogil
 
     void BrotliDecoderSetMetadataCallbacks(
-        BrotliDecoderState* state,
+        BrotliDecoderState *state,
         brotli_decoder_metadata_start_func start_func,
-        brotli_decoder_metadata_chunk_func chunk_func, void* opaque
+        brotli_decoder_metadata_chunk_func chunk_func,
+        void *opaque,
     )
+
 
 cdef extern from 'brotli/encode.h' nogil:
 
@@ -168,45 +171,45 @@ cdef extern from 'brotli/encode.h' nogil:
         pass
 
     BROTLI_BOOL BrotliEncoderSetParameter(
-        BrotliEncoderState* state,
+        BrotliEncoderState *state,
         BrotliEncoderParameter param,
-        uint32_t value
+        uint32_t value,
     )
 
-    BrotliEncoderState* BrotliEncoderCreateInstance(
+    BrotliEncoderState *BrotliEncoderCreateInstance(
         brotli_alloc_func alloc_func,
         brotli_free_func free_func,
-        void* opaque
+        void *opaque,
     )
 
     void BrotliEncoderDestroyInstance(
-        BrotliEncoderState* state
+        BrotliEncoderState *state,
     )
 
     ctypedef struct BrotliEncoderPreparedDictionary:
         pass
 
-    BrotliEncoderPreparedDictionary* BrotliEncoderPrepareDictionary(
+    BrotliEncoderPreparedDictionary *BrotliEncoderPrepareDictionary(
         BrotliSharedDictionaryType type_,
         size_t data_size,
-        const uint8_t* data,
+        const uint8_t *data,
         int quality,
         brotli_alloc_func alloc_func,
         brotli_free_func free_func,
-        void* opaque
+        void *opaque,
     )
 
     void BrotliEncoderDestroyPreparedDictionary(
-        BrotliEncoderPreparedDictionary* dictionary
+        BrotliEncoderPreparedDictionary *dictionary,
     )
 
     BROTLI_BOOL BrotliEncoderAttachPreparedDictionary(
-        BrotliEncoderState* state,
-        const BrotliEncoderPreparedDictionary* dictionary
+        BrotliEncoderState *state,
+        const BrotliEncoderPreparedDictionary *dictionary,
     )
 
     size_t BrotliEncoderMaxCompressedSize(
-        size_t input_size
+        size_t input_size,
     )
 
     BROTLI_BOOL BrotliEncoderCompress(
@@ -214,42 +217,42 @@ cdef extern from 'brotli/encode.h' nogil:
         int lgwin,
         BrotliEncoderMode mode,
         size_t input_size,
-        const uint8_t* input_buffer,
-        size_t* encoded_size,
-        uint8_t* encoded_buffer
+        const uint8_t *input_buffer,
+        size_t *encoded_size,
+        uint8_t *encoded_buffer,
     )
 
     BROTLI_BOOL BrotliEncoderCompressStream(
-        BrotliEncoderState* state,
+        BrotliEncoderState *state,
         BrotliEncoderOperation op,
-        size_t* available_in,
-        const uint8_t** next_in,
-        size_t* available_out,
-        uint8_t** next_out,
-        size_t* total_out
+        size_t *available_in,
+        const uint8_t **next_in,
+        size_t *available_out,
+        uint8_t **next_out,
+        size_t *total_out,
     )
 
     BROTLI_BOOL BrotliEncoderIsFinished(
-        BrotliEncoderState* state
+        BrotliEncoderState *state,
     )
 
     BROTLI_BOOL BrotliEncoderHasMoreOutput(
-        BrotliEncoderState* state
+        BrotliEncoderState *state,
     )
 
-    const uint8_t* BrotliEncoderTakeOutput(
-        BrotliEncoderState* state,
-        size_t* size
+    const uint8_t *BrotliEncoderTakeOutput(
+        BrotliEncoderState *state,
+        size_t *size,
     )
 
     size_t BrotliEncoderEstimatePeakMemoryUsage(
         int quality,
         int lgwin,
-        size_t input_size
+        size_t input_size,
     )
 
     size_t BrotliEncoderGetPreparedDictionarySize(
-        const BrotliEncoderPreparedDictionary* dictionary
+        const BrotliEncoderPreparedDictionary *dictionary,
     )
 
     uint32_t BrotliEncoderVersion()
