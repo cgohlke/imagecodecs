@@ -17,7 +17,7 @@ cdef extern from 'libheif/heif.h' nogil:
 
     # libheif/heif_library.h
 
-    const char* heif_get_version()
+    const char *heif_get_version()
 
     uint32_t heif_get_version_number()
 
@@ -37,14 +37,14 @@ cdef extern from 'libheif/heif.h' nogil:
     ctypedef uint32_t heif_property_id
 
     void heif_string_release(
-        const char*
+        const char *,
     )
 
     ctypedef struct heif_init_params:
         int version
 
     heif_error heif_init(
-        heif_init_params*
+        heif_init_params *,
     )
 
     void heif_deinit()
@@ -56,29 +56,29 @@ cdef extern from 'libheif/heif.h' nogil:
     ctypedef struct heif_plugin_info:
         int version
         heif_plugin_type type_
-        const void* plugin
-        void* internal_handle
+        const void *plugin
+        void *internal_handle
 
     heif_error heif_load_plugin(
-        const char* filename,
-        heif_plugin_info** out_plugin
+        const char *filename,
+        heif_plugin_info **out_plugin,
     )
 
     heif_error heif_load_plugins(
-        const char* directory,
-        const heif_plugin_info** out_plugins,
-        int* out_nPluginsLoaded,
-        int output_array_size
+        const char *directory,
+        const heif_plugin_info **out_plugins,
+        int *out_nPluginsLoaded,
+        int output_array_size,
     )
 
     heif_error heif_unload_plugin(
-        const heif_plugin_info* plugin
+        const heif_plugin_info *plugin,
     )
 
-    const char** heif_get_plugin_directories()
+    const char **heif_get_plugin_directories()
 
     void heif_free_plugin_directories(
-        const char**
+        const char **,
     )
 
     ctypedef struct heif_decoder_plugin:
@@ -88,23 +88,23 @@ cdef extern from 'libheif/heif.h' nogil:
         pass
 
     heif_error heif_register_decoder_plugin(
-        const heif_decoder_plugin*
+        const heif_decoder_plugin *,
     )
 
     heif_error heif_register_encoder_plugin(
-        const heif_encoder_plugin*
+        const heif_encoder_plugin *,
     )
 
     heif_error heif_register_decoder(
-        heif_context* heif,
-        const heif_decoder_plugin*
+        heif_context *heif,
+        const heif_decoder_plugin *,
     )
 
     # libheif/heif_version.h
 
     int LIBHEIF_NUMERIC_VERSION
-    char* LIBHEIF_VERSION
-    char* LIBHEIF_PLUGIN_DIRECTORY
+    char *LIBHEIF_VERSION
+    char *LIBHEIF_PLUGIN_DIRECTORY
 
     # libheif/heif_error.h
 
@@ -208,7 +208,7 @@ cdef extern from 'libheif/heif.h' nogil:
     ctypedef struct heif_error:
         heif_error_code code
         heif_suberror_code subcode
-        const char* message
+        const char *message
 
     const heif_error heif_error_success
 
@@ -227,10 +227,10 @@ cdef extern from 'libheif/heif.h' nogil:
         heif_compression_mask
         heif_compression_HTJ2K
 
-    heif_context* heif_context_alloc()
+    heif_context *heif_context_alloc()
 
     void heif_context_free(
-        heif_context*
+        heif_context *,
     )
 
     ctypedef struct heif_reading_options:
@@ -246,131 +246,131 @@ cdef extern from 'libheif/heif.h' nogil:
         heif_reader_grow_status status
         uint64_t range_end
         int reader_error_code
-        const char* reader_error_msg
+        const char *reader_error_msg
 
     ctypedef struct heif_reader:
         int reader_api_version
         int64_t (*get_position)(
-            void* userdata
+            void *userdata,
         ) nogil
         int (*read)(
-            void* data,
+            void *data,
             size_t size,
-            void* userdata
+            void *userdata,
         ) nogil
         int (*seek)(
             int64_t position,
-            void* userdata
+            void *userdata,
         ) nogil
         heif_reader_grow_status (*wait_for_file_size)(
             int64_t target_size,
-            void* userdata
+            void *userdata,
         ) nogil
         heif_reader_range_request_result (*request_range)(
             uint64_t start_pos,
             uint64_t end_pos,
-            void* userdata
+            void *userdata,
         ) nogil
         void (*preload_range_hint)(
             uint64_t start_pos,
             uint64_t end_pos,
-            void* userdata
+            void *userdata,
         ) nogil
         void (*release_file_range)(
             uint64_t start_pos,
             uint64_t end_pos,
-            void* userdata
+            void *userdata,
         ) nogil
         void (*release_error_msg)(
-            const char* msg
+            const char *msg,
         ) nogil
 
     heif_error heif_context_read_from_file(
-        heif_context*,
-        const char* filename,
-        const heif_reading_options*
+        heif_context *,
+        const char *filename,
+        const heif_reading_options *,
     )
 
     heif_error heif_context_read_from_memory(
-        heif_context*,
-        const void* mem,
+        heif_context *,
+        const void *mem,
         size_t size,
-        const heif_reading_options*
+        const heif_reading_options *,
     )
 
     heif_error heif_context_read_from_memory_without_copy(
-        heif_context*,
-        const void* mem,
+        heif_context *,
+        const void *mem,
         size_t size,
-        const heif_reading_options*
+        const heif_reading_options *,
     )
 
     heif_error heif_context_read_from_reader(
-        heif_context*,
-        const heif_reader* reader,
-        void* userdata,
-        const heif_reading_options*
+        heif_context *,
+        const heif_reader *reader,
+        void *userdata,
+        const heif_reading_options *,
     )
 
     int heif_context_get_number_of_top_level_images(
-        heif_context* ctx
+        heif_context *ctx,
     )
 
     int heif_context_is_top_level_image_ID(
-        heif_context* ctx,
-        heif_item_id id
+        heif_context *ctx,
+        heif_item_id id,
     )
 
     int heif_context_get_list_of_top_level_image_IDs(
-        heif_context* ctx,
-        heif_item_id* ID_array,
-        int count
+        heif_context *ctx,
+        heif_item_id *ID_array,
+        int count,
     )
 
     heif_error heif_context_get_primary_image_ID(
-        heif_context* ctx,
-        heif_item_id* id
+        heif_context *ctx,
+        heif_item_id *id,
     )
 
     heif_error heif_context_get_primary_image_handle(
-        heif_context* ctx,
-        heif_image_handle**
+        heif_context *ctx,
+        heif_image_handle **,
     )
 
     heif_error heif_context_get_image_handle(
-        heif_context* ctx,
+        heif_context *ctx,
         heif_item_id id_,
-        heif_image_handle**
+        heif_image_handle **,
     )
 
     void heif_context_debug_dump_boxes_to_file(
-        heif_context* ctx,
-        int fd
+        heif_context *ctx,
+        int fd,
     )
 
     void heif_context_set_write_mini_format(
-        heif_context*,
-        int enable
+        heif_context *,
+        int enable,
     )
 
     heif_error heif_context_write_to_file(
-        heif_context*,
-        const char* filename
+        heif_context *,
+        const char *filename,
     )
 
     ctypedef struct heif_writer:
         int writer_api_version
         heif_error (*write)(
-            heif_context* ctx,
-            const void* data,
+            heif_context *ctx,
+            const void *data,
             size_t size,
-            void* userdata
+            void *userdata,
         ) nogil
 
     heif_error heif_context_write(
-        heif_context*,
-        heif_writer* writer,
-        void* userdata
+        heif_context *,
+        heif_writer *writer,
+        void *userdata,
     )
 
     # libheif/heif_image.h
@@ -420,137 +420,137 @@ cdef extern from 'libheif/heif.h' nogil:
         pass
 
     heif_colorspace heif_image_get_colorspace(
-        const heif_image*
+        const heif_image *,
     )
 
     heif_chroma heif_image_get_chroma_format(
-        const heif_image*
+        const heif_image *,
     )
 
     int heif_image_get_width(
-        const heif_image* img,
-        heif_channel channel
+        const heif_image *img,
+        heif_channel channel,
     )
 
     int heif_image_get_height(
-        const heif_image* img,
-        heif_channel channel
+        const heif_image *img,
+        heif_channel channel,
     )
 
     int heif_image_get_primary_width(
-        const heif_image* img
+        const heif_image *img,
     )
 
     int heif_image_get_primary_height(
-        const heif_image* img
+        const heif_image *img,
     )
 
     heif_error heif_image_crop(
-        heif_image* img,
+        heif_image *img,
         int left,
         int right,
         int top,
-        int bottom
+        int bottom,
     )
 
     heif_error heif_image_extract_area(
-        const heif_image*,
+        const heif_image *,
         uint32_t x0,
         uint32_t y0,
         uint32_t w,
         uint32_t h,
-        const heif_security_limits* limits,
-        heif_image** out_image
+        const heif_security_limits *limits,
+        heif_image **out_image,
     )
 
     int heif_image_get_bits_per_pixel(
-        const heif_image*,
-        heif_channel channel
+        const heif_image *,
+        heif_channel channel,
     )
 
     int heif_image_get_bits_per_pixel_range(
-        const heif_image*,
-        heif_channel channel
+        const heif_image *,
+        heif_channel channel,
     )
 
     int heif_image_has_channel(
-        const heif_image*,
-        heif_channel channel
+        const heif_image *,
+        heif_channel channel,
     )
 
-    const uint8_t* heif_image_get_plane_readonly(
-        const heif_image*,
+    const uint8_t *heif_image_get_plane_readonly(
+        const heif_image *,
         heif_channel channel,
-        int* out_stride
+        int *out_stride,
     )
 
-    uint8_t* heif_image_get_plane(
-        heif_image*,
+    uint8_t *heif_image_get_plane(
+        heif_image *,
         heif_channel channel,
-        int* out_stride
+        int *out_stride,
     )
 
-    const uint8_t* heif_image_get_plane_readonly2(
-        const heif_image*,
+    const uint8_t *heif_image_get_plane_readonly2(
+        const heif_image *,
         heif_channel channel,
-        size_t* out_stride
+        size_t *out_stride,
     )
 
-    uint8_t* heif_image_get_plane2(
-        heif_image*,
+    uint8_t *heif_image_get_plane2(
+        heif_image *,
         heif_channel channel,
-        size_t* out_stride
+        size_t *out_stride,
     )
 
     ctypedef struct heif_scaling_options:
         pass
 
     heif_error heif_image_scale_image(
-        const heif_image* input,
-        heif_image** output,
+        const heif_image *input,
+        heif_image **output,
         int width,
         int height,
-        const heif_scaling_options* options
+        const heif_scaling_options *options,
     )
 
     heif_error heif_image_extend_to_size_fill_with_zero(
-        heif_image* image,
+        heif_image *image,
         uint32_t width,
-        uint32_t height
+        uint32_t height,
     )
 
     int heif_image_get_decoding_warnings(
-        heif_image* image,
+        heif_image *image,
         int first_warning_idx,
-        heif_error* out_warnings,
-        int max_output_buffer_entries
+        heif_error *out_warnings,
+        int max_output_buffer_entries,
     )
 
     void heif_image_add_decoding_warning(
-        heif_image* image,
-        heif_error err
+        heif_image *image,
+        heif_error err,
     )
 
     void heif_image_release(
-        const heif_image*
+        const heif_image *,
     )
 
     void heif_image_get_pixel_aspect_ratio(
-        const heif_image*,
-        uint32_t* aspect_h,
-        uint32_t* aspect_v
+        const heif_image *,
+        uint32_t *aspect_h,
+        uint32_t *aspect_v,
     )
 
     void heif_image_set_pixel_aspect_ratio(
-        heif_image*,
+        heif_image *,
         uint32_t aspect_h,
-        uint32_t aspect_v
+        uint32_t aspect_v,
     )
 
     void heif_image_handle_set_pixel_aspect_ratio(
-        heif_image_handle*,
+        heif_image_handle *,
         uint32_t aspect_h,
-        uint32_t aspect_v
+        uint32_t aspect_v,
     )
 
     heif_error heif_image_create(
@@ -558,39 +558,39 @@ cdef extern from 'libheif/heif.h' nogil:
         int height,
         heif_colorspace colorspace,
         heif_chroma chroma,
-        heif_image** out_image
+        heif_image **out_image,
     )
 
     heif_error heif_image_add_plane(
-        heif_image* image,
-        heif_channel channel,
-        int width,
-        int height,
-        int bit_depth
-    )
-
-    heif_error heif_image_add_plane_safe(
-        heif_image* image,
+        heif_image *image,
         heif_channel channel,
         int width,
         int height,
         int bit_depth,
-        const heif_security_limits* limits
+    )
+
+    heif_error heif_image_add_plane_safe(
+        heif_image *image,
+        heif_channel channel,
+        int width,
+        int height,
+        int bit_depth,
+        const heif_security_limits *limits,
     )
 
     void heif_image_set_premultiplied_alpha(
-        heif_image* image,
-        int is_premultiplied_alpha
+        heif_image *image,
+        int is_premultiplied_alpha,
     )
 
     int heif_image_is_premultiplied_alpha(
-        heif_image* image
+        heif_image *image,
     )
 
     heif_error heif_image_extend_padding_to_size(
-        heif_image* image,
+        heif_image *image,
         int min_physical_width,
-        int min_physical_height
+        int min_physical_height,
     )
 
     # libheif/heif_color.h
@@ -609,8 +609,7 @@ cdef extern from 'libheif/heif.h' nogil:
 
     ctypedef struct heif_color_conversion_options:
         uint8_t version
-        heif_chroma_downsampling_algorithm \
-            preferred_chroma_downsampling_algorithm
+        heif_chroma_downsampling_algorithm preferred_chroma_downsampling_algorithm
         heif_chroma_upsampling_algorithm preferred_chroma_upsampling_algorithm
         uint8_t only_use_preferred_chroma_algorithm
 
@@ -631,19 +630,18 @@ cdef extern from 'libheif/heif.h' nogil:
         uint16_t checkerboard_square_size
 
     void heif_color_conversion_options_set_defaults(
-        heif_color_conversion_options*
+        heif_color_conversion_options *,
     )
 
-    heif_color_conversion_options_ext* \
-        heif_color_conversion_options_ext_alloc()
+    heif_color_conversion_options_ext *heif_color_conversion_options_ext_alloc()
 
     void heif_color_conversion_options_ext_copy(
-        heif_color_conversion_options_ext* dst,
-        const heif_color_conversion_options_ext* src
+        heif_color_conversion_options_ext *dst,
+        const heif_color_conversion_options_ext *src,
     )
 
     void heif_color_conversion_options_ext_free(
-        heif_color_conversion_options_ext*
+        heif_color_conversion_options_ext *,
     )
 
     enum heif_color_profile_type:
@@ -653,16 +651,16 @@ cdef extern from 'libheif/heif.h' nogil:
         heif_color_profile_type_prof
 
     heif_color_profile_type heif_image_handle_get_color_profile_type(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     size_t heif_image_handle_get_raw_color_profile_size(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     heif_error heif_image_handle_get_raw_color_profile(
-        const heif_image_handle* handle,
-        void* out_data
+        const heif_image_handle *handle,
+        void *out_data,
     )
 
     enum heif_color_primaries:
@@ -729,59 +727,59 @@ cdef extern from 'libheif/heif.h' nogil:
         float color_primary_white_y
 
     heif_error heif_nclx_color_profile_set_color_primaries(
-        heif_color_profile_nclx* nclx,
-        uint16_t cp
+        heif_color_profile_nclx *nclx,
+        uint16_t cp,
     )
 
     heif_error heif_nclx_color_profile_set_transfer_characteristics(
-        heif_color_profile_nclx* nclx,
-        uint16_t transfer_characteristics
+        heif_color_profile_nclx *nclx,
+        uint16_t transfer_characteristics,
     )
 
     heif_error heif_nclx_color_profile_set_matrix_coefficients(
-        heif_color_profile_nclx* nclx,
-        uint16_t matrix_coefficients
+        heif_color_profile_nclx *nclx,
+        uint16_t matrix_coefficients,
     )
 
     heif_error heif_image_handle_get_nclx_color_profile(
-        const heif_image_handle* handle,
-        heif_color_profile_nclx** out_data
+        const heif_image_handle *handle,
+        heif_color_profile_nclx **out_data,
     )
 
-    heif_color_profile_nclx* heif_nclx_color_profile_alloc()
+    heif_color_profile_nclx *heif_nclx_color_profile_alloc()
 
     void heif_nclx_color_profile_free(
-        heif_color_profile_nclx* nclx_profile
+        heif_color_profile_nclx *nclx_profile,
     )
 
     heif_color_profile_type heif_image_get_color_profile_type(
-        const heif_image* image
+        const heif_image *image,
     )
 
     size_t heif_image_get_raw_color_profile_size(
-        const heif_image* image
+        const heif_image *image,
     )
 
     heif_error heif_image_get_raw_color_profile(
-        const heif_image* image,
-        void* out_data
+        const heif_image *image,
+        void *out_data,
     )
 
     heif_error heif_image_get_nclx_color_profile(
-        const heif_image* image,
-        heif_color_profile_nclx** out_data
+        const heif_image *image,
+        heif_color_profile_nclx **out_data,
     )
 
     heif_error heif_image_set_raw_color_profile(
-        heif_image* image,
-        const char* profile_type_fourcc_string,
-        const void* profile_data,
-        const size_t profile_size
+        heif_image *image,
+        const char *profile_type_fourcc_string,
+        const void *profile_data,
+        const size_t profile_size,
     )
 
     heif_error heif_image_set_nclx_color_profile(
-        heif_image* image,
-        const heif_color_profile_nclx* color_profile
+        heif_image *image,
+        const heif_color_profile_nclx *color_profile,
     )
 
     ctypedef struct heif_content_light_level:
@@ -789,31 +787,31 @@ cdef extern from 'libheif/heif.h' nogil:
         uint16_t max_pic_average_light_level
 
     int heif_image_has_content_light_level(
-        const heif_image*
+        const heif_image *,
     )
 
     int heif_image_handle_has_content_light_level(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     void heif_image_get_content_light_level(
-        const heif_image*,
-        heif_content_light_level* out
+        const heif_image *,
+        heif_content_light_level *out,
     )
 
     int heif_image_handle_get_content_light_level(
-        const heif_image_handle*,
-        heif_content_light_level* out
+        const heif_image_handle *,
+        heif_content_light_level *out,
     )
 
     void heif_image_set_content_light_level(
-        const heif_image*,
-        const heif_content_light_level* in_
+        const heif_image *,
+        const heif_content_light_level *in_,
     )
 
     void heif_image_handle_set_content_light_level(
-        const heif_image_handle*,
-        const heif_content_light_level* in_
+        const heif_image_handle *,
+        const heif_content_light_level *in_,
     )
 
     ctypedef struct heif_mastering_display_colour_volume:
@@ -838,90 +836,90 @@ cdef extern from 'libheif/heif.h' nogil:
         uint16_t ambient_light_y
 
     int heif_image_has_mastering_display_colour_volume(
-        const heif_image*
+        const heif_image *,
     )
 
     int heif_image_handle_has_mastering_display_colour_volume(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     int heif_image_has_ambient_viewing_environment(
-        const heif_image*
+        const heif_image *,
     )
 
     int heif_image_handle_has_ambient_viewing_environment(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     int heif_image_get_ambient_viewing_environment(
-        const heif_image*,
-        heif_ambient_viewing_environment* out
+        const heif_image *,
+        heif_ambient_viewing_environment *out,
     )
 
     int heif_image_handle_get_ambient_viewing_environment(
-        const heif_image_handle*,
-        heif_ambient_viewing_environment* out
+        const heif_image_handle *,
+        heif_ambient_viewing_environment *out,
     )
 
     void heif_image_set_ambient_viewing_environment(
-        const heif_image*,
-        const heif_ambient_viewing_environment* in_
+        const heif_image *,
+        const heif_ambient_viewing_environment *in_,
     )
 
     void heif_image_handle_set_ambient_viewing_environment(
-        const heif_image_handle*,
-        const heif_ambient_viewing_environment* in_
+        const heif_image_handle *,
+        const heif_ambient_viewing_environment *in_,
     )
 
     int heif_image_has_nominal_diffuse_white_luminance(
-        const heif_image*
+        const heif_image *,
     )
 
     uint32_t heif_image_get_nominal_diffuse_white_luminance(
-        const heif_image*
+        const heif_image *,
     )
 
     void heif_image_set_nominal_diffuse_white_luminance(
-        const heif_image*,
-        uint32_t luminance
+        const heif_image *,
+        uint32_t luminance,
     )
 
     int heif_image_handle_has_nominal_diffuse_white_luminance(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     uint32_t heif_image_handle_get_nominal_diffuse_white_luminance(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     void heif_image_handle_set_nominal_diffuse_white_luminance(
-        const heif_image_handle*,
-        uint32_t luminance
+        const heif_image_handle *,
+        uint32_t luminance,
     )
 
     void heif_image_get_mastering_display_colour_volume(
-        const heif_image*,
-        heif_mastering_display_colour_volume* out
+        const heif_image *,
+        heif_mastering_display_colour_volume *out,
     )
 
     int heif_image_handle_get_mastering_display_colour_volume(
-        const heif_image_handle*,
-        heif_mastering_display_colour_volume* out
+        const heif_image_handle *,
+        heif_mastering_display_colour_volume *out,
     )
 
     void heif_image_set_mastering_display_colour_volume(
-        const heif_image*,
-        const heif_mastering_display_colour_volume* in_
+        const heif_image *,
+        const heif_mastering_display_colour_volume *in_,
     )
 
     void heif_image_handle_set_mastering_display_colour_volume(
-        const heif_image_handle*,
-        const heif_mastering_display_colour_volume* in_
+        const heif_image_handle *,
+        const heif_mastering_display_colour_volume *in_,
     )
 
     heif_error heif_mastering_display_colour_volume_decode(
-        const heif_mastering_display_colour_volume* in_,
-        heif_decoded_mastering_display_colour_volume* out
+        const heif_mastering_display_colour_volume *in_,
+        heif_decoded_mastering_display_colour_volume *out,
     )
 
     # libheif/heif_brands.h
@@ -929,44 +927,44 @@ cdef extern from 'libheif/heif.h' nogil:
     ctypedef uint32_t heif_brand2
 
     heif_brand2 heif_read_main_brand(
-        const uint8_t* data,
-        int len
+        const uint8_t *data,
+        int len,
     )
 
     heif_brand2 heif_read_minor_version_brand(
-        const uint8_t* data,
-        int len
+        const uint8_t *data,
+        int len,
     )
 
     heif_brand2 heif_fourcc_to_brand(
-        const char* brand_fourcc
+        const char *brand_fourcc,
     )
 
     void heif_brand_to_fourcc(
         heif_brand2 brand,
-        char* out_fourcc
+        char *out_fourcc,
     )
 
     int heif_has_compatible_brand(
-        const uint8_t* data,
+        const uint8_t *data,
         int len,
-        const char* brand_fourcc
+        const char *brand_fourcc,
     )
 
     heif_error heif_list_compatible_brands(
-        const uint8_t* data,
+        const uint8_t *data,
         int len,
-        heif_brand2** out_brands,
-        int* out_size
+        heif_brand2 **out_brands,
+        int *out_size,
     )
 
     void heif_free_list_of_compatible_brands(
-        heif_brand2* brands_list
+        heif_brand2 *brands_list,
     )
 
-    const char* heif_get_file_mime_type(
-        const uint8_t* data,
-        int len
+    const char *heif_get_file_mime_type(
+        const uint8_t *data,
+        int len,
     )
 
     enum heif_filetype_result:
@@ -976,18 +974,18 @@ cdef extern from 'libheif/heif.h' nogil:
         heif_filetype_maybe
 
     heif_filetype_result heif_check_filetype(
-        const uint8_t* data,
-        int len
+        const uint8_t *data,
+        int len,
     )
 
     heif_error heif_has_compatible_filetype(
-        const uint8_t* data,
-        int len
+        const uint8_t *data,
+        int len,
     )
 
     int heif_check_jpeg_filetype(
-        const uint8_t* data,
-        int len
+        const uint8_t *data,
+        int len,
     )
 
     enum heif_brand:
@@ -1012,8 +1010,8 @@ cdef extern from 'libheif/heif.h' nogil:
         heif_j2is
 
     heif_brand heif_main_brand(
-        const uint8_t* data,
-        int len
+        const uint8_t *data,
+        int len,
     )
 
     # libheif/heif_metadata.h
@@ -1027,107 +1025,107 @@ cdef extern from 'libheif/heif.h' nogil:
         heif_metadata_compression_brotli
 
     int heif_metadata_compression_method_supported(
-        heif_metadata_compression method
+        heif_metadata_compression method,
     )
 
     int heif_image_handle_get_number_of_metadata_blocks(
-        const heif_image_handle* handle,
-        const char* type_filter
+        const heif_image_handle *handle,
+        const char *type_filter,
     )
 
     int heif_image_handle_get_list_of_metadata_block_IDs(
-        const heif_image_handle* handle,
-        const char* type_filter,
-        heif_item_id* ids,
-        int count
+        const heif_image_handle *handle,
+        const char *type_filter,
+        heif_item_id *ids,
+        int count,
     )
 
-    const char* heif_image_handle_get_metadata_type(
-        const heif_image_handle* handle,
-        heif_item_id metadata_id
+    const char *heif_image_handle_get_metadata_type(
+        const heif_image_handle *handle,
+        heif_item_id metadata_id,
     )
 
-    const char* heif_image_handle_get_metadata_content_type(
-        const heif_image_handle* handle,
-        heif_item_id metadata_id
+    const char *heif_image_handle_get_metadata_content_type(
+        const heif_image_handle *handle,
+        heif_item_id metadata_id,
     )
 
     size_t heif_image_handle_get_metadata_size(
-        const heif_image_handle* handle,
-        heif_item_id metadata_id
+        const heif_image_handle *handle,
+        heif_item_id metadata_id,
     )
 
     heif_error heif_image_handle_get_metadata(
-        const heif_image_handle* handle,
+        const heif_image_handle *handle,
         heif_item_id metadata_id,
-        void* out_data
+        void *out_data,
     )
 
-    const char* heif_image_handle_get_metadata_item_uri_type(
-        const heif_image_handle* handle,
-        heif_item_id metadata_id
+    const char *heif_image_handle_get_metadata_item_uri_type(
+        const heif_image_handle *handle,
+        heif_item_id metadata_id,
     )
 
     heif_error heif_context_add_exif_metadata(
-        heif_context*,
-        const heif_image_handle* image_handle,
-        const void* data,
-        int size
+        heif_context *,
+        const heif_image_handle *image_handle,
+        const void *data,
+        int size,
     )
 
     heif_error heif_context_add_XMP_metadata(
-        heif_context*,
-        const heif_image_handle* image_handle,
-        const void* data,
-        int size
+        heif_context *,
+        const heif_image_handle *image_handle,
+        const void *data,
+        int size,
     )
 
     heif_error heif_context_add_XMP_metadata2(
-        heif_context*,
-        const heif_image_handle* image_handle,
-        const void* data,
+        heif_context *,
+        const heif_image_handle *image_handle,
+        const void *data,
         int size,
-        heif_metadata_compression compression
+        heif_metadata_compression compression,
     )
 
     heif_error heif_context_add_generic_metadata(
-        heif_context* ctx,
-        const heif_image_handle* image_handle,
-        const void* data,
+        heif_context *ctx,
+        const heif_image_handle *image_handle,
+        const void *data,
         int size,
-        const char* item_type,
-        const char* content_type
+        const char *item_type,
+        const char *content_type,
     )
 
     heif_error heif_context_add_generic_uri_metadata(
-        heif_context* ctx,
-        const heif_image_handle* image_handle,
-        const void* data,
+        heif_context *ctx,
+        const heif_image_handle *image_handle,
+        const void *data,
         int size,
-        const char* item_uri_type,
-        heif_item_id* out_item_id
+        const char *item_uri_type,
+        heif_item_id *out_item_id,
     )
 
     # libheif/heif_aux_images.h
 
     int heif_image_handle_has_depth_image(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     int heif_image_handle_get_number_of_depth_images(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     int heif_image_handle_get_list_of_depth_image_IDs(
-        const heif_image_handle* handle,
-        heif_item_id* ids,
-        int count
+        const heif_image_handle *handle,
+        heif_item_id *ids,
+        int count,
     )
 
     heif_error heif_image_handle_get_depth_image_handle(
-        const heif_image_handle* handle,
+        const heif_image_handle *handle,
         heif_item_id depth_image_id,
-        heif_image_handle** out_depth_handle
+        heif_image_handle **out_depth_handle,
     )
 
     enum heif_depth_representation_type:
@@ -1149,84 +1147,84 @@ cdef extern from 'libheif/heif.h' nogil:
         heif_depth_representation_type depth_representation_type
         uint32_t disparity_reference_view
         uint32_t depth_nonlinear_representation_model_size
-        uint8_t* depth_nonlinear_representation_model
+        uint8_t *depth_nonlinear_representation_model
 
     void heif_depth_representation_info_free(
-        const heif_depth_representation_info* info
+        const heif_depth_representation_info *info,
     )
 
     int heif_image_handle_get_depth_image_representation_info(
-        const heif_image_handle* handle,
+        const heif_image_handle *handle,
         heif_item_id depth_image_id,
-        const heif_depth_representation_info** out
+        const heif_depth_representation_info **out,
     )
 
     int heif_image_handle_get_number_of_thumbnails(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     int heif_image_handle_get_list_of_thumbnail_IDs(
-        const heif_image_handle* handle,
-        heif_item_id* ids,
-        int count
+        const heif_image_handle *handle,
+        heif_item_id *ids,
+        int count,
     )
 
     heif_error heif_image_handle_get_thumbnail(
-        const heif_image_handle* main_image_handle,
+        const heif_image_handle *main_image_handle,
         heif_item_id thumbnail_id,
-        heif_image_handle** out_thumbnail_handle
+        heif_image_handle **out_thumbnail_handle,
     )
 
     heif_error heif_context_encode_thumbnail(
-        heif_context*,
-        const heif_image* image,
-        const heif_image_handle* master_image_handle,
-        heif_encoder* encoder,
-        const heif_encoding_options* options,
+        heif_context *,
+        const heif_image *image,
+        const heif_image_handle *master_image_handle,
+        heif_encoder *encoder,
+        const heif_encoding_options *options,
         int bbox_size,
-        heif_image_handle** out_thumb_image_handle
+        heif_image_handle **out_thumb_image_handle,
     )
 
     heif_error heif_context_assign_thumbnail(
-        heif_context*,
-        const heif_image_handle* master_image,
-        const heif_image_handle* thumbnail_image
+        heif_context *,
+        const heif_image_handle *master_image,
+        const heif_image_handle *thumbnail_image,
     )
 
     # define LIBHEIF_AUX_IMAGE_FILTER_OMIT_ALPHA (1UL<<1)
     # define LIBHEIF_AUX_IMAGE_FILTER_OMIT_DEPTH (2UL<<1)
 
     int heif_image_handle_get_number_of_auxiliary_images(
-        const heif_image_handle* handle,
-        int aux_filter
+        const heif_image_handle *handle,
+        int aux_filter,
     )
 
     int heif_image_handle_get_list_of_auxiliary_image_IDs(
-        const heif_image_handle* handle,
+        const heif_image_handle *handle,
         int aux_filter,
-        heif_item_id* ids,
-        int count
+        heif_item_id *ids,
+        int count,
     )
 
     heif_error heif_image_handle_get_auxiliary_type(
-        const heif_image_handle* handle,
-        const char** out_type
+        const heif_image_handle *handle,
+        const char **out_type,
     )
 
     void heif_image_handle_release_auxiliary_type(
-        const heif_image_handle* handle,
-        const char** out_type
+        const heif_image_handle *handle,
+        const char **out_type,
     )
 
     heif_error heif_image_handle_get_auxiliary_image_handle(
-        const heif_image_handle* main_image_handle,
+        const heif_image_handle *main_image_handle,
         heif_item_id auxiliary_id,
-        heif_image_handle** out_auxiliary_handle
+        heif_image_handle **out_auxiliary_handle,
     )
 
     void heif_image_handle_free_auxiliary_types(
-        const heif_image_handle* handle,
-        const char** out_type
+        const heif_image_handle *handle,
+        const char **out_type,
     )
 
     # libheif/heif_entity_groups.h
@@ -1236,19 +1234,19 @@ cdef extern from 'libheif/heif.h' nogil:
     ctypedef struct heif_entity_group:
         heif_entity_group_id entity_group_id
         uint32_t entity_group_type
-        heif_item_id* entities
+        heif_item_id *entities
         uint32_t num_entities
 
-    heif_entity_group* heif_context_get_entity_groups(
-        const heif_context*,
+    heif_entity_group *heif_context_get_entity_groups(
+        const heif_context *,
         uint32_t type_filter,
         heif_item_id item_filter,
-        int* out_num_groups
+        int *out_num_groups,
     )
 
     void heif_entity_groups_release(
-        heif_entity_group*,
-        int num_groups
+        heif_entity_group *,
+        int num_groups,
     )
 
     # libheif/heif_security.h
@@ -1272,24 +1270,24 @@ cdef extern from 'libheif/heif.h' nogil:
         uint32_t max_number_of_file_brands
         uint32_t max_bad_pixels
         uint32_t max_iso23001_17_pixel_size_bytes
-        const heif_security_limits* parent
+        const heif_security_limits *parent
 
-    const heif_security_limits* heif_get_global_security_limits()
+    const heif_security_limits *heif_get_global_security_limits()
 
-    const heif_security_limits* heif_get_disabled_security_limits()
+    const heif_security_limits *heif_get_disabled_security_limits()
 
-    heif_security_limits* heif_context_get_security_limits(
-        const heif_context*
+    heif_security_limits *heif_context_get_security_limits(
+        const heif_context *,
     )
 
     heif_error heif_context_set_security_limits(
-        heif_context*,
-        const heif_security_limits*
+        heif_context *,
+        const heif_security_limits *,
     )
 
     void heif_context_set_maximum_image_size_limit(
-        heif_context* ctx,
-        int maximum_width
+        heif_context *ctx,
+        int maximum_width,
     )
 
     # libheif/heif_encoding.h
@@ -1304,77 +1302,77 @@ cdef extern from 'libheif/heif.h' nogil:
         pass
 
     int heif_have_encoder_for_format(
-        heif_compression_format format
+        heif_compression_format format,
     )
 
     int heif_get_encoder_descriptors(
         heif_compression_format format_filter,
-        const char* name_filter,
-        const heif_encoder_descriptor** out_encoders,
-        int count
+        const char *name_filter,
+        const heif_encoder_descriptor **out_encoders,
+        int count,
     )
 
-    const char* heif_encoder_descriptor_get_name(
-        const heif_encoder_descriptor*
+    const char *heif_encoder_descriptor_get_name(
+        const heif_encoder_descriptor *,
     )
 
-    const char* heif_encoder_descriptor_get_id_name(
-        const heif_encoder_descriptor*
+    const char *heif_encoder_descriptor_get_id_name(
+        const heif_encoder_descriptor *,
     )
 
     heif_compression_format heif_encoder_descriptor_get_compression_format(
-        const heif_encoder_descriptor*
+        const heif_encoder_descriptor *,
     )
 
     int heif_encoder_descriptor_supports_lossy_compression(
-        const heif_encoder_descriptor*
+        const heif_encoder_descriptor *,
     )
 
     int heif_encoder_descriptor_supports_lossless_compression(
-        const heif_encoder_descriptor*
+        const heif_encoder_descriptor *,
     )
 
     heif_error heif_context_get_encoder(
-        heif_context* context,
-        const heif_encoder_descriptor*,
-        heif_encoder** out_encoder
+        heif_context *context,
+        const heif_encoder_descriptor *,
+        heif_encoder **out_encoder,
     )
 
     heif_error heif_context_get_encoder_for_format(
-        heif_context* context,
+        heif_context *context,
         heif_compression_format format,
-        heif_encoder**
+        heif_encoder **,
     )
 
     void heif_encoder_release(
-        heif_encoder*
+        heif_encoder *,
     )
 
-    const char* heif_encoder_get_name(
-        const heif_encoder*
+    const char *heif_encoder_get_name(
+        const heif_encoder *,
     )
 
     heif_error heif_encoder_set_lossy_quality(
-        heif_encoder*,
-        int quality
+        heif_encoder *,
+        int quality,
     )
 
     heif_error heif_encoder_set_lossless(
-        heif_encoder*,
-        int enable
+        heif_encoder *,
+        int enable,
     )
 
     heif_error heif_encoder_set_logging_level(
-        heif_encoder*,
-        int level
+        heif_encoder *,
+        int level,
     )
 
-    const heif_encoder_parameter** heif_encoder_list_parameters(
-        heif_encoder*
+    const heif_encoder_parameter **heif_encoder_list_parameters(
+        heif_encoder *,
     )
 
-    const char* heif_encoder_parameter_get_name(
-        const heif_encoder_parameter*
+    const char *heif_encoder_parameter_get_name(
+        const heif_encoder_parameter *,
     )
 
     enum heif_encoder_parameter_type:
@@ -1383,109 +1381,109 @@ cdef extern from 'libheif/heif.h' nogil:
         heif_encoder_parameter_type_string
 
     heif_encoder_parameter_type heif_encoder_parameter_get_type(
-        const heif_encoder_parameter*
+        const heif_encoder_parameter *,
     )
 
     heif_error heif_encoder_parameter_get_valid_integer_range(
-        const heif_encoder_parameter*,
-        int* have_minimum_maximum,
-        int* minimum,
-        int* maximum
+        const heif_encoder_parameter *,
+        int *have_minimum_maximum,
+        int *minimum,
+        int *maximum,
     )
 
     heif_error heif_encoder_parameter_get_valid_integer_values(
-        const heif_encoder_parameter*,
-        int* have_minimum,
-        int* have_maximum,
-        int* minimum,
-        int* maximum,
-        int* num_valid_values,
-        const int** out_integer_array
+        const heif_encoder_parameter *,
+        int *have_minimum,
+        int *have_maximum,
+        int *minimum,
+        int *maximum,
+        int *num_valid_values,
+        const int **out_integer_array,
     )
 
     heif_error heif_encoder_parameter_get_valid_string_values(
-        const heif_encoder_parameter*,
-        const char*** out_stringarray
+        const heif_encoder_parameter *,
+        const char ***out_stringarray,
     )
 
     heif_error heif_encoder_set_parameter_integer(
-        heif_encoder*,
-        const char* parameter_name,
-        int value
+        heif_encoder *,
+        const char *parameter_name,
+        int value,
     )
 
     heif_error heif_encoder_get_parameter_integer(
-        heif_encoder*,
-        const char* parameter_name,
-        int* value
+        heif_encoder *,
+        const char *parameter_name,
+        int *value,
     )
 
     heif_error heif_encoder_parameter_integer_valid_range(
-        heif_encoder*,
-        const char* parameter_name,
-        int* have_minimum_maximum,
-        int* minimum,
-        int* maximum
+        heif_encoder *,
+        const char *parameter_name,
+        int *have_minimum_maximum,
+        int *minimum,
+        int *maximum,
     )
 
     heif_error heif_encoder_set_parameter_boolean(
-        heif_encoder*,
-        const char* parameter_name,
-        int value
+        heif_encoder *,
+        const char *parameter_name,
+        int value,
     )
 
     heif_error heif_encoder_get_parameter_boolean(
-        heif_encoder*,
-        const char* parameter_name,
-        int* value
+        heif_encoder *,
+        const char *parameter_name,
+        int *value,
     )
 
     heif_error heif_encoder_set_parameter_string(
-        heif_encoder*,
-        const char* parameter_name,
-        const char* value
+        heif_encoder *,
+        const char *parameter_name,
+        const char *value,
     )
 
     heif_error heif_encoder_get_parameter_string(
-        heif_encoder*,
-        const char* parameter_name,
-        char* value,
-        int value_size
+        heif_encoder *,
+        const char *parameter_name,
+        char *value,
+        int value_size,
     )
 
     heif_error heif_encoder_parameter_string_valid_values(
-        heif_encoder*,
-        const char* parameter_name,
-        const char*** out_stringarray
+        heif_encoder *,
+        const char *parameter_name,
+        const char ***out_stringarray,
     )
 
     heif_error heif_encoder_parameter_integer_valid_values(
-        heif_encoder*,
-        const char* parameter_name,
-        int* have_minimum,
-        int* have_maximum,
-        int* minimum,
-        int* maximum,
-        int* num_valid_values,
-        const int** out_integer_array
+        heif_encoder *,
+        const char *parameter_name,
+        int *have_minimum,
+        int *have_maximum,
+        int *minimum,
+        int *maximum,
+        int *num_valid_values,
+        const int **out_integer_array,
     )
 
     heif_error heif_encoder_set_parameter(
-        heif_encoder*,
-        const char* parameter_name,
-        const char* value
+        heif_encoder *,
+        const char *parameter_name,
+        const char *value,
     )
 
     heif_error heif_encoder_get_parameter(
-        heif_encoder*,
-        const char* parameter_name,
-        char* value_ptr,
-        int value_size
+        heif_encoder *,
+        const char *parameter_name,
+        char *value_ptr,
+        int value_size,
     )
 
     int heif_encoder_has_default(
-        heif_encoder*,
-        const char* parameter_name
+        heif_encoder *,
+        const char *parameter_name,
     )
 
     enum heif_orientation:
@@ -1500,7 +1498,7 @@ cdef extern from 'libheif/heif.h' nogil:
 
     heif_orientation heif_orientation_concat(
         heif_orientation first,
-        heif_orientation second
+        heif_orientation second,
     )
 
     ctypedef struct heif_encoding_options:
@@ -1508,92 +1506,92 @@ cdef extern from 'libheif/heif.h' nogil:
         uint8_t save_alpha_channel
         uint8_t macOS_compatibility_workaround
         uint8_t save_two_colr_boxes_when_ICC_and_nclx_available
-        heif_color_profile_nclx* output_nclx_profile
+        heif_color_profile_nclx *output_nclx_profile
         uint8_t macOS_compatibility_workaround_no_nclx_profile
         heif_orientation image_orientation
         heif_color_conversion_options color_conversion_options
         uint8_t prefer_uncC_short_form
-        const void* unci_parameters
+        const void *unci_parameters
 
-    heif_encoding_options* heif_encoding_options_alloc()
+    heif_encoding_options *heif_encoding_options_alloc()
 
     void heif_encoding_options_copy(
-        heif_encoding_options* dst,
-        const heif_encoding_options* src
+        heif_encoding_options *dst,
+        const heif_encoding_options *src,
     )
 
     void heif_encoding_options_free(
-        heif_encoding_options*
+        heif_encoding_options *,
     )
 
     heif_error heif_context_encode_image(
-        heif_context*,
-        const heif_image* image,
-        heif_encoder* encoder,
-        const heif_encoding_options* options,
-        heif_image_handle** out_image_handle
+        heif_context *,
+        const heif_image *image,
+        heif_encoder *encoder,
+        const heif_encoding_options *options,
+        heif_image_handle **out_image_handle,
     )
 
     heif_error heif_context_add_overlay_image(
-        heif_context* ctx,
+        heif_context *ctx,
         uint32_t image_width,
         uint32_t image_height,
         uint16_t nImages,
-        const heif_item_id* image_ids,
-        int32_t* offsets,
+        const heif_item_id *image_ids,
+        int32_t *offsets,
         const uint16_t background_rgba[4],
-        heif_image_handle** out_iovl_image_handle
+        heif_image_handle **out_iovl_image_handle,
     )
 
     heif_error heif_context_set_primary_image(
-        heif_context*,
-        heif_image_handle* image_handle
+        heif_context *,
+        heif_image_handle *image_handle,
     )
 
     void heif_context_set_major_brand(
-        heif_context* ctx,
-        heif_brand2 major_brand
+        heif_context *ctx,
+        heif_brand2 major_brand,
     )
 
     void heif_context_add_compatible_brand(
-        heif_context* ctx,
-        heif_brand2 compatible_brand
+        heif_context *ctx,
+        heif_brand2 compatible_brand,
     )
 
     void heif_context_set_unif(
-        heif_context* ctx,
-        int flag
+        heif_context *ctx,
+        int flag,
     )
 
     int heif_encoder_descriptor_supportes_lossy_compression(
-        const heif_encoder_descriptor*
+        const heif_encoder_descriptor *,
     )
 
     int heif_encoder_descriptor_supportes_lossless_compression(
-        const heif_encoder_descriptor*
+        const heif_encoder_descriptor *,
     )
 
     int heif_context_get_encoder_descriptors(
-        heif_context*,
+        heif_context *,
         heif_compression_format format_filter,
-        const char* name_filter,
-        const heif_encoder_descriptor** out_encoders,
-        int count
+        const char *name_filter,
+        const heif_encoder_descriptor **out_encoders,
+        int count,
     )
 
     # libheif/heif_decoding.h
 
     void heif_context_set_max_decoding_threads(
-        heif_context* ctx,
-        int max_threads
+        heif_context *ctx,
+        int max_threads,
     )
 
     int heif_context_get_max_decoding_threads(
-        const heif_context* ctx
+        const heif_context *ctx,
     )
 
     int heif_have_decoder_for_format(
-        heif_compression_format format
+        heif_compression_format format,
     )
 
     enum heif_progress_step:
@@ -1606,41 +1604,41 @@ cdef extern from 'libheif/heif.h' nogil:
         void (*start_progress)(
             heif_progress_step step,
             int max_progress,
-            void* progress_user_data
+            void *progress_user_data,
         ) nogil
         void (*on_progress)(
             heif_progress_step step,
             int progress,
-            void* progress_user_data
+            void *progress_user_data,
         ) nogil
         void (*end_progress)(
             heif_progress_step step,
-            void* progress_user_data
+            void *progress_user_data,
         ) nogil
-        void* progress_user_data
+        void *progress_user_data
         uint8_t convert_hdr_to_8bit
         uint8_t strict_decoding
-        const char* decoder_id
+        const char *decoder_id
         heif_color_conversion_options color_conversion_options
         int (*cancel_decoding)(
-            void* progress_user_data
+            void *progress_user_data,
         ) nogil
-        heif_color_conversion_options_ext* color_conversion_options_ext
+        heif_color_conversion_options_ext *color_conversion_options_ext
         int ignore_sequence_editlist
-        heif_color_profile_nclx* output_image_nclx_profile
+        heif_color_profile_nclx *output_image_nclx_profile
         int num_library_threads
         int num_codec_threads
         uint8_t autocorrect_broken_input
 
-    heif_decoding_options* heif_decoding_options_alloc()
+    heif_decoding_options *heif_decoding_options_alloc()
 
     void heif_decoding_options_copy(
-        heif_decoding_options* dst,
-        const heif_decoding_options* src
+        heif_decoding_options *dst,
+        const heif_decoding_options *src,
     )
 
     void heif_decoding_options_free(
-        heif_decoding_options*
+        heif_decoding_options *,
     )
 
     ctypedef struct heif_decoder_descriptor:
@@ -1648,124 +1646,124 @@ cdef extern from 'libheif/heif.h' nogil:
 
     int heif_get_decoder_descriptors(
         heif_compression_format format_filter,
-        const heif_decoder_descriptor** out_decoders,
-        int count
+        const heif_decoder_descriptor **out_decoders,
+        int count,
     )
 
-    const char* heif_decoder_descriptor_get_name(
-        const heif_decoder_descriptor*
+    const char *heif_decoder_descriptor_get_name(
+        const heif_decoder_descriptor *,
     )
 
-    const char* heif_decoder_descriptor_get_id_name(
-        const heif_decoder_descriptor*
+    const char *heif_decoder_descriptor_get_id_name(
+        const heif_decoder_descriptor *,
     )
 
     heif_error heif_decode_image(
-        const heif_image_handle* in_handle,
-        heif_image** out_img,
+        const heif_image_handle *in_handle,
+        heif_image **out_img,
         heif_colorspace colorspace,
         heif_chroma chroma,
-        const heif_decoding_options* options
+        const heif_decoding_options *options,
     )
 
     # libheif/heif_image_handle.h
 
     void heif_image_handle_release(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     int heif_image_handle_is_primary_image(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     heif_item_id heif_image_handle_get_item_id(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     int heif_image_handle_get_width(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     int heif_image_handle_get_height(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     int heif_image_handle_has_alpha_channel(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     int heif_image_handle_is_premultiplied_alpha(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     int heif_image_handle_get_luma_bits_per_pixel(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     int heif_image_handle_get_chroma_bits_per_pixel(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     heif_error heif_image_handle_get_preferred_decoding_colorspace(
-        const heif_image_handle* image_handle,
-        heif_colorspace* out_colorspace,
-        heif_chroma* out_chroma
+        const heif_image_handle *image_handle,
+        heif_colorspace *out_colorspace,
+        heif_chroma *out_chroma,
     )
 
     int heif_image_handle_get_ispe_width(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     int heif_image_handle_get_ispe_height(
-        const heif_image_handle* handle
+        const heif_image_handle *handle,
     )
 
     int heif_image_handle_get_pixel_aspect_ratio(
-        const heif_image_handle*,
-        uint32_t* aspect_h,
-        uint32_t* aspect_v
+        const heif_image_handle *,
+        uint32_t *aspect_h,
+        uint32_t *aspect_v,
     )
 
-    heif_context* heif_image_handle_get_context(
-        const heif_image_handle* handle
+    heif_context *heif_image_handle_get_context(
+        const heif_image_handle *handle,
     )
 
-    const char* heif_image_handle_get_gimi_content_id(
-        const heif_image_handle* handle
+    const char *heif_image_handle_get_gimi_content_id(
+        const heif_image_handle *handle,
     )
 
     void heif_image_handle_set_gimi_content_id(
-        heif_image_handle* handle,
-        const char* content_id
+        heif_image_handle *handle,
+        const char *content_id,
     )
 
     uint32_t heif_image_handle_get_number_of_cmpd_components(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
     uint16_t heif_image_handle_get_cmpd_component_type(
-        const heif_image_handle*,
-        uint32_t component_idx
+        const heif_image_handle *,
+        uint32_t component_idx,
     )
 
-    const char* heif_image_handle_get_cmpd_component_type_uri(
-        const heif_image_handle*,
-        uint32_t component_idx
+    const char *heif_image_handle_get_cmpd_component_type_uri(
+        const heif_image_handle *,
+        uint32_t component_idx,
     )
 
     int heif_image_handle_has_gimi_component_content_ids(
-        const heif_image_handle*
+        const heif_image_handle *,
     )
 
-    const char* heif_image_handle_get_gimi_component_content_id(
-        const heif_image_handle*,
-        uint32_t component_idx
+    const char *heif_image_handle_get_gimi_component_content_id(
+        const heif_image_handle *,
+        uint32_t component_idx,
     )
 
     void heif_image_handle_set_gimi_component_content_id(
-        heif_image_handle*,
+        heif_image_handle *,
         uint32_t component_idx,
-        const char* content_id
+        const char *content_id,
     )
 
     # libheif/heif_tiling.h
@@ -1784,65 +1782,65 @@ cdef extern from 'libheif/heif.h' nogil:
         uint32_t extra_dimension_size[8]
 
     heif_error heif_image_handle_get_image_tiling(
-        const heif_image_handle* handle,
+        const heif_image_handle *handle,
         int process_image_transformations,
-        heif_image_tiling* out_tiling
+        heif_image_tiling *out_tiling,
     )
 
     heif_error heif_image_handle_get_grid_image_tile_id(
-        const heif_image_handle* handle,
+        const heif_image_handle *handle,
         int process_image_transformations,
         uint32_t tile_x,
         uint32_t tile_y,
-        heif_item_id* out_tile_item_id
+        heif_item_id *out_tile_item_id,
     )
 
     ctypedef struct heif_decoding_options:
         pass
 
     heif_error heif_image_handle_decode_image_tile(
-        const heif_image_handle* in_handle,
-        heif_image** out_img,
+        const heif_image_handle *in_handle,
+        heif_image **out_img,
         heif_colorspace colorspace,
         heif_chroma chroma,
-        const heif_decoding_options* options,
+        const heif_decoding_options *options,
         uint32_t tile_x,
-        uint32_t tile_y
+        uint32_t tile_y,
     )
 
     heif_error heif_context_encode_grid(
-        heif_context* ctx,
-        heif_image** tiles,
+        heif_context *ctx,
+        heif_image **tiles,
         uint16_t rows,
         uint16_t columns,
-        heif_encoder* encoder,
-        const heif_encoding_options* input_options,
-        heif_image_handle** out_image_handle
+        heif_encoder *encoder,
+        const heif_encoding_options *input_options,
+        heif_image_handle **out_image_handle,
     )
 
     heif_error heif_context_add_grid_image(
-        heif_context* ctx,
+        heif_context *ctx,
         uint32_t image_width,
         uint32_t image_height,
         uint32_t tile_columns,
         uint32_t tile_rows,
-        const heif_encoding_options* encoding_options,
-        heif_image_handle** out_grid_image_handle
+        const heif_encoding_options *encoding_options,
+        heif_image_handle **out_grid_image_handle,
     )
 
     heif_error heif_context_add_image_tile(
-        heif_context* ctx,
-        heif_image_handle* tiled_image,
+        heif_context *ctx,
+        heif_image_handle *tiled_image,
         uint32_t tile_x,
         uint32_t tile_y,
-        const heif_image* image,
-        heif_encoder* encoder
+        const heif_image *image,
+        heif_encoder *encoder,
     )
 
 
 cdef extern from 'libheif/heif_items.h' nogil:
 
     uint32_t heif_item_get_item_type(
-        const heif_context* ctx,
-        heif_item_id item_id
+        const heif_context *ctx,
+        heif_item_id item_id,
     )
