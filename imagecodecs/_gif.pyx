@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2019-2026, Christoph Gohlke
+# Copyright (c) 2019-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""GIF (Graphics Interchange Format) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""GIF codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,22 +47,34 @@ from giflib cimport *
 
 
 class GIF:
-    """GIF codec constants."""
+    """GIF lossless array-bytes codec for indexed-color images.
+
+    GIF (Graphics Interchange Format) stores LZW compressed images with
+    palettes of up to 256 colors and can contain multiple frames.
+    Width and height are limited to 65535 pixels.
+
+    Implemented using the `giflib`_ library.
+
+    Specified in the GIF89a specification.
+
+    See also :py:class:`PNG`, :py:class:`APNG`, and :py:class:`WEBP`.
+
+    """
 
     available = True
 
 
 class GifError(RuntimeError):
-    """GIF codec exceptions."""
+    """GIF codec exception."""
 
     def __init__(self, func, err):
         cdef:
-            char* errormessage
+            char *errormessage
             int errorcode
 
         try:
             errorcode = int(err)
-            errormessage = <char*> GifErrorString(errorcode)
+            errormessage = <char*>GifErrorString(errorcode)
             if errormessage == NULL:
                 raise RuntimeError('GifErrorString returned NULL')
             msg = errormessage.decode().strip()
@@ -69,7 +85,7 @@ class GifError(RuntimeError):
 
 
 def gif_version():
-    """Return giflib library version string."""
+    """Return giflib library version."""
     return f'giflib {GIFLIB_MAJOR}.{GIFLIB_MINOR}.{GIFLIB_RELEASE}'
 
 
@@ -85,7 +101,30 @@ def gif_encode(
     colormap=None,
     out=None,
 ):
-    """Return GIF encoded image."""
+    """Return GIF encoded image.
+
+    Parameters:
+        data:
+            2-dimensional paletted uint8 array.
+            Height and width must be less than 65536.
+        colormap:
+            Palette of 256 RGB colors as array of shape (256, 3).
+            By default, a grayscale palette is used.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data shape or dtype is invalid, or output buffer is too small.
+        GifError:
+            Encoding failed.
+        MemoryError:
+            Memory allocation failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -93,10 +132,10 @@ def gif_encode(
         ssize_t dstsize
         ssize_t srcsize = src.nbytes
         memgif_t memgif
-        GifFileType* gif = NULL
-        ColorMapObject* colormapobj = NULL
+        GifFileType *gif = NULL
+        ColorMapObject *colormapobj = NULL
         GifWord width, height
-        uint8_t* srcptr = <uint8_t*> src.data
+        uint8_t *srcptr = <uint8_t*>src.data
         ssize_t i, j, imagesize
         int imagecount = 1
         int ret, err = 0
@@ -125,9 +164,9 @@ def gif_encode(
     ):
         raise ValueError('invalid data shape or dtype')
 
-    imagecount = <int> layout.frames
-    height = <GifWord> layout.height
-    width = <GifWord> layout.width
+    imagecount = <int>layout.frames
+    height = <GifWord>layout.height
+    width = <GifWord>layout.width
     imagesize = layout.height * layout.width
 
     out, dstsize, outgiven, outtype = _parse_output(out)
@@ -136,7 +175,10 @@ def gif_encode(
         if dstsize < 0:
             # LZW worst case: 12-bit code per pixel plus sub-block overhead
             dstsize = (
-                2048 + 256 * imagecount + srcsize + srcsize // 2
+                2048
+                + 256 * imagecount
+                + srcsize
+                + srcsize // 2
                 + (srcsize // 64)
             )
         out = _create_output(outtype, dstsize)
@@ -152,17 +194,17 @@ def gif_encode(
 
     try:
         with nogil:
-            memgif.data = <GifByteType*> dst._data
+            memgif.data = <GifByteType*>dst._data
             memgif.size = dstsize
             memgif.offset = 0
             memgif.owner = 0
 
-            gif = EGifOpen(<void*> &memgif, gif_output_func, &err)
+            gif = EGifOpen(<void*>&memgif, gif_output_func, &err)
             if gif == NULL:
                 raise GifError('EGifOpen', err)
 
             colormapobj = GifMakeMapObject(
-                256, <const GifColorType*> &cmap[0, 0]
+                256, <const GifColorType*>&cmap[0, 0]
             )
             if colormapobj == NULL:
                 raise MemoryError('failed to allocate ColorMapObject')
@@ -185,8 +227,8 @@ def gif_encode(
                 for j in range(height):
                     ret = EGifPutLine(
                         gif,
-                        <GifByteType*> &srcptr[i * imagesize + j * width],
-                        width
+                        <GifByteType*>&srcptr[i * imagesize + j * width],
+                        width,
                     )
                     if ret != GIF_OK:
                         raise GifError('EGifPutLine', gif.Error)
@@ -213,34 +255,59 @@ def gif_decode(
 ):
     """Return decoded GIF image.
 
-    By default, all images in the file are returned in one array.
-    If an image index is specified, ignore the disposal mode and return the
-    image data on background.
-    An alpha channel is added only if the first image has transparent pixels.
-    Otherwise, transparent and disposed areas are filled with the opaque
-    background color.
+    Parameters:
+        data:
+            Data to decode.
+        index:
+            Index of image to decode.
+            By default, all images are returned.
+        asrgb:
+            Return RGB(A) data instead of paletted indices.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        IndexError:
+            Image index is out of range.
+        ValueError:
+            Attempt to transform in-place.
+        GifError:
+            Decoding failed.
+        MemoryError:
+            Memory allocation failed.
+
+    Notes:
+        By default, all images in the file are returned in one array.
+        If an image index is specified, the disposal mode is ignored and the
+        image data are returned on background.
+        An alpha channel is added only if the first image has transparent
+        pixels. Otherwise, transparent and disposed areas are filled with the
+        opaque background color.
 
     """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
         ssize_t srcsize = src.shape[0]
-        GifFileType* gif = NULL
-        SavedImage* image
-        GifImageDesc* descr
-        ColorMapObject* colormap
-        ExtensionBlock* extblock
-        GifColorType* bgcolor
+        GifFileType *gif = NULL
+        SavedImage *image
+        GifImageDesc *descr
+        ColorMapObject *colormap
+        ExtensionBlock *extblock
+        GifColorType *bgcolor
         memgif_t memgif
         int ret, err = 0
         int colorcount, transparent, disposal
         ssize_t i, j, k, m, h, imageindex, istart
         ssize_t imagesize, rowsize, imagecount, width, height, samples
         uint8_t[4] background
-        uint8_t* palptr
-        uint8_t* srcptr
-        uint8_t* dstptr
-        uint8_t* saved = NULL  # canvas to restore for DISPOSE_PREVIOUS
+        uint8_t *palptr
+        uint8_t *srcptr
+        uint8_t *dstptr
+        uint8_t *saved = NULL  # canvas to restore for DISPOSE_PREVIOUS
         uint8_t color
         bint rgb = asrgb
         bint success = False
@@ -251,12 +318,12 @@ def gif_decode(
     try:
         with nogil:
             # open image and determine size
-            memgif.data = <GifByteType*> src._data
+            memgif.data = <GifByteType*>src._data
             memgif.size = srcsize
             memgif.offset = 0
             memgif.owner = 0
 
-            gif = DGifOpen(<void*> &memgif, gif_input_func, &err)
+            gif = DGifOpen(<void*>&memgif, gif_input_func, &err)
             if gif == NULL:
                 raise GifError('DGifOpen', err)
 
@@ -264,17 +331,17 @@ def gif_decode(
             if ret != GIF_OK or gif.SavedImages == NULL or gif.ImageCount <= 0:
                 raise GifError('DGifSlurp', gif.Error)
 
-            width = <ssize_t> gif.SWidth
-            height = <ssize_t> gif.SHeight
-            imagecount = <ssize_t> gif.ImageCount
+            width = <ssize_t>gif.SWidth
+            height = <ssize_t>gif.SHeight
+            imagecount = <ssize_t>gif.ImageCount
             image = &gif.SavedImages[0]
 
             for i in range(imagecount):
                 descr = &gif.SavedImages[i].ImageDesc
-                if width < <ssize_t> descr.Width + <ssize_t> descr.Left:
-                    width = <ssize_t> descr.Width + <ssize_t> descr.Left
-                if height < <ssize_t> descr.Height + <ssize_t> descr.Top:
-                    height = <ssize_t> descr.Height + <ssize_t> descr.Top
+                if width < <ssize_t>descr.Width + <ssize_t>descr.Left:
+                    width = <ssize_t>descr.Width + <ssize_t>descr.Left
+                if height < <ssize_t>descr.Height + <ssize_t>descr.Top:
+                    height = <ssize_t>descr.Height + <ssize_t>descr.Top
 
             if rgb:
                 # add alpha channel if first image has transparent pixels
@@ -283,15 +350,15 @@ def gif_decode(
                 for j in range(image.ExtensionBlockCount):
                     extblock = &image.ExtensionBlocks[j]
                     if (
-                        extblock.Function == 0xf9
+                        extblock.Function == 0xF9
                         and extblock.ByteCount == 4
                         and extblock.Bytes[0] & 0x01
                     ):
-                        transparent = <int> extblock.Bytes[3]
+                        transparent = <int>extblock.Bytes[3]
                         break
                 if transparent != -1:
-                    srcptr = <uint8_t*> image.RasterBits
-                    color = <uint8_t> transparent
+                    srcptr = <uint8_t*>image.RasterBits
+                    color = <uint8_t>transparent
                     for j in range(
                         image.ImageDesc.Width * image.ImageDesc.Height
                     ):
@@ -330,12 +397,16 @@ def gif_decode(
             colormap_array = None
             if gif.SColorMap != NULL and gif.SColorMap.ColorCount > 0:
                 # slicing copies to bytes; Colors is freed by DGifCloseFile
-                colormap_array = numpy.frombuffer(
-                    (<char*> gif.SColorMap.Colors)[
-                        :gif.SColorMap.ColorCount * 3
-                    ],
-                    numpy.uint8,
-                ).reshape(-1, 3).copy()
+                colormap_array = (
+                    numpy.frombuffer(
+                        (<char*>gif.SColorMap.Colors)[
+                            : gif.SColorMap.ColorCount * 3
+                        ],
+                        numpy.uint8,
+                    )
+                    .reshape(-1, 3)
+                    .copy()
+                )
             success = True
             return {
                 '_codec': 'gif',
@@ -345,9 +416,11 @@ def gif_decode(
                 'colormap': colormap_array,
             }
 
-        out = _create_array(out, shape, numpy.uint8, strides=None, zero=rgb==0)
+        out = _create_array(
+            out, shape, numpy.uint8, strides=None, zero=rgb == 0
+        )
         dst = out
-        dstptr = <uint8_t*> dst.data
+        dstptr = <uint8_t*>dst.data
 
         with nogil:
             if rgb:
@@ -390,15 +463,15 @@ def gif_decode(
                     elif disposal == DISPOSE_BACKGROUND:
                         # restore area of previous frame to background
                         memcpy(
-                            <void*> &dstptr[imagesize * i],
-                            <const void*> &dstptr[imagesize * (i - 1)],
-                            imagesize
+                            <void*>&dstptr[imagesize * i],
+                            <const void*>&dstptr[imagesize * (i - 1)],
+                            imagesize,
                         )
                         for h in range(descr.Height):
                             k = (
-                                imagesize * i +
-                                rowsize * (descr.Top + h) +
-                                samples * descr.Left
+                                imagesize * i
+                                + rowsize * (descr.Top + h)
+                                + samples * descr.Left
                             )
                             for _w in range(descr.Width):
                                 dstptr[k] = background[0]
@@ -412,22 +485,22 @@ def gif_decode(
                                     k += 1
 
                     elif (
-                        disposal == DISPOSE_DO_NOT or
-                        disposal == DISPOSAL_UNSPECIFIED
+                        disposal == DISPOSE_DO_NOT
+                        or disposal == DISPOSAL_UNSPECIFIED
                     ):
                         # use previous frame as background
                         memcpy(
-                            <void*> &dstptr[imagesize * i],
-                            <const void*> &dstptr[imagesize * (i - 1)],
-                            imagesize
+                            <void*>&dstptr[imagesize * i],
+                            <const void*>&dstptr[imagesize * (i - 1)],
+                            imagesize,
                         )
 
                     elif disposal == DISPOSE_PREVIOUS:
                         # restore canvas from before previous frame was drawn
                         memcpy(
-                            <void*> &dstptr[imagesize * i],
-                            <const void*> saved,
-                            imagesize
+                            <void*>&dstptr[imagesize * i],
+                            <const void*>saved,
+                            imagesize,
                         )
 
                     else:
@@ -435,7 +508,7 @@ def gif_decode(
 
                     image = &gif.SavedImages[i]
                     descr = &image.ImageDesc
-                    srcptr = <uint8_t*> image.RasterBits
+                    srcptr = <uint8_t*>image.RasterBits
 
                     # find colormap
                     colormap = descr.ColorMap
@@ -444,7 +517,7 @@ def gif_decode(
                         if colormap == NULL:
                             raise GifError('gif.SColorMap', None)
                     colorcount = colormap.ColorCount
-                    palptr = <uint8_t*> colormap.Colors
+                    palptr = <uint8_t*>colormap.Colors
 
                     # find TransparentColor and DisposalMode
                     transparent = NO_TRANSPARENT_COLOR
@@ -453,34 +526,34 @@ def gif_decode(
                         for j in range(image.ExtensionBlockCount):
                             extblock = &image.ExtensionBlocks[j]
                             if (
-                                extblock.Function != 0xf9
+                                extblock.Function != 0xF9
                                 or extblock.ByteCount != 4
                             ):
                                 continue
                             if extblock.Bytes[0] & 0x01:
-                                transparent = <int> extblock.Bytes[3]
-                            disposal = <int> ((extblock.Bytes[0] >> 2) & 0x07)
+                                transparent = <int>extblock.Bytes[3]
+                            disposal = <int>((extblock.Bytes[0] >> 2) & 0x07)
                     if disposal == DISPOSE_PREVIOUS and imagesize > 0:
                         if saved == NULL:
-                            saved = <uint8_t*> malloc(imagesize)
+                            saved = <uint8_t*>malloc(imagesize)
                             if saved == NULL:
                                 raise MemoryError('failed to allocate buffer')
                         memcpy(
-                            <void*> saved,
-                            <const void*> &dstptr[imagesize * i],
-                            imagesize
+                            <void*>saved,
+                            <const void*>&dstptr[imagesize * i],
+                            imagesize,
                         )
 
                     # paste new image
                     j = 0
                     for h in range(descr.Height):
                         k = (
-                            imagesize * i +
-                            rowsize * (descr.Top + h) +
-                            samples * descr.Left
+                            imagesize * i
+                            + rowsize * (descr.Top + h)
+                            + samples * descr.Left
                         )
                         for _w in range(descr.Width):
-                            m = <int> srcptr[j]
+                            m = <int>srcptr[j]
                             j += 1
                             if m >= colorcount:
                                 k += samples
@@ -502,7 +575,7 @@ def gif_decode(
                 # copy indices from selected image
                 image = &gif.SavedImages[imagecount - 1]
                 descr = &image.ImageDesc
-                srcptr = <uint8_t*> image.RasterBits
+                srcptr = <uint8_t*>image.RasterBits
                 j = 0
                 for h in range(descr.Height):
                     k = rowsize * (descr.Top + h) + samples * descr.Left
@@ -516,7 +589,7 @@ def gif_decode(
                 for i in range(imagecount):
                     image = &gif.SavedImages[i]
                     descr = &image.ImageDesc
-                    srcptr = <uint8_t*> image.RasterBits
+                    srcptr = <uint8_t*>image.RasterBits
                     j = 0
                     for h in range(descr.Height):
                         k = (
@@ -546,72 +619,79 @@ def gif_info(
     *,
     asrgb=True,
 ):
-    """Return information about GIF image."""
+    """Return information about GIF image.
+
+    Parameters:
+        data:
+            Encoded data.
+        index:
+            Index of image to describe.
+            By default, all images are returned.
+        asrgb:
+            Describe RGB(A) data instead of paletted indices.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``frames``,
+        and ``colormap``.
+
+    """
     return gif_decode(data, index=index, asrgb=asrgb, _info=True)
 
 
 ctypedef struct memgif_t:
-    GifByteType* data
+    GifByteType *data
     ssize_t size
     ssize_t offset
     int owner  # data was allocated with malloc and may be reallocated
 
 
 cdef int gif_input_func(
-    GifFileType* gif,
-    GifByteType* dst,
+    GifFileType *gif,
+    GifByteType *dst,
     int size,
 ) noexcept nogil:
     """GIF read callback function."""
     cdef:
-        memgif_t* memgif = <memgif_t*> gif.UserData
+        memgif_t *memgif = <memgif_t*>gif.UserData
 
     if memgif == NULL:
         return 0
     if memgif.offset >= memgif.size:
         return 0
-    if <ssize_t> size > memgif.size - memgif.offset:
-        size = <int> (memgif.size - memgif.offset)
+    if <ssize_t>size > memgif.size - memgif.offset:
+        size = <int>(memgif.size - memgif.offset)
         # raise RuntimeError(f'GIF input stream too small {memgif.size}')
-    memcpy(
-        <void*> dst,
-        <const void*> &memgif.data[memgif.offset],
-        size
-    )
+    memcpy(<void*>dst, <const void*>&memgif.data[memgif.offset], size)
     memgif.offset += size
     return size
 
 
 cdef int gif_output_func(
-    GifFileType* gif,
-    const GifByteType* src,
+    GifFileType *gif,
+    const GifByteType *src,
     int size,
 ) noexcept nogil:
     """GIF write callback function."""
     cdef:
-        memgif_t* memgif = <memgif_t*> gif.UserData
-        GifByteType* tmp
+        memgif_t *memgif = <memgif_t*>gif.UserData
+        GifByteType *tmp
         ssize_t newsize
 
     if memgif == NULL or size < 0:
         return 0
-    if <ssize_t> size > memgif.size - memgif.offset:
+    if <ssize_t>size > memgif.size - memgif.offset:
         if not memgif.owner:
             # raise GifError('OutputFunc', E_GIF_ERR_WRITE_FAILED)
             return 0
         # over-allocate to avoid repeated reallocations
         newsize = memgif.offset + size
         newsize = _align_ssize_t(newsize + newsize // 4)
-        tmp = <GifByteType*> realloc(<void*> memgif.data, newsize)
+        tmp = <GifByteType*>realloc(<void*>memgif.data, newsize)
         if tmp == NULL:
             # raise MemoryError('OutputFunc realloc failed')
             return 0
         memgif.data = tmp
         memgif.size = newsize
-    memcpy(
-        <void*> &memgif.data[memgif.offset],
-        <const void*> src,
-        size
-    )
+    memcpy(<void*>&memgif.data[memgif.offset], <const void*>src, size)
     memgif.offset += size
     return size
