@@ -3,6 +3,7 @@
 # Cython declarations for the `Zopfli 1.0.3` library.
 # https://github.com/google/zopfli
 
+
 cdef extern from 'zopfli.h' nogil:
 
     ctypedef struct ZopfliOptions:
@@ -19,17 +20,18 @@ cdef extern from 'zopfli.h' nogil:
         ZOPFLI_FORMAT_DEFLATE
 
     void ZopfliInitOptions(
-        ZopfliOptions* options
+        ZopfliOptions *options,
     )
 
     void ZopfliCompress(
-        const ZopfliOptions* options,
+        const ZopfliOptions *options,
         ZopfliFormat output_type,
-        const unsigned char* src,
+        const unsigned char *src,
         size_t insize,
-        unsigned char** out,
-        size_t* outsize
+        unsigned char **out,
+        size_t *outsize,
     )
+
 
 # deflate.h is not installed, but ZopfliDeflatePart is exported by the library
 cdef extern from * nogil:
@@ -48,16 +50,17 @@ cdef extern from * nogil:
     """
 
     void ZopfliDeflatePart(
-        const ZopfliOptions* options,
+        const ZopfliOptions *options,
         int btype,
         int final,
-        const unsigned char* src,
+        const unsigned char *src,
         size_t instart,
         size_t inend,
-        unsigned char* bp,
-        unsigned char** out,
-        size_t* outsize
+        unsigned char *bp,
+        unsigned char **out,
+        size_t *outsize,
     )
+
 
 # zlib_container.h and gzip_container.h missing in Arch Linux
 #
