@@ -4,9 +4,10 @@
 # Forked from `cfitsio 4.6.3`
 # https://heasarc.gsfc.nasa.gov/fitsio/
 
+
 cdef extern from 'pliocomp.h' nogil:
 
-    const char* PLIO_VERSION
+    const char *PLIO_VERSION
 
     int PLIO_OK
     int PLIO_ERROR_MEMORY
@@ -18,16 +19,16 @@ cdef extern from 'pliocomp.h' nogil:
     int PLIO_MAX_VALUE
 
     int plio_encode_ "plio_encode"(
-        const int* src,
+        const int *src,
         int npix,
-        short* dst,
+        short *dst,
         int maxout,
-        int* nout
+        int *nout,
     )
 
     int plio_decode_ "plio_decode"(
-        const short* src,
+        const short *src,
         int nsrc,
-        int* dst,
-        int npix
+        int *dst,
+        int npix,
     )
