@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2020-2026, Christoph Gohlke
+# Copyright (c) 2020-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,9 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""LERC (Limited Error Raster Compression) codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-"""
+"""LERC codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -47,13 +49,26 @@ from . import zlib_decode, zlib_encode, zstd_decode, zstd_encode
 
 
 class LERC:
-    """LERC codec constants."""
+    """LERC array-bytes codec for error-bounded compression of integer and
+    floating-point rasters.
+
+    LERC (Limited Error Raster Compression) guarantees a maximum absolute
+    error per pixel, or is lossless with a zero error bound.
+    Blobs can store valid-pixel masks and can additionally be compressed
+    with Deflate or Zstandard, as in GeoTIFF files with TIFF Compression 34887.
+    Decoding also accepts legacy LERC1 blobs.
+
+    Implemented using the `LERC`_ library.
+
+    See also :py:class:`ZFP`, :py:class:`SZ3`, and :py:class:`SPERR`.
+
+    """
 
     available = True
 
 
 class LercError(RuntimeError):
-    """LERC codec exceptions."""
+    """LERC codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -70,7 +85,7 @@ class LercError(RuntimeError):
 
 
 def lerc_version():
-    """Return LERC library version string."""
+    """Return LERC library version."""
     return 'lerc {}.{}.{}'.format(
         LERC_VERSION_MAJOR, LERC_VERSION_MINOR, LERC_VERSION_PATCH
     )
@@ -93,13 +108,49 @@ def lerc_encode(
     compressionargs=None,
     out=None,
 ):
-    """Return LERC encoded image."""
+    """Return LERC encoded image.
+
+    Parameters:
+        data:
+            Image to encode.
+        level:
+            Maximum absolute error allowed in the compressed data.
+            Defaults to ``0`` (lossless).
+        masks:
+            Boolean array of valid pixels, with the shape of the data.
+            By default, all pixels are valid.
+        version:
+            LERC codec version to encode with.
+            Defaults to ``4``.
+        planar:
+            Data of three dimensions is planar, with bands first.
+            Defaults to ``False``, with samples as the last dimension.
+        compression:
+            Additional compression of the encoded blob.
+            By default, no additional compression is applied.
+        compressionargs:
+            Keyword arguments passed to the additional compression function.
+            By default, no arguments are passed.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data dtype, shape, or masks are invalid or not supported,
+            or compression is not supported.
+        LercError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         numpy.ndarray msk
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t dstsize
-        unsigned char* pValidBytes = NULL
+        unsigned char *pValidBytes = NULL
         lerc_status ret
         unsigned int nBytesWritten
         unsigned int dataType
@@ -145,24 +196,24 @@ def lerc_encode(
             raise ValueError('data shape too large for LERC')
 
     if ndim == 2:
-        nRows = <int> src.shape[0]
-        nCols = <int> src.shape[1]
+        nRows = <int>src.shape[0]
+        nCols = <int>src.shape[1]
     elif ndim == 3:
         if planar:
-            nBands = <int> src.shape[0]
-            nRows = <int> src.shape[1]
-            nCols = <int> src.shape[2]
+            nBands = <int>src.shape[0]
+            nRows = <int>src.shape[1]
+            nCols = <int>src.shape[2]
         else:
-            nRows = <int> src.shape[0]
-            nCols = <int> src.shape[1]
-            nDepth = <int> src.shape[2]
+            nRows = <int>src.shape[0]
+            nCols = <int>src.shape[1]
+            nDepth = <int>src.shape[2]
     elif ndim == 4:
-        nBands = <int> src.shape[0]
-        nRows = <int> src.shape[1]
-        nCols = <int> src.shape[2]
-        nDepth = <int> src.shape[3]
+        nBands = <int>src.shape[0]
+        nRows = <int>src.shape[1]
+        nCols = <int>src.shape[2]
+        nDepth = <int>src.shape[3]
     elif ndim == 1:
-        nCols = <int> src.shape[0]
+        nCols = <int>src.shape[0]
     else:
         raise ValueError('data shape not supported by LERC')
 
@@ -177,19 +228,19 @@ def lerc_encode(
         elif msk.ndim == 3:
             if msk.shape[0] != 1 and msk.shape[0] != nBands:
                 raise ValueError('masks.shape does not match data')
-            nMasks = <int> msk.shape[0]
+            nMasks = <int>msk.shape[0]
             if msk.shape[1] != nRows or msk.shape[2] != nCols:
                 raise ValueError('masks.shape does not match data')
         else:
             raise ValueError('invalid masks.shape')
-        pValidBytes = <unsigned char*> msk.data
+        pValidBytes = <unsigned char*>msk.data
 
     out, dstsize, outgiven, outtype = _parse_output(out)
     if out is None:
         if dstsize < 0:
             with nogil:
                 ret = lerc_computeCompressedSizeForVersion(
-                    <const void*> src.data,
+                    <const void*>src.data,
                     iversion,
                     dataType,
                     nDepth,
@@ -199,20 +250,20 @@ def lerc_encode(
                     nMasks,
                     pValidBytes,
                     maxZErr,
-                    &blobSize
+                    &blobSize,
                 )
             if ret != 0:
                 raise LercError('lerc_computeCompressedSizeForVersion', ret)
-            dstsize = <ssize_t> blobSize
+            dstsize = <ssize_t>blobSize
         out = _create_output(outtype, dstsize)
 
     dst = out
     dstsize = dst.shape[0]
-    blobSize = <unsigned int> min(<size_t> dstsize, <size_t> UINT32_MAX)
+    blobSize = <unsigned int>min(<size_t>dstsize, <size_t>UINT32_MAX)
 
     with nogil:
         ret = lerc_encodeForVersion(
-            <const void*> src.data,
+            <const void*>src.data,
             iversion,
             dataType,
             nDepth,
@@ -222,15 +273,15 @@ def lerc_encode(
             nMasks,
             pValidBytes,
             maxZErr,
-            <unsigned char*> dst._data,
+            <unsigned char*>dst._data,
             blobSize,
-            &nBytesWritten
+            &nBytesWritten,
         )
     if ret != 0:
         raise LercError('lerc_encodeForVersion', ret)
 
     del dst
-    out = _return_output(out, dstsize, <ssize_t> nBytesWritten, outgiven)
+    out = _return_output(out, dstsize, <ssize_t>nBytesWritten, outgiven)
     if compression is None:
         return out
     if compressionargs is None:
@@ -248,7 +299,33 @@ def lerc_decode(
     out=None,
     bint _info=False,
 ):
-    """Return decoded LERC image and optional masks."""
+    """Return decoded LERC image and optional masks.
+
+    Parameters:
+        data:
+            LERC encoded image.
+        masks:
+            Output array for valid pixel masks.
+            By default, return no masks.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image.
+        If masks are requested, a tuple of image and masks is returned.
+        The masks are None if the blob contains no masks.
+
+    Raises:
+        TypeError:
+            Data is None.
+        ValueError:
+            Attempt to transform in-place.
+        RuntimeError:
+            Blob is incomplete or has an invalid data type.
+        LercError:
+            Decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         numpy.ndarray valid
@@ -258,7 +335,7 @@ def lerc_decode(
         ssize_t srcsize
         unsigned int[11] infoArray
         double[3] dataRangeArray
-        unsigned char* pValidBytes = NULL
+        unsigned char *pValidBytes = NULL
         lerc_status ret
         # int version
         int nDepth
@@ -281,14 +358,14 @@ def lerc_decode(
     elif _startswith(src, b'CntZImage'):
         # Lerc1 decoder temporarily modifies input
         src = memoryview(data).tobytes()
-    elif _startswith(src, b'\x28\xB5\x2F\xFD'):
+    elif _startswith(src, b'\x28\xb5\x2f\xfd'):
         src = zstd_decode(data)
         compression = 'zstd'
     elif (
-        _startswith(src, b'\x78\x9C')
-        or _startswith(src, b'\x78\x5E')
+        _startswith(src, b'\x78\x9c')
+        or _startswith(src, b'\x78\x5e')
         or _startswith(src, b'\x78\x01')
-        or _startswith(src, b'\x78\xDA')
+        or _startswith(src, b'\x78\xda')
     ):
         src = zlib_decode(data)
         compression = 'deflate'
@@ -297,12 +374,12 @@ def lerc_decode(
 
     with nogil:
         ret = lerc_getBlobInfo(
-            <const unsigned char*> src._data,
-            <unsigned int> min(<size_t> srcsize, <size_t> UINT32_MAX),
+            <const unsigned char*>src._data,
+            <unsigned int>min(<size_t>srcsize, <size_t>UINT32_MAX),
             &infoArray[0],
             &dataRangeArray[0],
             11,
-            3
+            3,
         )
     if ret != 0:
         raise LercError('lerc_getBlobInfo', ret)
@@ -317,7 +394,7 @@ def lerc_decode(
     blobSize = infoArray[7]
     nMasks = infoArray[8]
 
-    if <size_t> srcsize < <size_t> blobSize:
+    if <size_t>srcsize < <size_t>blobSize:
         raise RuntimeError('incomplete blob')
 
     if dataType == dt_char:
@@ -371,7 +448,7 @@ def lerc_decode(
         dtype,
         None,
         # nValidPixels is for the first band only
-        nMasks > 0 or nValidPixels != <ssize_t> nRows * nCols
+        nMasks > 0 or nValidPixels != <ssize_t>nRows * nCols,
     )
     dst = out
 
@@ -383,11 +460,11 @@ def lerc_decode(
             valid = _create_array(masks, (nRows, nCols), numpy.bool_)
         else:
             valid = _create_array(masks, (nMasks, nRows, nCols), numpy.bool_)
-        pValidBytes = <unsigned char*> valid.data
+        pValidBytes = <unsigned char*>valid.data
 
     with nogil:
         ret = lerc_decode_4D(
-            <const unsigned char*> src._data,
+            <const unsigned char*>src._data,
             blobSize,
             nMasks,
             pValidBytes,
@@ -396,9 +473,9 @@ def lerc_decode(
             nRows,
             nBands,
             dataType,
-            <void*> dst.data,
-            <unsigned char*> usesnodata.data,
-            <double*> nodatavalues.data
+            <void*>dst.data,
+            <unsigned char*>usesnodata.data,
+            <double*>nodatavalues.data,
         )
     if ret != 0:
         raise LercError('lerc_decode_4D', ret)
@@ -412,5 +489,15 @@ def lerc_decode(
 
 
 def lerc_info(data, /):
-    """Return information about LERC encoded data."""
+    """Return information about LERC encoded data.
+
+    Parameters:
+        data:
+            LERC encoded image.
+
+    Returns:
+        Blob properties, including ``shape``, ``dtype``, ``version``,
+        and ``masks``.
+
+    """
     return lerc_decode(data, _info=True)
