@@ -7,7 +7,7 @@ from libc.stdint cimport uint8_t, uint16_t, uint32_t
 
 cdef extern from 'tga.h' nogil:
 
-    char* TGA_VERSION
+    char *TGA_VERSION
 
     int TGA_OK
     int TGA_ERROR
@@ -80,38 +80,38 @@ cdef extern from 'tga.h' nogil:
         char[256] image_id
         tga_extension_t extension
 
-    int tga_check_ "tga_check" (
-        const uint8_t* src,
-        const ssize_t srcsize
+    int tga_check_ "tga_check"(
+        const uint8_t *src,
+        const ssize_t srcsize,
     )
 
-    int tga_info_ "tga_info" (
-        const uint8_t* src,
+    int tga_info_ "tga_info"(
+        const uint8_t *src,
         const ssize_t srcsize,
-        tga_info_t* info
+        tga_info_t *info,
     )
 
-    ssize_t tga_decode_ "tga_decode" (
-        const uint8_t* src,
+    ssize_t tga_decode_ "tga_decode"(
+        const uint8_t *src,
         const ssize_t srcsize,
-        const tga_info_t* info,
-        uint8_t* dst,
-        const ssize_t dstsize
+        const tga_info_t *info,
+        uint8_t *dst,
+        const ssize_t dstsize,
     )
 
     ssize_t tga_encode_size(
         const ssize_t width,
         const ssize_t height,
         const ssize_t samples,
-        const int rle
+        const int rle,
     )
 
-    ssize_t tga_encode_ "tga_encode" (
-        const uint8_t* src,
+    ssize_t tga_encode_ "tga_encode"(
+        const uint8_t *src,
         const ssize_t width,
         const ssize_t height,
         const ssize_t samples,
         const int rle,
-        uint8_t* dst,
-        const ssize_t dstsize
+        uint8_t *dst,
+        const ssize_t dstsize,
     )
