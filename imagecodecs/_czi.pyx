@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2018-2026, Christoph Gohlke
+# Copyright (c) 2018-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,29 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""Carl Zeiss Image ZSTD1 and CHUNKED codecs for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-ZSTD1 is Zeiss CZI compression type 6. It wraps a standard Zstd frame
-with a small proprietary header and an optional hi/lo byte-shuffle step.
-
-CHUNKED is Zeiss CZI compression mode 7.
-See https://zeiss.github.io/libczi/pages/chunked_compression.html
-The format divides the pixel byte stream into independently compressed
-chunks and stores the compressed chunk sizes in a compact header.
-The per-chunk codec is zstd (default) or lz4. An optional hi/lo byte-packing
-preprocessing step may be applied before compression.
-
-Differences from libCZI:
-
-- libCZI applies hi/lo byte-packing only to 16-bit pixel types (Gray16,
-  Bgr48). ZSTD1 here uses `itemsize` as the packing stride, so streams
-  encoded with itemsize > 2 and hilo cannot be decoded correctly by libCZI.
-  Decoding hilo streams requires itemsize > 1. CHUNKED always uses stride 2.
-- Encoding ignores `hilo` if itemsize is 1.
-- Decoders optionally swap BGR to RGB (`samples`) and accept plain Zstd
-  streams (ZSTD1) or empty data (CHUNKED).
-
-"""
+"""ZSTD1 and CHUNKED codecs for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -66,17 +48,32 @@ from zstd cimport *
 
 
 class ZSTD1:
-    """ZSTD1 codec constants."""
+    """ZSTD1 lossless bytes-bytes compressor for pixel data in CZI files.
+
+    CZI compression type 6 prefixes a Zstandard frame with a short header that
+    can enable hi-lo byte packing.
+    libCZI packs only 16-bit pixels, while here the packing stride is the
+    item size, so streams encoded with hi-lo packing and an item size larger
+    than 2 cannot be read by libCZI.
+    Decoding also accepts plain Zstandard streams.
+
+    Implemented using the `zstd`_ library.
+
+    Specified in the libCZI documentation.
+
+    See also :py:class:`ZSTD` and :py:class:`CHUNKED`.
+
+    """
 
     available = True
 
 
 class Zstd1Error(RuntimeError):
-    """ZSTD1 codec exceptions."""
+    """ZSTD1 codec exception."""
 
     def __init__(self, func, msg='', err=0):
         cdef:
-            const char* errmsg
+            const char *errmsg
 
         if msg:
             msg = f'{func} returned {msg!r}'
@@ -87,7 +84,7 @@ class Zstd1Error(RuntimeError):
 
 
 def zstd1_version():
-    """Return Zstandard library version string."""
+    """Return Zstandard library version."""
     return 'zstd {}.{}.{}'.format(
         ZSTD_VERSION_MAJOR, ZSTD_VERSION_MINOR, ZSTD_VERSION_RELEASE
     )
@@ -101,12 +98,12 @@ def zstd1_check(const uint8_t[::1] data not None, /):
 
     if srcsize < 2:
         return False
-    if _startswith(data, b'\x28\xB5\x2F\xFD'):
+    if _startswith(data, b'\x28\xb5\x2f\xfd'):
         return None  # plain Zstd stream, accepted by zstd1_decode
     header_size = data[0]
-    if header_size < 1 or <ssize_t> header_size >= srcsize:
+    if header_size < 1 or <ssize_t>header_size >= srcsize:
         return False
-    return _startswith(data, b'\x28\xB5\x2F\xFD', header_size)
+    return _startswith(data, b'\x28\xb5\x2f\xfd', header_size)
 
 
 def zstd1_encode(
@@ -119,18 +116,50 @@ def zstd1_encode(
     numthreads=None,
     out=None,
 ):
-    """Return ZSTD1 encoded data."""
+    """Return ZSTD1 encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level of Zstandard codec.
+        itemsize:
+            Size of each sample in bytes.
+            Data are packed with this stride.
+        hilo:
+            Store multi-byte samples high byte first.
+            Ignored if ``itemsize`` is 1.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses half the number of CPUs.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            ``itemsize`` is less than 1
+            or data size is not a multiple of ``itemsize``.
+        Zstd1Error:
+            Encoding failed.
+        MemoryError:
+            Memory allocation failed.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst
-        uint8_t* dstptr
-        uint8_t* tmpptr
+        uint8_t *dstptr
+        uint8_t *tmpptr
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize, hdr_len
         int clevel = 0 if level is None else level
         int workers = _default_threads(numthreads)
         bint do_hilo = hilo and itemsize > 1
-        ZSTD_CCtx* cctx = NULL
+        ZSTD_CCtx *cctx = NULL
         size_t ret
 
     if itemsize < 1:
@@ -146,7 +175,7 @@ def zstd1_encode(
 
     if out is None:
         if dstsize < 0:
-            dstsize = hdr_len + <ssize_t> ZSTD_compressBound(<size_t> srcsize)
+            dstsize = hdr_len + <ssize_t>ZSTD_compressBound(<size_t>srcsize)
             if dstsize <= hdr_len:
                 raise Zstd1Error('ZSTD_compressBound', 'input too large')
         if dstsize < hdr_len + 64:
@@ -173,77 +202,77 @@ def zstd1_encode(
                 ret = ZSTD_CCtx_setParameter(cctx, ZSTD_c_nbWorkers, workers)
                 if ZSTD_isError(ret):
                     raise Zstd1Error('ZSTD_CCtx_setParameter', err=ret)
-                dstptr = <uint8_t*> dst._data
-                dstptr[0] = <uint8_t> hdr_len  # header_size includes itself
+                dstptr = <uint8_t*>dst._data
+                dstptr[0] = <uint8_t>hdr_len  # header_size includes itself
                 if do_hilo:
                     dstptr[1] = 1  # chunk type 1
                     dstptr[2] = 1  # payload: hilo flag set
-                    tmpptr = <uint8_t*> malloc(<size_t> srcsize)
+                    tmpptr = <uint8_t*>malloc(<size_t>srcsize)
                     if tmpptr == NULL:
                         raise MemoryError('zstd1_encode malloc failed')
                     _hilo_pack(
-                        <const uint8_t*> src._data,
+                        <const uint8_t*>src._data,
                         tmpptr,
-                        <size_t> srcsize,
-                        <size_t> itemsize,
+                        <size_t>srcsize,
+                        <size_t>itemsize,
                     )
                     ret = ZSTD_compress2(
                         cctx,
-                        <void*> (dstptr + hdr_len),
-                        <size_t> (dstsize - hdr_len),
-                        <void*> tmpptr,
-                        <size_t> srcsize,
+                        <void*>(dstptr + hdr_len),
+                        <size_t>(dstsize - hdr_len),
+                        <void*>tmpptr,
+                        <size_t>srcsize,
                     )
                     free(tmpptr)
                 else:
                     ret = ZSTD_compress2(
                         cctx,
-                        <void*> (dstptr + hdr_len),
-                        <size_t> (dstsize - hdr_len),
-                        <void*> src._data,
-                        <size_t> srcsize,
+                        <void*>(dstptr + hdr_len),
+                        <size_t>(dstsize - hdr_len),
+                        <void*>src._data,
+                        <size_t>srcsize,
                     )
                 if ZSTD_isError(ret):
                     raise Zstd1Error('ZSTD_compress2', err=ret)
-                ret += <size_t> hdr_len
+                ret += <size_t>hdr_len
         finally:
             if cctx != NULL:
                 ZSTD_freeCCtx(cctx)
     else:
         with nogil:
-            dstptr = <uint8_t*> dst._data
-            dstptr[0] = <uint8_t> hdr_len  # header_size includes itself
+            dstptr = <uint8_t*>dst._data
+            dstptr[0] = <uint8_t>hdr_len  # header_size includes itself
             if do_hilo:
                 dstptr[1] = 1  # chunk type 1
                 dstptr[2] = 1  # payload: hilo flag set
-                tmpptr = <uint8_t*> malloc(<size_t> srcsize)
+                tmpptr = <uint8_t*>malloc(<size_t>srcsize)
                 if tmpptr == NULL:
                     raise MemoryError('zstd1_encode malloc failed')
                 _hilo_pack(
-                    <const uint8_t *> src._data,
+                    <const uint8_t*>src._data,
                     tmpptr,
-                    <size_t> srcsize,
-                    <size_t> itemsize,
+                    <size_t>srcsize,
+                    <size_t>itemsize,
                 )
                 ret = ZSTD_compress(
-                    <void*> (dstptr + hdr_len),
-                    <size_t> (dstsize - hdr_len),
-                    <void*> tmpptr,
-                    <size_t> srcsize,
+                    <void*>(dstptr + hdr_len),
+                    <size_t>(dstsize - hdr_len),
+                    <void*>tmpptr,
+                    <size_t>srcsize,
                     clevel,
                 )
                 free(tmpptr)
             else:
                 ret = ZSTD_compress(
-                    <void*> (dstptr + hdr_len),
-                    <size_t> (dstsize - hdr_len),
-                    <void*> src._data,
-                    <size_t> srcsize,
+                    <void*>(dstptr + hdr_len),
+                    <size_t>(dstsize - hdr_len),
+                    <void*>src._data,
+                    <size_t>srcsize,
                     clevel,
                 )
             if ZSTD_isError(ret):
                 raise Zstd1Error('ZSTD_compress', err=ret)
-            ret += <size_t> hdr_len
+            ret += <size_t>hdr_len
 
     del dst
     return _return_output(out, dstsize, ret, outgiven)
@@ -259,7 +288,30 @@ def zstd1_decode(
 ):
     """Return decoded ZSTD1 data.
 
-    Also accepts plain Zstd streams (magic bytes 0x28B52FFD).
+    Parameters:
+        data:
+            Data to decode.
+        itemsize:
+            Size of each sample in bytes.
+        samples:
+            Number of samples per pixel.
+            Must be 1, 3, or 4.
+            BGR(A) data are swapped to RGB(A).
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input or parameters are invalid.
+        Zstd1Error:
+            Decoding failed.
+
+    Notes:
+        Plain Zstd streams (magic bytes 0x28B52FFD) are also accepted.
+
     """
     cdef:
         const uint8_t[::1] src = data
@@ -268,7 +320,7 @@ def zstd1_decode(
         ssize_t dstsize, hdr_pos, items
         uint64_t cntsize
         uint8_t header_size, chunk_type
-        uint8_t* tmp = NULL
+        uint8_t *tmp = NULL
         bint hilo = False
         size_t ret
 
@@ -284,14 +336,14 @@ def zstd1_decode(
     if samples not in {1, 3, 4}:
         raise ValueError(f'{samples=} not in {{1, 3, 4}}')
 
-    if _startswith(src, b'\x28\xB5\x2F\xFD'):
+    if _startswith(src, b'\x28\xb5\x2f\xfd'):
         # plain Zstd stream: no ZSTD1 header, no hilo shuffle
         header_size = 0
     else:
         header_size = src[0]
         if header_size < 1:
             raise ValueError(f'{header_size=} < 1')
-        if <ssize_t> header_size >= srcsize:
+        if <ssize_t>header_size >= srcsize:
             raise ValueError(f'{header_size=} >= {srcsize=}')
 
         # parse typed chunks in bytes [1 .. header_size-1]
@@ -316,8 +368,8 @@ def zstd1_decode(
     if out is None:
         if dstsize < 0:
             cntsize = _zstd1_content_size(
-                <uint8_t*> &src[header_size],
-                <size_t> (srcsize - header_size),
+                <uint8_t*>&src[header_size],
+                <size_t>(srcsize - header_size),
             )
             if cntsize == ZSTD_CONTENTSIZE_ERROR:
                 raise Zstd1Error(
@@ -328,7 +380,7 @@ def zstd1_decode(
                 return _zstd1_decode_stream(
                     src, header_size, itemsize, samples, hilo, outtype
                 )
-            dstsize = <ssize_t> cntsize
+            dstsize = <ssize_t>cntsize
         out = _create_output(outtype, dstsize)
 
     dst = _inplace_input(out) if outgiven else out
@@ -337,43 +389,43 @@ def zstd1_decode(
     with nogil:
         if hilo:
             # decompress into tmp, unshuffle directly into dst to avoid memcpy
-            tmp = <uint8_t*> malloc(<size_t> max(dstsize, 1))
+            tmp = <uint8_t*>malloc(<size_t>max(dstsize, 1))
             if tmp == NULL:
                 raise MemoryError('failed to allocate hilo_unpack buffer')
             ret = ZSTD_decompress(
                 tmp,
-                <size_t> dstsize,
-                <void*> &src[header_size],
-                <size_t> (srcsize - header_size),
+                <size_t>dstsize,
+                <void*>&src[header_size],
+                <size_t>(srcsize - header_size),
             )
             if ZSTD_isError(ret):
                 free(tmp)
                 raise Zstd1Error('ZSTD_decompress', err=ret)
-            items = <ssize_t> ret // itemsize
-            if items * itemsize == <ssize_t> ret:
-                _hilo_unpack(tmp, <uint8_t*> dst._data, ret, itemsize)
+            items = <ssize_t>ret // itemsize
+            if items * itemsize == <ssize_t>ret:
+                _hilo_unpack(tmp, <uint8_t*>dst._data, ret, itemsize)
             free(tmp)
-            if items * itemsize != <ssize_t> ret:
+            if items * itemsize != <ssize_t>ret:
                 raise ValueError(
                     'decompressed size not a multiple of itemsize'
                 )
         else:
             ret = ZSTD_decompress(
-                <void*> dst._data,
-                <size_t> dstsize,
-                <void*> &src[header_size],
-                <size_t> (srcsize - header_size),
+                <void*>dst._data,
+                <size_t>dstsize,
+                <void*>&src[header_size],
+                <size_t>(srcsize - header_size),
             )
             if ZSTD_isError(ret):
                 raise Zstd1Error('ZSTD_decompress', err=ret)
 
         if samples == 3 or samples == 4:
-            items = <ssize_t> ret // (samples * itemsize)
-            if items * samples * itemsize != <ssize_t> ret:
+            items = <ssize_t>ret // (samples * itemsize)
+            if items * samples * itemsize != <ssize_t>ret:
                 raise ValueError(
                     'decompressed size not a multiple of samples*itemsize'
                 )
-            _bgr_swap(<uint8_t*> dst._data, items, samples, itemsize)
+            _bgr_swap(<uint8_t*>dst._data, items, samples, itemsize)
 
     del dst
     return _return_output(out, dstsize, ret, outgiven)
@@ -389,15 +441,15 @@ cdef _zstd1_decode_stream(
 ):
     """Decompress ZSTD1 using streaming API, then optionally unshuffle."""
     cdef:
-        output_t* output = NULL
-        ZSTD_DCtx* dctx = NULL
+        output_t *output = NULL
+        ZSTD_DCtx *dctx = NULL
         ZSTD_inBuffer zinput
         ZSTD_outBuffer zoutput
         ssize_t size, items
-        size_t srcsize = <size_t> (src.shape[0] - header_offset)
+        size_t srcsize = <size_t>(src.shape[0] - header_offset)
         size_t outsize = ZSTD_DStreamOutSize()
         size_t incsize = max((srcsize // outsize) * outsize // 2, outsize)
-        uint8_t* tmp = NULL
+        uint8_t *tmp = NULL
         size_t ret
 
     try:
@@ -410,11 +462,11 @@ cdef _zstd1_decode_stream(
             if output == NULL:
                 raise MemoryError('output_new failed')
 
-            zoutput.dst = <void*> output.data
-            zoutput.size = <size_t> output.size
+            zoutput.dst = <void*>output.data
+            zoutput.size = <size_t>output.size
             zoutput.pos = output.pos
 
-            zinput.src = <void*> &src[header_offset]
+            zinput.src = <void*>&src[header_offset]
             zinput.size = srcsize
             zinput.pos = 0
 
@@ -423,8 +475,8 @@ cdef _zstd1_decode_stream(
                     ret = output_resize(output, output.used + incsize)
                     if ret == 0:
                         raise MemoryError('output_resize failed')
-                    zoutput.dst = <void*> output.data
-                    zoutput.size = <size_t> output.size
+                    zoutput.dst = <void*>output.data
+                    zoutput.size = <size_t>output.size
                     zoutput.pos = output.used
 
                 ret = ZSTD_decompressStream(dctx, &zoutput, &zinput)
@@ -441,21 +493,19 @@ cdef _zstd1_decode_stream(
                             'ZSTD_decompressStream', 'truncated input'
                         )
 
-            size = <ssize_t> output.used
+            size = <ssize_t>output.used
             if hilo:
                 items = size // itemsize
                 if items * itemsize != size:
                     raise ValueError(
                         'decompressed size not a multiple of itemsize'
                     )
-                tmp = <uint8_t*> malloc(<size_t> max(size, 1))
+                tmp = <uint8_t*>malloc(<size_t>max(size, 1))
                 if tmp == NULL:
                     raise MemoryError('failed to allocate hilo_unpack buffer')
                 # unshuffle output.data to tmp
                 # _create_output will copy from tmp
-                _hilo_unpack(
-                    output.data, tmp, <size_t> size, <size_t> itemsize
-                )
+                _hilo_unpack(output.data, tmp, <size_t>size, <size_t>itemsize)
 
                 if samples == 3 or samples == 4:
                     items = size // (samples * itemsize)
@@ -474,9 +524,9 @@ cdef _zstd1_decode_stream(
                 _bgr_swap(output.data, items, samples, itemsize)
 
         if hilo:
-            out = _create_output(outtype, size, <const char*> tmp)
+            out = _create_output(outtype, size, <const char*>tmp)
         else:
-            out = _create_output(outtype, size, <const char*> output.data)
+            out = _create_output(outtype, size, <const char*>output.data)
 
     finally:
         free(tmp)
@@ -487,7 +537,7 @@ cdef _zstd1_decode_stream(
 
 
 cdef uint64_t _zstd1_content_size(
-    const uint8_t* src,
+    const uint8_t *src,
     const size_t srcsize,
 ) noexcept nogil:
     """Return uncompressed size of all frames in buffer."""
@@ -499,13 +549,13 @@ cdef uint64_t _zstd1_content_size(
 
     while offset < srcsize:
         frame_compressed_size = ZSTD_findFrameCompressedSize(
-            <const void*> (src + offset), srcsize - offset
+            <const void*>(src + offset), srcsize - offset
         )
         if ZSTD_isError(frame_compressed_size):
             return ZSTD_CONTENTSIZE_ERROR  # frame_compressed_size
 
         frame_content_size = ZSTD_getFrameContentSize(
-            <const void*> (src + offset), frame_compressed_size
+            <const void*>(src + offset), frame_compressed_size
         )
         if (
             frame_content_size == ZSTD_CONTENTSIZE_ERROR
@@ -541,7 +591,23 @@ cdef:
 
 
 class CHUNKED:
-    """CHUNKED codec constants."""
+    """CHUNKED lossless bytes-bytes compressor for pixel data in CZI files.
+
+    CZI compression mode 7 divides the pixel data into independently
+    compressed Zstandard or LZ4 chunks and stores the compressed chunk
+    sizes in a compact header.
+    An optional hi-lo byte packing step with a stride of 2 bytes may precede
+    compression.
+
+    Implemented using the `zstd`_ and `lz4`_ libraries.
+
+    Specified in the libCZI documentation.
+
+    See also :py:class:`ZSTD1`, :py:class:`ZSTD`, and :py:class:`LZ4`.
+
+    """
+
+    # https://zeiss.github.io/libczi/pages/chunked_compression.html
 
     available = True
 
@@ -553,7 +619,7 @@ class CHUNKED:
 
 
 class ChunkedError(RuntimeError):
-    """CHUNKED codec exceptions."""
+    """CHUNKED codec exception."""
 
     def __init__(self, func, msg=''):
         msg = f'{func} returned {msg!r}' if msg else f'{func} failed'
@@ -561,15 +627,15 @@ class ChunkedError(RuntimeError):
 
 
 def chunked_version():
-    """Return CHUNKED codec version string."""
-    return 'chunked 2026.11.11'
+    """Return CHUNKED codec version."""
+    return 'chunked 2027.1.1'
 
 
 def chunked_check(const uint8_t[::1] data not None, /):
     """Return whether data is CHUNKED encoded or None if unknown."""
     cdef:
-        uint32_t* comp_sizes = NULL
-        uint32_t* decomp_sizes = NULL
+        uint32_t *comp_sizes = NULL
+        uint32_t *decomp_sizes = NULL
         ssize_t nchunks = 0
         ssize_t srcsize = data.shape[0]
         ssize_t header_size = 0
@@ -587,12 +653,12 @@ def chunked_check(const uint8_t[::1] data not None, /):
             &hilo_tmp,
             &comp_sizes,
             &nchunks,
-            &decomp_sizes
+            &decomp_sizes,
         )
         if header_size < 0:
             return False
         for i in range(nchunks):
-            comp_size += <ssize_t> comp_sizes[i]
+            comp_size += <ssize_t>comp_sizes[i]
         if header_size + comp_size == srcsize:
             return True
         if header_size + comp_size < srcsize:
@@ -614,7 +680,39 @@ def chunked_encode(
     bint hilo=False,
     out=None,
 ):
-    """Return CHUNKED encoded data."""
+    """Return CHUNKED encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level of codec.
+        codec:
+            Compression codec, ``'zstd'`` or ``'lz4'``.
+            Defaults to Zstandard.
+        chunksize:
+            Size of each chunk in bytes, from 1 to 536870911.
+        itemsize:
+            Size of each sample in bytes.
+            Data are packed with this stride.
+        hilo:
+            Store multi-byte samples high byte first.
+            Ignored if ``itemsize`` is 1.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Parameters are invalid.
+        ChunkedError:
+            Encoding failed.
+        MemoryError:
+            Memory allocation failed.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst
@@ -622,10 +720,10 @@ def chunked_encode(
         ssize_t dstsize, nchunks, chunk_start, chunk_size_i, i
         ssize_t max_compressed_size, comp_compressed
         ssize_t actual_header_size, built
-        uint32_t* comp_sizes = NULL
-        uint8_t* compressed_buffer = NULL
-        uint8_t* hilo_buffer = NULL
-        const uint8_t* chunk_src_ptr = NULL
+        uint32_t *comp_sizes = NULL
+        uint8_t *compressed_buffer = NULL
+        uint8_t *hilo_buffer = NULL
+        const uint8_t *chunk_src_ptr = NULL
         ssize_t chunk_size = 65536 if chunksize is None else chunksize
         int codec_id = CODEC_ZSTD
         int clevel, ret_l4
@@ -653,8 +751,8 @@ def chunked_encode(
 
     try:
         with nogil:
-            comp_sizes = <uint32_t*> malloc(
-                <size_t> max(nchunks, 1) * sizeof(uint32_t)
+            comp_sizes = <uint32_t*>malloc(
+                <size_t>max(nchunks, 1) * sizeof(uint32_t)
             )
             if comp_sizes == NULL:
                 raise MemoryError('failed to allocate comp_sizes')
@@ -667,32 +765,30 @@ def chunked_encode(
                 if chunk_size_i > chunk_size:
                     chunk_size_i = chunk_size
                 if codec_id == CODEC_ZSTD:
-                    zbound = ZSTD_compressBound(<size_t> chunk_size_i)
+                    zbound = ZSTD_compressBound(<size_t>chunk_size_i)
                     if ZSTD_isError(zbound):
                         raise ChunkedError(
                             'ZSTD_compressBound',
-                            ZSTD_getErrorName(zbound).decode()
+                            ZSTD_getErrorName(zbound).decode(),
                         )
-                    max_compressed_size += <ssize_t> zbound
+                    max_compressed_size += <ssize_t>zbound
                 else:
                     if chunk_size_i > LZ4_MAX_INPUT_SIZE:
                         raise ValueError(
                             f'chunk size {chunk_size_i} exceeds '
                             'LZ4_MAX_INPUT_SIZE'
                         )
-                    max_compressed_size += LZ4_compressBound(
-                        <int> chunk_size_i
-                    )
+                    max_compressed_size += LZ4_compressBound(<int>chunk_size_i)
 
-            compressed_buffer = <uint8_t*> malloc(
-                <size_t> max(max_compressed_size, 1)
+            compressed_buffer = <uint8_t*>malloc(
+                <size_t>max(max_compressed_size, 1)
             )
             if compressed_buffer == NULL:
                 raise MemoryError('failed to allocate compressed_buffer')
 
             if do_hilo:
-                hilo_buffer = <uint8_t*> malloc(
-                    <size_t> max(min(chunk_size, srcsize), 1)
+                hilo_buffer = <uint8_t*>malloc(
+                    <size_t>max(min(chunk_size, srcsize), 1)
                 )
                 if hilo_buffer == NULL:
                     raise MemoryError('failed to allocate hilo_buffer')
@@ -708,43 +804,43 @@ def chunked_encode(
 
                 if do_hilo:
                     _hilo_pack(
-                        <const uint8_t*> (src._data + chunk_start),
+                        <const uint8_t*>(src._data + chunk_start),
                         hilo_buffer,
-                        <size_t> chunk_size_i,
+                        <size_t>chunk_size_i,
                         2,
                     )
                     chunk_src_ptr = hilo_buffer
                 else:
-                    chunk_src_ptr = <const uint8_t*> (src._data + chunk_start)
+                    chunk_src_ptr = <const uint8_t*>(src._data + chunk_start)
 
                 if codec_id == CODEC_ZSTD:
                     ret_zstd = ZSTD_compress(
-                        <void*> (compressed_buffer + comp_compressed),
-                        <size_t> (max_compressed_size - comp_compressed),
-                        <const void*> chunk_src_ptr,
-                        <size_t> chunk_size_i,
+                        <void*>(compressed_buffer + comp_compressed),
+                        <size_t>(max_compressed_size - comp_compressed),
+                        <const void*>chunk_src_ptr,
+                        <size_t>chunk_size_i,
                         clevel,
                     )
                     if ZSTD_isError(ret_zstd):
                         raise ChunkedError(
                             'ZSTD_compress',
-                            ZSTD_getErrorName(ret_zstd).decode()
+                            ZSTD_getErrorName(ret_zstd).decode(),
                         )
-                    comp_sizes[i] = <uint32_t> ret_zstd
-                    comp_compressed += <ssize_t> ret_zstd
+                    comp_sizes[i] = <uint32_t>ret_zstd
+                    comp_compressed += <ssize_t>ret_zstd
                 else:
                     ret_l4 = LZ4_compress_default(
-                        <const char*> chunk_src_ptr,
-                        <char*> (compressed_buffer + comp_compressed),
-                        <int> chunk_size_i,
-                        LZ4_compressBound(<int> chunk_size_i),
+                        <const char*>chunk_src_ptr,
+                        <char*>(compressed_buffer + comp_compressed),
+                        <int>chunk_size_i,
+                        LZ4_compressBound(<int>chunk_size_i),
                     )
                     if ret_l4 <= 0:
                         raise ChunkedError(
                             'LZ4_compress_default', 'compression failed'
                         )
-                    comp_sizes[i] = <uint32_t> ret_l4
-                    comp_compressed += <ssize_t> ret_l4
+                    comp_sizes[i] = <uint32_t>ret_l4
+                    comp_compressed += <ssize_t>ret_l4
 
             # compute actual header size now that all comp_sizes are known
             actual_header_size = _chunked_header_actual_size(
@@ -758,9 +854,7 @@ def chunked_encode(
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
             if 0 <= dstsize < actual_header_size + comp_compressed:
-                raise ChunkedError(
-                    'chunked_encode', 'output buffer too small'
-                )
+                raise ChunkedError('chunked_encode', 'output buffer too small')
             dstsize = actual_header_size + comp_compressed
             out = _create_output(outtype, dstsize)
 
@@ -768,14 +862,12 @@ def chunked_encode(
         dstsize = dst.shape[0]
 
         if dstsize < actual_header_size + comp_compressed:
-            raise ChunkedError(
-                'chunked_encode', 'output buffer too small'
-            )
+            raise ChunkedError('chunked_encode', 'output buffer too small')
 
         with nogil:
             built = _chunked_header_build(
-                <uint8_t*> dst._data,
-                <size_t> dstsize,
+                <uint8_t*>dst._data,
+                <size_t>dstsize,
                 comp_sizes,
                 nchunks,
                 chunk_size,
@@ -784,13 +876,11 @@ def chunked_encode(
                 do_hilo,
             )
             if built != actual_header_size:
-                raise ChunkedError(
-                    'chunked_encode', 'failed to build header'
-                )
+                raise ChunkedError('chunked_encode', 'failed to build header')
             memcpy(
-                <uint8_t*> dst._data + actual_header_size,
+                <uint8_t*>dst._data + actual_header_size,
                 compressed_buffer,
-                <size_t> comp_compressed,
+                <size_t>comp_compressed,
             )
 
     finally:
@@ -812,15 +902,37 @@ def chunked_decode(
     ssize_t samples=1,
     out=None,
 ):
-    """Return decoded CHUNKED data."""
+    """Return decoded CHUNKED data.
+
+    Parameters:
+        data:
+            Data to decode.
+        itemsize:
+            Size of each sample in bytes.
+        samples:
+            Number of samples per pixel.
+            BGR(A) data are swapped to RGB(A).
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input or parameters are invalid.
+        ChunkedError:
+            Decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst
-        uint32_t* comp_sizes = NULL
-        uint32_t* decomp_sizes = NULL
-        uint8_t* dstptr = NULL
-        uint8_t* hilo_buffer = NULL
-        uint8_t* chunk_dst = NULL
+        uint32_t *comp_sizes = NULL
+        uint32_t *decomp_sizes = NULL
+        uint8_t *dstptr = NULL
+        uint8_t *hilo_buffer = NULL
+        uint8_t *chunk_dst = NULL
         ssize_t srcsize = src.shape[0]
         ssize_t nchunks, header_size, decomp_size, comp_size, decomp_size_max
         ssize_t src_offset, dst_offset, dstsize, items, i
@@ -854,7 +966,7 @@ def chunked_decode(
 
         comp_size = 0
         for i in range(nchunks):
-            comp_size += <ssize_t> comp_sizes[i]
+            comp_size += <ssize_t>comp_sizes[i]
         decomp_size = 0
         decomp_size_max = 0
         for i in range(nchunks):
@@ -876,21 +988,19 @@ def chunked_decode(
         dstsize = dst.shape[0]
 
         if dstsize < decomp_size:
-            raise ChunkedError(
-                'chunked_decode', 'output buffer too small'
-            )
+            raise ChunkedError('chunked_decode', 'output buffer too small')
 
         if nchunks == 0:
             del dst
             return _return_output(out, dstsize, 0, outgiven)
 
         with nogil:
-            dstptr = <uint8_t*> dst._data
+            dstptr = <uint8_t*>dst._data
             src_offset = header_size
             dst_offset = 0
 
             if do_hilo and decomp_size_max > 1:
-                hilo_buffer = <uint8_t*> malloc(decomp_size_max)
+                hilo_buffer = <uint8_t*>malloc(decomp_size_max)
                 if hilo_buffer == NULL:
                     raise MemoryError('failed to allocate hilo_buffer')
 
@@ -901,23 +1011,22 @@ def chunked_decode(
 
                 # when hilo: decompress into hilo_buffer, unshuffle into dst
                 chunk_dst = (
-                    hilo_buffer if hilo_buffer != NULL
-                    else dstptr + dst_offset
+                    hilo_buffer if hilo_buffer != NULL else dstptr + dst_offset
                 )
 
                 if codec_id == CODEC_ZSTD:
                     ret_zstd = ZSTD_decompress(
-                        <void*> chunk_dst,
-                        <size_t> decomp_size_i,
-                        <const void*> (src._data + src_offset),
-                        <size_t> comp_size_i,
+                        <void*>chunk_dst,
+                        <size_t>decomp_size_i,
+                        <const void*>(src._data + src_offset),
+                        <size_t>comp_size_i,
                     )
                     if ZSTD_isError(ret_zstd):
                         raise ChunkedError(
                             'ZSTD_decompress',
-                            ZSTD_getErrorName(ret_zstd).decode()
+                            ZSTD_getErrorName(ret_zstd).decode(),
                         )
-                    if ret_zstd != <size_t> decomp_size_i:
+                    if ret_zstd != <size_t>decomp_size_i:
                         raise ChunkedError(
                             'chunked_decode', 'unexpected decompressed size'
                         )
@@ -925,17 +1034,17 @@ def chunked_decode(
                     if comp_size_i > INT32_MAX or decomp_size_i > INT32_MAX:
                         raise ChunkedError(
                             'chunked_decode',
-                            'LZ4 chunk size exceeds INT32_MAX'
+                            'LZ4 chunk size exceeds INT32_MAX',
                         )
                     ret_l4 = LZ4_decompress_safe(
-                        <const char*> (src._data + src_offset),
-                        <char*> chunk_dst,
-                        <int> comp_size_i,
-                        <int> decomp_size_i,
+                        <const char*>(src._data + src_offset),
+                        <char*>chunk_dst,
+                        <int>comp_size_i,
+                        <int>decomp_size_i,
                     )
                     if ret_l4 < 0:
                         raise ChunkedError('LZ4_decompress_safe', 'failed')
-                    if ret_l4 != <int> decomp_size_i:
+                    if ret_l4 != <int>decomp_size_i:
                         raise ChunkedError(
                             'chunked_decode', 'unexpected decompressed size'
                         )
@@ -944,7 +1053,7 @@ def chunked_decode(
                     _hilo_unpack(
                         hilo_buffer,
                         dstptr + dst_offset,
-                        <size_t> decomp_size_i,
+                        <size_t>decomp_size_i,
                         2,
                     )
 
@@ -958,7 +1067,7 @@ def chunked_decode(
                 if items * samples * itemsize != decomp_size:
                     raise ChunkedError(
                         'chunked_decode',
-                        'decompressed size not a multiple of samples*itemsize'
+                        'decompressed size not a multiple of samples*itemsize',
                     )
                 _bgr_swap(dstptr, items, samples, itemsize)
 
@@ -976,11 +1085,11 @@ def chunked_decode(
 
 cdef ssize_t _chunked_header_parse(
     const uint8_t[::1] src,
-    int* out_codec_id,
-    bint* out_hilo,
-    uint32_t** out_comp_sizes,
-    ssize_t* out_nchunks,
-    uint32_t** out_decomp_sizes,
+    int *out_codec_id,
+    bint *out_hilo,
+    uint32_t **out_comp_sizes,
+    ssize_t *out_nchunks,
+    uint32_t **out_decomp_sizes,
 ) noexcept nogil:
     """Parse CHUNKED header and return header byte size or error code."""
     # caller must free *out_comp_sizes and *out_decomp_sizes, even on failure
@@ -988,8 +1097,8 @@ cdef ssize_t _chunked_header_parse(
         ssize_t srcsize = src.shape[0]
         ssize_t pos = 0
         ssize_t ret
-        uint32_t* decomp_buf = NULL
-        uint32_t* decomp_expanded = NULL
+        uint32_t *decomp_buf = NULL
+        uint32_t *decomp_expanded = NULL
         ssize_t comp_count = 0
         ssize_t decomp_count = 0
         uint32_t payload_len = 0
@@ -1018,7 +1127,7 @@ cdef ssize_t _chunked_header_parse(
             return ret
         pos += ret
 
-        if pos + <ssize_t> payload_len > srcsize:
+        if pos + <ssize_t>payload_len > srcsize:
             free(decomp_buf)
             return ERROR_TRUNCATED
 
@@ -1028,7 +1137,7 @@ cdef ssize_t _chunked_header_parse(
             ret = _varint4_array_read(
                 src,
                 pos,
-                <ssize_t> payload_len,
+                <ssize_t>payload_len,
                 srcsize,
                 out_comp_sizes,
                 &comp_count,
@@ -1043,7 +1152,7 @@ cdef ssize_t _chunked_header_parse(
             ret = _varint4_array_read(
                 src,
                 pos,
-                <ssize_t> payload_len,
+                <ssize_t>payload_len,
                 srcsize,
                 &decomp_buf,
                 &decomp_count,
@@ -1076,15 +1185,15 @@ cdef ssize_t _chunked_header_parse(
             free(decomp_buf)
             return ERROR_INVALID
 
-        pos += <ssize_t> payload_len
+        pos += <ssize_t>payload_len
 
     if out_comp_sizes[0] == NULL or decomp_buf == NULL:
         free(decomp_buf)
         return ERROR_INVALID
 
     if comp_count > 0:
-        decomp_expanded = <uint32_t*> malloc(
-            <size_t> comp_count * sizeof(uint32_t)
+        decomp_expanded = <uint32_t*>malloc(
+            <size_t>comp_count * sizeof(uint32_t)
         )
         if decomp_expanded == NULL:
             free(decomp_buf)
@@ -1096,7 +1205,7 @@ cdef ssize_t _chunked_header_parse(
         decomp_expanded,
         comp_count,
         decomp_buf,
-        decomp_count
+        decomp_count,
     )
     free(decomp_buf)
     if ret < 0:
@@ -1112,7 +1221,7 @@ cdef ssize_t _varint2_read(
     const uint8_t[::1] src,
     ssize_t pos,
     ssize_t srcsize,
-    uint32_t* value,
+    uint32_t *value,
 ) noexcept nogil:
     """Read 1-2 byte header chunkid varint into value and return bytes used."""
     cdef:
@@ -1127,7 +1236,7 @@ cdef ssize_t _varint2_read(
     if pos + 1 >= srcsize:
         return ERROR_VARINT2
     b1 = src[pos + 1]
-    value[0] = (b0 & 0x7F) | (<uint32_t> b1 << 7)
+    value[0] = (b0 & 0x7F) | (<uint32_t>b1 << 7)
     return 2
 
 
@@ -1135,7 +1244,7 @@ cdef ssize_t _varint3_read(
     const uint8_t[::1] src,
     ssize_t pos,
     ssize_t srcsize,
-    uint32_t* value,
+    uint32_t *value,
 ) noexcept nogil:
     """Read 1-3 byte payload length varint into value and return bytes used."""
     cdef:
@@ -1151,13 +1260,13 @@ cdef ssize_t _varint3_read(
         return ERROR_VARINT2
     b1 = src[pos + 1]
     if not (b1 & 0x80):
-        value[0] = (b0 & 0x7F) | (<uint32_t> b1 << 7)
+        value[0] = (b0 & 0x7F) | (<uint32_t>b1 << 7)
         return 2
     if pos + 2 >= srcsize:
         return ERROR_VARINT3
     b2 = src[pos + 2]
     value[0] = (
-        (b0 & 0x7F) | ((<uint32_t> (b1 & 0x7F)) << 7) | (<uint32_t> b2 << 14)
+        (b0 & 0x7F) | ((<uint32_t>(b1 & 0x7F)) << 7) | (<uint32_t>b2 << 14)
     )
     return 3
 
@@ -1167,15 +1276,15 @@ cdef int _varint4_array_read(
     ssize_t pos,
     ssize_t payload_len,
     ssize_t srcsize,
-    uint32_t** out_buf,
-    ssize_t* out_count,
+    uint32_t **out_buf,
+    ssize_t *out_count,
 ) noexcept nogil:
     """Fill *out_buf with uint32 array decoded from varint4 payload region."""
     # Return 0 on success or a negative error code on failure
     # On error: *out_buf is NULL and *out_count is 0
     # On success: *out_buf is a malloc'd buffer that the caller must free
     cdef:
-        uint32_t* buf = NULL
+        uint32_t *buf = NULL
         ssize_t end = pos + payload_len
         ssize_t size = 0
         ssize_t i, j
@@ -1207,7 +1316,7 @@ cdef int _varint4_array_read(
     if i != end:
         return ERROR_OVERRUN
 
-    buf = <uint32_t*> malloc(<size_t> max(size, 1) * sizeof(uint32_t))
+    buf = <uint32_t*>malloc(<size_t>max(size, 1) * sizeof(uint32_t))
     if buf == NULL:
         return ERROR_NOMEM
 
@@ -1221,24 +1330,24 @@ cdef int _varint4_array_read(
             continue
         b1 = src[i + 1]
         if not (b1 & 0x80):
-            buf[j] = (b0 & 0x7F) | (<uint32_t> b1 << 7)
+            buf[j] = (b0 & 0x7F) | (<uint32_t>b1 << 7)
             i += 2
             continue
         b2 = src[i + 2]
         if not (b2 & 0x80):
             buf[j] = (
                 (b0 & 0x7F)
-                | ((<uint32_t> (b1 & 0x7F)) << 7)
-                | (<uint32_t> b2 << 14)
+                | ((<uint32_t>(b1 & 0x7F)) << 7)
+                | (<uint32_t>b2 << 14)
             )
             i += 3
             continue
         b3 = src[i + 3]
         buf[j] = (
             (b0 & 0x7F)
-            | ((<uint32_t> (b1 & 0x7F)) << 7)
-            | ((<uint32_t> (b2 & 0x7F)) << 14)
-            | (<uint32_t> b3 << 21)
+            | ((<uint32_t>(b1 & 0x7F)) << 7)
+            | ((<uint32_t>(b2 & 0x7F)) << 14)
+            | (<uint32_t>b3 << 21)
         )
         i += 4
 
@@ -1248,9 +1357,9 @@ cdef int _varint4_array_read(
 
 
 cdef int _chunked_decomp_expand(
-    uint32_t* dst,
+    uint32_t *dst,
     ssize_t nchunks,
-    const uint32_t* decomp_vals,
+    const uint32_t *decomp_vals,
     ssize_t n,
 ) noexcept nogil:
     """Fill dst with decompressed size per chunk and return error code."""
@@ -1298,7 +1407,7 @@ cdef inline uint32_t _varint3_encoded_size(uint32_t v) noexcept nogil:
 
 
 cdef ssize_t _chunked_header_actual_size(
-    const uint32_t* comp_sizes,
+    const uint32_t *comp_sizes,
     ssize_t nchunks,
     ssize_t chunksize,
     ssize_t srcsize,
@@ -1321,23 +1430,23 @@ cdef ssize_t _chunked_header_actual_size(
     if payload_size >= 4194304:
         return -1
     total = 1
-    total += <ssize_t> _varint3_encoded_size(<uint32_t> payload_size)
+    total += <ssize_t>_varint3_encoded_size(<uint32_t>payload_size)
     total += payload_size
 
     # DecompressedSizes: id(1) + length_varint + payload
     if nchunks == 0:
         payload_size = _varint4_encoded_size(0)
     elif nchunks == 1:
-        payload_size = _varint4_encoded_size(<uint32_t> srcsize)
+        payload_size = _varint4_encoded_size(<uint32_t>srcsize)
     else:
-        decomp_common = <uint32_t> chunksize
-        decomp_last = <uint32_t> (srcsize - (nchunks - 1) * chunksize)
+        decomp_common = <uint32_t>chunksize
+        decomp_last = <uint32_t>(srcsize - (nchunks - 1) * chunksize)
         two_decomp = decomp_last != decomp_common
         payload_size = _varint4_encoded_size(decomp_common)
         if two_decomp:
             payload_size += _varint4_encoded_size(decomp_last)
     total += 1
-    total += <ssize_t> _varint3_encoded_size(<uint32_t> payload_size)
+    total += <ssize_t>_varint3_encoded_size(<uint32_t>payload_size)
     total += payload_size
 
     # CompressionMethod (optional, 3 bytes if not zstd)
@@ -1355,69 +1464,67 @@ cdef ssize_t _chunked_header_actual_size(
 
 
 cdef inline size_t _varint4_write(
-    uint8_t* p,
+    uint8_t *p,
     size_t avail,
-    uint32_t v
+    uint32_t v,
 ) noexcept nogil:
     """Write v as 1-4 byte varint and return number of bytes written."""
     if v < 128:
         if avail < 1:
             return 0
-        p[0] = <uint8_t> v
+        p[0] = <uint8_t>v
         return 1
     if v < 16384:
         if avail < 2:
             return 0
-        p[0] = <uint8_t> ((v & 0x7F) | 0x80)
-        p[1] = <uint8_t> (v >> 7)
+        p[0] = <uint8_t>((v & 0x7F) | 0x80)
+        p[1] = <uint8_t>(v >> 7)
         return 2
     if v < 4194304:
         if avail < 3:
             return 0
-        p[0] = <uint8_t> ((v & 0x7F) | 0x80)
-        p[1] = <uint8_t> (((v >> 7) & 0x7F) | 0x80)
-        p[2] = <uint8_t> (v >> 14)
+        p[0] = <uint8_t>((v & 0x7F) | 0x80)
+        p[1] = <uint8_t>(((v >> 7) & 0x7F) | 0x80)
+        p[2] = <uint8_t>(v >> 14)
         return 3
     if v < 536870912:
         if avail < 4:
             return 0
-        p[0] = <uint8_t> ((v & 0x7F) | 0x80)
-        p[1] = <uint8_t> (((v >> 7) & 0x7F) | 0x80)
-        p[2] = <uint8_t> (((v >> 14) & 0x7F) | 0x80)
-        p[3] = <uint8_t> (v >> 21)
+        p[0] = <uint8_t>((v & 0x7F) | 0x80)
+        p[1] = <uint8_t>(((v >> 7) & 0x7F) | 0x80)
+        p[2] = <uint8_t>(((v >> 14) & 0x7F) | 0x80)
+        p[3] = <uint8_t>(v >> 21)
         return 4
     return 0  # value exceeds 29-bit range
 
 
 cdef inline size_t _varint3_write(
-    uint8_t* p,
-    size_t avail,
-    uint32_t v
+    uint8_t *p, size_t avail, uint32_t v
 ) noexcept nogil:
     """Write v as 1-3 byte varint and return number of bytes written."""
     if v < 128:
         if avail < 1:
             return 0
-        p[0] = <uint8_t> v
+        p[0] = <uint8_t>v
         return 1
     if v < 16384:
         if avail < 2:
             return 0
-        p[0] = <uint8_t> ((v & 0x7F) | 0x80)
-        p[1] = <uint8_t> (v >> 7)
+        p[0] = <uint8_t>((v & 0x7F) | 0x80)
+        p[1] = <uint8_t>(v >> 7)
         return 2
     if v < 4194304:
         if avail < 3:
             return 0
-        p[0] = <uint8_t> ((v & 0x7F) | 0x80)
-        p[1] = <uint8_t> (((v >> 7) & 0x7F) | 0x80)
-        p[2] = <uint8_t> (v >> 14)
+        p[0] = <uint8_t>((v & 0x7F) | 0x80)
+        p[1] = <uint8_t>(((v >> 7) & 0x7F) | 0x80)
+        p[2] = <uint8_t>(v >> 14)
         return 3
     return 0  # value exceeds 22-bit range
 
 
 cdef inline uint32_t _varint4_encoded_size(
-    uint32_t v
+    uint32_t v,
 ) noexcept nogil:
     """Return number of bytes needed to encode v as varint4."""
     if v < 128:
@@ -1432,9 +1539,9 @@ cdef inline uint32_t _varint4_encoded_size(
 
 
 cdef ssize_t _chunked_header_build(
-    uint8_t* dst,
+    uint8_t *dst,
     size_t max_size,
-    const uint32_t* comp_sizes,
+    const uint32_t *comp_sizes,
     ssize_t nchunks,
     ssize_t chunksize,
     ssize_t srcsize,
@@ -1462,9 +1569,7 @@ cdef ssize_t _chunked_header_build(
     offset += 1
 
     # payload length (varint3)
-    n = _varint3_write(
-        dst + offset, max_size - offset, <uint32_t> payload_size
-    )
+    n = _varint3_write(dst + offset, max_size - offset, <uint32_t>payload_size)
     if n == 0:
         return -1
     offset += n
@@ -1483,11 +1588,11 @@ cdef ssize_t _chunked_header_build(
         decomp_common = 0
         two_decomp = False
     elif nchunks == 1:
-        decomp_common = <uint32_t> srcsize
+        decomp_common = <uint32_t>srcsize
         two_decomp = False
     else:
-        decomp_common = <uint32_t> chunksize
-        decomp_last = <uint32_t> (srcsize - (nchunks - 1) * chunksize)
+        decomp_common = <uint32_t>chunksize
+        decomp_last = <uint32_t>(srcsize - (nchunks - 1) * chunksize)
         two_decomp = decomp_last != decomp_common
 
     payload_size = _varint4_encoded_size(decomp_common)
@@ -1501,9 +1606,7 @@ cdef ssize_t _chunked_header_build(
     offset += 1
 
     # payload length (varint3)
-    n = _varint3_write(
-        dst + offset, max_size - offset, <uint32_t> payload_size
-    )
+    n = _varint3_write(dst + offset, max_size - offset, <uint32_t>payload_size)
     if n == 0:
         return -1
     offset += n
@@ -1530,7 +1633,7 @@ cdef ssize_t _chunked_header_build(
         offset += 1
         dst[offset] = 1  # payload length = 1
         offset += 1
-        dst[offset] = <uint8_t> codec_id  # codec value
+        dst[offset] = <uint8_t>codec_id  # codec value
         offset += 1
 
     # id=4: Preprocessing (omitted when no hi/lo packing)
@@ -1551,12 +1654,12 @@ cdef ssize_t _chunked_header_build(
     dst[offset] = 0
     offset += 1
 
-    return <ssize_t> offset  # number of bytes written (actual header size)
+    return <ssize_t>offset  # number of bytes written (actual header size)
 
 
 cdef void _hilo_pack(
-    const uint8_t* src,
-    uint8_t* dst,
+    const uint8_t *src,
+    uint8_t *dst,
     size_t size,
     size_t itemsize,
 ) noexcept nogil:
@@ -1573,8 +1676,8 @@ cdef void _hilo_pack(
 
 
 cdef void _hilo_unpack(
-    const uint8_t* src,
-    uint8_t* dst,
+    const uint8_t *src,
+    uint8_t *dst,
     size_t size,
     size_t itemsize,
 ) noexcept nogil:
@@ -1591,7 +1694,7 @@ cdef void _hilo_unpack(
 
 
 cdef void _bgr_swap(
-    uint8_t* data,
+    uint8_t *data,
     ssize_t items,
     ssize_t samples,
     ssize_t itemsize,
@@ -1600,11 +1703,11 @@ cdef void _bgr_swap(
     cdef:
         ssize_t stride = samples * itemsize
         ssize_t i, j
-        uint8_t  tmp_u8
+        uint8_t tmp_u8
         uint16_t tmp_u16
         uint32_t tmp_u32
         uint64_t tmp_u64
-        uint8_t* p
+        uint8_t *p
 
     # memcpy avoids unaligned access on user-provided output buffers
     if itemsize == 1:
@@ -1642,17 +1745,17 @@ cdef void _bgr_swap(
 
 
 ctypedef struct output_t:
-    uint8_t* data
+    uint8_t *data
     size_t size
     size_t pos
     size_t used
     int owner
 
 
-cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
+cdef output_t *output_new(uint8_t *data, size_t size) noexcept nogil:
     """Return new output."""
     cdef:
-        output_t* output = <output_t*> calloc(1, sizeof(output_t))
+        output_t *output = <output_t*>calloc(1, sizeof(output_t))
 
     if output == NULL:
         return NULL
@@ -1661,7 +1764,7 @@ cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
     output.pos = 0
     if data == NULL:
         output.owner = 1
-        output.data = <uint8_t*> malloc(size)
+        output.data = <uint8_t*>malloc(size)
     else:
         output.owner = 0
         output.data = data
@@ -1671,7 +1774,7 @@ cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
     return output
 
 
-cdef void output_del(output_t* output) noexcept nogil:
+cdef void output_del(output_t *output) noexcept nogil:
     """Free output."""
     if output != NULL:
         if output.owner != 0:
@@ -1679,17 +1782,17 @@ cdef void output_del(output_t* output) noexcept nogil:
         free(output)
 
 
-cdef int output_resize(output_t* output, size_t newsize) noexcept nogil:
+cdef int output_resize(output_t *output, size_t newsize) noexcept nogil:
     """Resize output."""
     cdef:
-        uint8_t* tmp
+        uint8_t *tmp
 
     if output == NULL or newsize == 0 or output.used > output.size:
         return 0
     if newsize == output.size or output.owner == 0:
         return 1
 
-    tmp = <uint8_t*> realloc(<void*> output.data, newsize)
+    tmp = <uint8_t*>realloc(<void*>output.data, newsize)
     if tmp == NULL:
         return 0
     output.data = tmp
