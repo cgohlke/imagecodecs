@@ -160,12 +160,12 @@ cdef extern from 'isa-l.h' nogil:
         uint32_t time
         uint32_t xflags
         uint32_t os
-        uint8_t* extra
+        uint8_t *extra
         uint32_t extra_buf_len
         uint32_t extra_len
-        char* name
+        char *name
         uint32_t name_buf_len
-        char* comment
+        char *comment
         uint32_t comment_buf_len
         uint32_t hcrc
         uint32_t flags
@@ -174,16 +174,16 @@ cdef extern from 'isa-l.h' nogil:
         pass
 
     struct isal_zstream:
-        uint8_t* next_in
+        uint8_t *next_in
         uint32_t avail_in
         uint32_t total_in
-        uint8_t* next_out
+        uint8_t *next_out
         uint32_t avail_out
         uint32_t total_out
-        isal_hufftables* hufftables
+        isal_hufftables *hufftables
         uint32_t level
         uint32_t level_buf_size
-        uint8_t* level_buf
+        uint8_t *level_buf
         uint16_t end_of_stream
         uint16_t flush
         uint16_t gzip_flag
@@ -199,10 +199,10 @@ cdef extern from 'isa-l.h' nogil:
         uint16_t[80] long_code_lookup  # ISAL_HUFF_CODE_SMALL_LONG_ALIGNED
 
     struct inflate_state:
-        uint8_t* next_out
+        uint8_t *next_out
         uint32_t avail_out
         uint32_t total_out
-        uint8_t* next_in
+        uint8_t *next_in
         uint64_t read_in
         uint32_t avail_in
         int32_t read_in_length
@@ -235,200 +235,200 @@ cdef extern from 'isa-l.h' nogil:
         uint16_t[32768] hashtable  # IGZIP_LVL3_HASH_SIZE
 
     void isal_deflate_init(
-        isal_zstream* stream
+        isal_zstream *stream,
     )
 
     void isal_deflate_reset(
-        isal_zstream* stream
+        isal_zstream *stream,
     )
 
     void isal_gzip_header_init(
-        isal_gzip_header* gz_hdr
+        isal_gzip_header *gz_hdr,
     )
 
     void isal_zlib_header_init(
-        isal_zlib_header* z_hdr
+        isal_zlib_header *z_hdr,
     )
 
     uint32_t isal_write_gzip_header(
-        isal_zstream* stream,
-        isal_gzip_header* gz_hdr
+        isal_zstream *stream,
+        isal_gzip_header *gz_hdr,
     )
 
     uint32_t isal_write_zlib_header(
-        isal_zstream* stream,
-        isal_zlib_header* z_hdr
+        isal_zstream *stream,
+        isal_zlib_header *z_hdr,
     )
 
     int isal_deflate_set_hufftables(
-        isal_zstream* stream,
-        isal_hufftables* hufftables,
-        int type
+        isal_zstream *stream,
+        isal_hufftables *hufftables,
+        int type,
     )
 
     void isal_deflate_stateless_init(
-        isal_zstream* stream
+        isal_zstream *stream,
     )
 
     int isal_deflate_set_dict(
-        isal_zstream* stream,
-        uint8_t* dict,
-        uint32_t dict_len
+        isal_zstream *stream,
+        uint8_t *dict,
+        uint32_t dict_len,
     )
 
     int isal_deflate_process_dict(
-        isal_zstream* stream,
-        isal_dict* dict_str,
-        uint8_t* dict,
-        uint32_t dict_len
+        isal_zstream *stream,
+        isal_dict *dict_str,
+        uint8_t *dict,
+        uint32_t dict_len,
     )
 
     int isal_deflate_reset_dict(
-        isal_zstream* stream,
-        isal_dict* dict_str
+        isal_zstream *stream,
+        isal_dict *dict_str,
     )
 
     int isal_deflate(
-        isal_zstream* stream
+        isal_zstream *stream,
     )
 
     int isal_deflate_stateless(
-        isal_zstream* stream
+        isal_zstream *stream,
     )
 
     void isal_inflate_init(
-        inflate_state* state
+        inflate_state *state,
     )
 
     void isal_inflate_reset(
-        inflate_state* state
+        inflate_state *state,
     )
 
     int isal_inflate_set_dict(
-        inflate_state* state,
-        uint8_t* dict,
-        uint32_t dict_len
+        inflate_state *state,
+        uint8_t *dict,
+        uint32_t dict_len,
     )
 
     int isal_read_gzip_header(
-        inflate_state* state,
-        isal_gzip_header* gz_hdr
+        inflate_state *state,
+        isal_gzip_header *gz_hdr,
     )
 
     int isal_read_zlib_header(
-        inflate_state* state,
-        isal_zlib_header* zlib_hdr
+        inflate_state *state,
+        isal_zlib_header *zlib_hdr,
     )
 
     int isal_inflate(
-        inflate_state* state
+        inflate_state *state,
     )
 
     int isal_inflate_stateless(
-        inflate_state* state
+        inflate_state *state,
     )
 
     uint32_t isal_adler32_c "isal_adler32"(
         uint32_t init,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     void isal_update_histogram(
-        uint8_t* in_stream,
+        uint8_t *in_stream,
         int length,
-        isal_huff_histogram* histogram
+        isal_huff_histogram *histogram,
     )
 
     int isal_create_hufftables(
-        isal_hufftables* hufftables,
-        isal_huff_histogram* histogram
+        isal_hufftables *hufftables,
+        isal_huff_histogram *histogram,
     )
 
     int isal_create_hufftables_subset(
-        isal_hufftables* hufftables,
-        isal_huff_histogram* histogram
+        isal_hufftables *hufftables,
+        isal_huff_histogram *histogram,
     )
 
     # crc.h
 
     uint16_t crc16_t10dif(
         uint16_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint16_t crc16_t10dif_copy(
         uint16_t init_crc,
-        uint8_t* dst,
-        uint8_t* src,
-        uint64_t len
+        uint8_t *dst,
+        uint8_t *src,
+        uint64_t len,
     )
 
     uint32_t crc32_ieee(
         uint32_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint32_t crc32_gzip_refl(
         uint32_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     unsigned int crc32_iscsi(
-        unsigned char* buffer,
+        unsigned char *buffer,
         int len,
-        unsigned int init_crc
+        unsigned int init_crc,
     )
 
     # crc64.h
 
     uint64_t crc64_ecma_refl(
         uint64_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint64_t crc64_ecma_norm(
         uint64_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint64_t crc64_iso_refl(
         uint64_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint64_t crc64_iso_norm(
         uint64_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint64_t crc64_jones_refl(
         uint64_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint64_t crc64_jones_norm(
         uint64_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint64_t crc64_rocksoft_refl(
         uint64_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
 
     uint64_t crc64_rocksoft_norm(
         uint64_t init_crc,
-        const unsigned char* buf,
-        uint64_t len
+        const unsigned char *buf,
+        uint64_t len,
     )
