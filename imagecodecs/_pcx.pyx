@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """PCX/DCX codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,13 +47,22 @@ from pcx cimport *
 
 
 class PCX:
-    """PCX codec constants."""
+    """PCX lossless array-bytes codec for Paintbrush images and multi-page DCX
+    files.
+
+    PCX (PiCture eXchange) stores run-length encoded scanlines, one plane
+    after another. Encoding writes 8-bit grayscale, RGB, or RGBA images,
+    and multiple frames as DCX.
+
+    Implemented using the `pcx.c`_ library.
+
+    """
 
     available = True
 
 
 class PcxError(RuntimeError):
-    """PCX codec exceptions."""
+    """PCX codec exception."""
 
     def __init__(
         self, func, err, index=None, bits_per_pixel=None, nplanes=None
@@ -73,7 +86,7 @@ class PcxError(RuntimeError):
 
 
 def pcx_version():
-    """Return PCX codec version string."""
+    """Return PCX codec version."""
     return 'pcx ' + PCX_VERSION.decode()
 
 
@@ -90,22 +103,39 @@ def pcx_encode(
 ):
     """Return PCX or DCX encoded image.
 
-    Supported:
+    Parameters:
+        data:
+            Image to encode.
+        out:
+            Optional output buffer.
 
-    - 8-bit grayscale (uint8, 2D or 3D with frames): 1 plane, 8 bpp
-    - 24-bit RGB (uint8, 3D or 4D with frames): 3 planes, 8 bpp
-    - 32-bit RGBA (uint8, 3D or 4D with frames): 4 planes, 8 bpp
+    Returns:
+        Encoded image, or ``out`` if provided.
 
-    Multi-frame input (4D, or 3D grayscale frames) is encoded as DCX.
+    Raises:
+        ValueError:
+            Grayscale with alpha, too many frames, invalid data shape or
+            dtype, or output is too small.
+        PcxError:
+            Encoding failed.
 
-    PCX always uses RLE encoding. Scanline data is stored per-plane.
+    Notes:
+        Supported formats:
+
+        - 8-bit grayscale (uint8, 2D or 3D with frames): 1 plane, 8 bpp
+        - 24-bit RGB (uint8, 3D or 4D with frames): 3 planes, 8 bpp
+        - 32-bit RGBA (uint8, 3D or 4D with frames): 4 planes, 8 bpp
+
+        Multi-frame input (4D, or 3D grayscale frames) is encoded as DCX.
+
+        PCX always uses RLE encoding. Scanline data is stored per-plane.
 
     """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst
-        const uint8_t* srcptr = <const uint8_t*> src.data
-        uint8_t* dstptr = NULL
+        const uint8_t *srcptr = <const uint8_t*>src.data
+        uint8_t *dstptr = NULL
         ssize_t dstsize, size, frames
         imagelayout_t layout
 
@@ -140,7 +170,7 @@ def pcx_encode(
         out = _create_output(outtype, dstsize)
 
     dst = out
-    dstptr = <uint8_t*> dst._data
+    dstptr = <uint8_t*>dst._data
     dstsize = dst.shape[0]
 
     with nogil:
@@ -171,25 +201,47 @@ def pcx_decode(
 ):
     """Return decoded PCX or DCX image.
 
-    Supported:
+    Parameters:
+        data:
+            Data to decode.
+        index:
+            Page index for DCX files.
+            By default, all pages are returned stacked along axis 0.
+        out:
+            Optional output array.
 
-    - 8 bpp, 1 plane: 8-bit paletted or grayscale
-    - 8 bpp, 3 planes: 24-bit RGB
-    - 8 bpp, 4 planes: 32-bit RGBA
-    - 4 bpp, 1 plane: 16-color paletted (decoded to RGB uint8)
-    - 2 bpp, 1 plane: 4-color CGA paletted (decoded to RGB uint8)
-    - 1 bpp, 1 plane: 1-bit monochrome (decoded to bool)
-    - 1 bpp, 2-4 planes: multi-plane paletted (decoded to RGB uint8)
+    Returns:
+        Decoded image, or ``out`` if provided.
 
-    DCX files (multi-page PCX container) are supported.
-    If ``index`` is None for DCX, return all pages stacked along axis 0.
-    If ``index`` is an integer, return a single page.
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        IndexError:
+            Page index is out of range.
+        PcxError:
+            Decoding failed.
+
+    Notes:
+        Supported formats:
+
+        - 8 bpp, 1 plane: 8-bit paletted or grayscale
+        - 8 bpp, 3 planes: 24-bit RGB
+        - 8 bpp, 4 planes: 32-bit RGBA
+        - 4 bpp, 1 plane: 16-color paletted (decoded to RGB uint8)
+        - 2 bpp, 1 plane: 4-color CGA paletted (decoded to RGB uint8)
+        - 1 bpp, 1 plane: 1-bit monochrome (decoded to bool)
+        - 1 bpp, 2-4 planes: multi-plane paletted (decoded to RGB uint8)
+
+        DCX files (multi-page PCX container) are supported.
+        If ``index`` is ``None`` for DCX, return all pages stacked along
+        axis 0.
+        If ``index`` is an integer, return a single page.
 
     """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
-        const uint8_t* srcptr = &src[0]
+        const uint8_t *srcptr = &src[0]
         ssize_t srcsize = src.shape[0]
         ssize_t index_ = -1 if index is None else index
         ssize_t dstsize, ret
@@ -208,7 +260,7 @@ def pcx_decode(
 
     with nogil:
         ret = pcx_decode_(
-            srcptr, srcsize, index_, &info, <uint8_t*> dst.data, dstsize
+            srcptr, srcsize, index_, &info, <uint8_t*>dst.data, dstsize
         )
     if ret < 0:
         raise PcxError(
@@ -223,7 +275,20 @@ def pcx_info(
     /,
     index=None,
 ):
-    """Return information about PCX image."""
+    """Return information about PCX image.
+
+    Parameters:
+        data:
+            Encoded data.
+        index:
+            Page index for DCX files.
+            By default, all pages are returned stacked along axis 0.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``frames``,
+        and ``dcx``.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         pcx_info_t info
@@ -239,7 +304,7 @@ def pcx_info(
 
 
 cdef tuple _pcx_shape(
-    const uint8_t* src, ssize_t srcsize, index, pcx_info_t* info
+    const uint8_t *src, ssize_t srcsize, index, pcx_info_t *info
 ):
     """Parse PCX header of page into info and return decoded shape."""
     cdef:
