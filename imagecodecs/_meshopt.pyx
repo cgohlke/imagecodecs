@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2025-2026, Christoph Gohlke
+# Copyright (c) 2025-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""MESHOPT (Mesh Optimizer) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""MESHOPT codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,21 +47,30 @@ from meshoptimizer cimport *
 
 
 class MESHOPT:
-    """MESHOPT codec constants."""
+    """MESHOPT lossless array-bytes codec for vertex buffers of triangle
+    meshes.
+
+    MESHOPT (Mesh Optimizer) vertex codec exploits the similarity of
+    consecutive vertices. Vertex sizes must be multiples of 4 bytes,
+    up to 256 bytes. Encoded data uses version 1 of the vertex codec.
+
+    Implemented using the `meshoptimizer`_ library.
+
+    """
 
     available = True
 
 
 class MeshoptError(RuntimeError):
-    """MESHOPT codec exceptions."""
+    """MESHOPT codec exception."""
 
 
 def meshopt_version():
-    """Return meshoptimizer library version string."""
+    """Return meshoptimizer library version."""
     return 'meshoptimizer {}.{}.{}'.format(
         MESHOPTIMIZER_VERSION // 1000,
         MESHOPTIMIZER_VERSION % 1000 // 10,
-        MESHOPTIMIZER_VERSION % 10
+        MESHOPTIMIZER_VERSION % 10,
     )
 
 
@@ -78,13 +91,35 @@ def meshopt_encode(
 ):
     """Return MESHOPT encoded vertex array.
 
-    The array is encoded as vertices of `items` consecutive array items.
-    By default, `items` is derived from the last array dimension.
-    The byte size of a vertex must be a multiple of 4 and at most 256.
-    Compression `level` ranges from 0 (fastest) to 3 (smallest),
-    default 2.
-    Data are encoded in vertex codec format version 1, which requires
-    meshoptimizer >= 0.23 to decode.
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from 0 (fastest) to 3 (smallest).
+            Defaults to ``2``.
+        items:
+            Number of consecutive array items per vertex.
+            By default, derived from the last array dimension.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Invalid vertex array dimension, items, or vertex size.
+        MeshoptError:
+            Encoding failed.
+
+    Notes:
+        The array is encoded as vertices of ``items`` consecutive array items.
+        By default, ``items`` is derived from the last array dimension.
+        The byte size of a vertex must be a multiple of 4 and at most 256.
+        Compression ``level`` ranges from 0 (fastest) to 3 (smallest),
+        default 2.
+        Data are encoded in vertex codec format version 1, which requires
+        meshoptimizer >= 0.23 to decode.
 
     """
     cdef:
@@ -117,13 +152,13 @@ def meshopt_encode(
 
     with nogil:
         ret = meshopt_encodeVertexBufferLevel(
-            <unsigned char*> dst._data,
-            <size_t> dstsize,
-            <const void*> src.data,
+            <unsigned char*>dst._data,
+            <size_t>dstsize,
+            <const void*>src.data,
             vertex_count,
             vertex_size,
             clevel,
-            1  # version
+            1,  # version
         )
 
     if ret == 0:
@@ -144,9 +179,39 @@ def meshopt_decode(
 ):
     """Return decoded MESHOPT vertex array.
 
-    The `shape`, `dtype`, and `items` arguments must match the encoded
-    array. If `shape` and `dtype` are not specified, they are taken from
-    the `out` array.
+    Parameters:
+        data:
+            Data to decode.
+        shape:
+            Shape of the decoded array.
+            Required unless ``out`` is a NumPy array.
+        dtype:
+            Data type of the decoded array.
+            Required unless ``out`` is a NumPy array.
+        items:
+            Number of consecutive array items per vertex.
+            Must match the encoded array.
+            By default, derived from the last array dimension.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded array, or ``out`` if provided.
+
+    Raises:
+        TypeError:
+            Required arguments are missing or ``out`` is not a NumPy array
+            when ``shape`` or ``dtype`` are not specified.
+        ValueError:
+            Invalid vertex array dimension, items, or vertex size.
+        MeshoptError:
+            Decoding failed.
+
+    Notes:
+        The ``shape``, ``dtype``, and ``items`` arguments must match
+        the encoded array.
+        If ``shape`` and ``dtype`` are not specified, they are taken from
+        the ``out`` array.
 
     """
     cdef:
@@ -168,7 +233,7 @@ def meshopt_decode(
     else:
         raise TypeError(
             "'meshopt_decode' requires 'shape' and 'dtype' "
-            'if out is not a numpy array'
+            'if out is not a NumPy array'
         )
     dst = out
 
@@ -178,11 +243,11 @@ def meshopt_decode(
 
     with nogil:
         ret = meshopt_decodeVertexBuffer(
-            <void*> dst.data,
+            <void*>dst.data,
             vertex_count,
             vertex_size,
-            <const unsigned char*> src._data,
-            <size_t> srcsize
+            <const unsigned char*>src._data,
+            <size_t>srcsize,
         )
 
     if ret != 0:
@@ -225,8 +290,8 @@ cdef (size_t, size_t) _meshopt_vertex_array(numpy.ndarray arr, ssize_t items):
             f'is not a multiple of {items=}'
         )
 
-    vertex_count = <size_t> (arr.size // items)
-    vertex_size = <size_t> (itemsize * items)
+    vertex_count = <size_t>(arr.size // items)
+    vertex_size = <size_t>(itemsize * items)
 
     if vertex_size % 4 != 0 or vertex_size > 256:
         raise ValueError(
