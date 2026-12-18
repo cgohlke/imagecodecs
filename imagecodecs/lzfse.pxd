@@ -11,19 +11,19 @@ cdef extern from 'lzfse.h' nogil:
     size_t lzfse_encode_scratch_size()
 
     size_t lzfse_encode_buffer(
-        uint8_t* dst_buffer,
+        uint8_t *dst_buffer,
         size_t dst_size,
-        const uint8_t* src_buffer,
+        const uint8_t *src_buffer,
         size_t src_size,
-        void* scratch_buffer
+        void *scratch_buffer,
     )
 
     size_t lzfse_decode_scratch_size()
 
     size_t lzfse_decode_buffer(
-        uint8_t* dst_buffer,
+        uint8_t *dst_buffer,
         size_t dst_size,
-        const uint8_t* src_buffer,
+        const uint8_t *src_buffer,
         size_t src_size,
-        void* scratch_buffer
+        void *scratch_buffer,
     )
