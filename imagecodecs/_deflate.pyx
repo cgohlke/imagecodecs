@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2020-2026, Christoph Gohlke
+# Copyright (c) 2020-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""Deflate and GZIP codecs for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""DEFLATE and GZIP codecs for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -49,13 +53,28 @@ except ImportError:
 
 
 class DEFLATE:
-    """DEFLATE codec constants."""
+    """DEFLATE lossless bytes-bytes compressor producing zlib or raw DEFLATE
+    streams.
+
+    By default, encoded data includes the zlib header and Adler-32 checksum,
+    as in TIFF Compression 8. Raw streams omit both.
+    libdeflate operates on whole buffers. If the decoded size is unknown,
+    decoding uses the ZLIB codec if available.
+
+    Implemented using the `libdeflate`_ library.
+
+    Specified in RFC 1950 and RFC 1951.
+
+    See also :py:class:`GZIP`, :py:class:`ZLIB`, :py:class:`ZLIBNG`,
+    :py:class:`ISAL`, and :py:class:`ZOPFLI`.
+
+    """
 
     available = True
 
 
 class DeflateError(RuntimeError):
-    """DEFLATE codec exceptions."""
+    """DEFLATE codec exception."""
 
     def __init__(self, func, err):
         if err is None:
@@ -76,7 +95,7 @@ class DeflateError(RuntimeError):
 
 
 def deflate_version():
-    """Return libdeflate library version string."""
+    """Return libdeflate library version."""
     return 'libdeflate ' + LIBDEFLATE_VERSION_STRING.decode()
 
 
@@ -108,14 +127,34 @@ def deflate_encode(
     bint raw=False,
     out=None,
 ):
-    """Return DEFLATE encoded data."""
+    """Return DEFLATE encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from 0 to 12, as supported by libdeflate.
+            Defaults to ``6``.
+        raw:
+            Encode raw DEFLATE stream without zlib header and checksum.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        DeflateError:
+            Encoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize
         size_t srclen, dstlen
-        libdeflate_compressor* compressor = NULL
+        libdeflate_compressor *compressor = NULL
         int compression_level = _default_value(level, 6, 0, 12)
 
     out, dstsize, outgiven, outtype = _parse_output(out)
@@ -129,7 +168,7 @@ def deflate_encode(
             if dstsize < 0:
                 if raw:
                     dstlen = libdeflate_deflate_compress_bound(
-                        compressor, <size_t> srcsize
+                        compressor, <size_t>srcsize
                     )
                     if dstlen == 0:
                         raise DeflateError(
@@ -138,28 +177,28 @@ def deflate_encode(
                         )
                 else:
                     dstlen = libdeflate_zlib_compress_bound(
-                        compressor, <size_t> srcsize
+                        compressor, <size_t>srcsize
                     )
                     if dstlen == 0:
                         raise DeflateError(
                             'libdeflate_zlib_compress_bound', 'input too large'
                         )
-                dstsize = <ssize_t> dstlen
+                dstsize = <ssize_t>dstlen
             out = _create_output(outtype, dstsize)
 
         dst = out
         dstsize = dst.shape[0]
-        dstlen = <size_t> dstsize
-        srclen = <size_t> srcsize
+        dstlen = <size_t>dstsize
+        srclen = <size_t>srcsize
 
         with nogil:
             if raw:
                 dstlen = libdeflate_deflate_compress(
                     compressor,
-                    <const void*> src._data,
+                    <const void*>src._data,
                     srclen,
-                    <void*> dst._data,
-                    dstlen
+                    <void*>dst._data,
+                    dstlen,
                 )
                 if dstlen == 0:
                     raise DeflateError(
@@ -168,10 +207,10 @@ def deflate_encode(
             else:
                 dstlen = libdeflate_zlib_compress(
                     compressor,
-                    <const void*> src._data,
+                    <const void*>src._data,
                     srclen,
-                    <void*> dst._data,
-                    dstlen
+                    <void*>dst._data,
+                    dstlen,
                 )
                 if dstlen == 0:
                     raise DeflateError(
@@ -194,7 +233,27 @@ def deflate_decode(
 ):
     """Return decoded DEFLATE data.
 
-    This implementation uses the zlib codec if the output size is unknown.
+    Parameters:
+        data:
+            Data to decode.
+        raw:
+            Data is raw DEFLATE stream without zlib header and checksum.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        NotImplementedError:
+            The output size is unknown and the ZLIB codec is not available.
+        ValueError:
+            Attempt to transform in-place.
+        DeflateError:
+            Decoding failed.
+
+    Notes:
+        This implementation uses the ZLIB codec if the output size is unknown.
 
     """
     cdef:
@@ -205,7 +264,7 @@ def deflate_decode(
         size_t srclen, dstlen
         size_t actual_out_nbytes_ret
         libdeflate_result ret
-        libdeflate_decompressor* decompressor = NULL
+        libdeflate_decompressor *decompressor = NULL
 
     if data is out:
         raise ValueError('cannot transform in-place')
@@ -227,8 +286,8 @@ def deflate_decode(
 
     dst = _inplace_input(out) if outgiven else out
     dstsize = dst.shape[0]
-    dstlen = <size_t> dstsize
-    srclen = <size_t> srcsize
+    dstlen = <size_t>dstsize
+    srclen = <size_t>srcsize
 
     try:
         with nogil:
@@ -239,22 +298,22 @@ def deflate_decode(
             if raw:
                 ret = libdeflate_deflate_decompress(
                     decompressor,
-                    <const void*> src._data,
+                    <const void*>src._data,
                     srclen,
-                    <void*> dst._data,
+                    <void*>dst._data,
                     dstlen,
-                    &actual_out_nbytes_ret
+                    &actual_out_nbytes_ret,
                 )
                 if ret != LIBDEFLATE_SUCCESS:
                     raise DeflateError('libdeflate_deflate_decompress', ret)
             else:
                 ret = libdeflate_zlib_decompress(
                     decompressor,
-                    <const void*> src._data,
+                    <const void*>src._data,
                     srclen,
-                    <void*> dst._data,
+                    <void*>dst._data,
                     dstlen,
-                    &actual_out_nbytes_ret
+                    &actual_out_nbytes_ret,
                 )
                 # if ret == LIBDEFLATE_INSUFFICIENT_SPACE:
                 #    allow partial decompression for cases found in TIFF
@@ -276,7 +335,25 @@ def deflate_decode(
 
 # GZIP ########################################################################
 
-GZIP = DEFLATE
+
+class GZIP:
+    """GZIP lossless bytes-bytes compressor producing gzip streams.
+
+    A gzip stream wraps DEFLATE data with a header and a CRC-32 trailer.
+    If the decoded size is unknown or the stream has multiple members,
+    decoding uses the ZLIB codec if available.
+
+    Implemented using the `libdeflate`_ library.
+
+    Specified in RFC 1952.
+
+    See also :py:class:`DEFLATE`, :py:class:`ISAL`, and :py:class:`ZOPFLI`.
+
+    """
+
+    available = True
+
+
 GzipError = DeflateError
 gzip_version = deflate_version
 
@@ -293,14 +370,32 @@ def gzip_encode(
     *,
     out=None,
 ):
-    """Return GZIP encoded data."""
+    """Return GZIP encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from 0 to 12, as supported by libdeflate.
+            Defaults to ``6``.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        GzipError:
+            Encoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize
         size_t srclen, dstlen
-        libdeflate_compressor* compressor = NULL
+        libdeflate_compressor *compressor = NULL
         int compression_level = _default_value(level, 6, 0, 12)
 
     out, dstsize, outgiven, outtype = _parse_output(out)
@@ -313,32 +408,30 @@ def gzip_encode(
         if out is None:
             if dstsize < 0:
                 dstlen = libdeflate_gzip_compress_bound(
-                    compressor, <size_t> srcsize
+                    compressor, <size_t>srcsize
                 )
                 if dstlen == 0:
                     raise GzipError(
                         'libdeflate_gzip_compress_bound', 'input too large'
                     )
-                dstsize = <ssize_t> dstlen
+                dstsize = <ssize_t>dstlen
             out = _create_output(outtype, dstsize)
 
         dst = out
         dstsize = dst.shape[0]
-        dstlen = <size_t> dstsize
-        srclen = <size_t> srcsize
+        dstlen = <size_t>dstsize
+        srclen = <size_t>srcsize
 
         with nogil:
             dstlen = libdeflate_gzip_compress(
                 compressor,
-                <const void*> src._data,
+                <const void*>src._data,
                 srclen,
-                <void*> dst._data,
-                dstlen
+                <void*>dst._data,
+                dstlen,
             )
             if dstlen == 0:
-                raise GzipError(
-                    'libdeflate_gzip_compress', 'output too small'
-                )
+                raise GzipError('libdeflate_gzip_compress', 'output too small')
 
     finally:
         if compressor != NULL:
@@ -356,8 +449,24 @@ def gzip_decode(
 ):
     """Return decoded GZIP data.
 
-    If the output size is unknown and the GZIP size field does not match,
-    for example, for multi-member streams, the zlib codec is used.
+    Parameters:
+        data:
+            Data to decode.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            The GZIP header is invalid or attempt to transform in-place.
+        GzipError:
+            Decoding failed.
+
+    Notes:
+        If the output size is unknown and the GZIP size field does not match,
+        the ZLIB codec is used. This is the case for multi-member streams.
 
     """
     cdef:
@@ -373,7 +482,7 @@ def gzip_decode(
         bint sizegiven
         bint fallback = False
         libdeflate_result ret
-        libdeflate_decompressor* decompressor = NULL
+        libdeflate_decompressor *decompressor = NULL
 
     if data is out:
         raise ValueError('cannot transform in-place')
@@ -389,11 +498,11 @@ def gzip_decode(
         if dstsize < 0:
             # the last 4 bytes contain the size of the original, uncompressed
             # input data modulo 2^32 in little endian order
-            dstsize = <ssize_t> (
-                (<uint32_t> src[srcsize - 4])
-                | (<uint32_t> src[srcsize - 3] << 8)
-                | (<uint32_t> src[srcsize - 2] << 16)
-                | (<uint32_t> src[srcsize - 1] << 24)
+            dstsize = <ssize_t>(
+                (<uint32_t>src[srcsize - 4])
+                | (<uint32_t>src[srcsize - 3] << 8)
+                | (<uint32_t>src[srcsize - 2] << 16)
+                | (<uint32_t>src[srcsize - 1] << 24)
             )
             # DEFLATE cannot expand data by more than ~1032:1
             if dstsize < 0 or dstsize // 1032 > srcsize:
@@ -404,8 +513,8 @@ def gzip_decode(
     if not fallback:
         dst = _inplace_input(out) if outgiven else out
         dstsize = dst.shape[0]
-        dstlen = <size_t> dstsize
-        srclen = <size_t> srcsize
+        dstlen = <size_t>dstsize
+        srclen = <size_t>srcsize
 
         try:
             with nogil:
@@ -416,12 +525,12 @@ def gzip_decode(
                 while True:
                     ret = libdeflate_gzip_decompress_ex(
                         decompressor,
-                        <const void*> (src._data + srcpos),
+                        <const void*>(src._data + srcpos),
                         srclen - srcpos,
-                        <void*> (dst._data + dstpos),
+                        <void*>(dst._data + dstpos),
                         dstlen - dstpos,
                         &actual_in_nbytes_ret,
-                        &actual_out_nbytes_ret
+                        &actual_out_nbytes_ret,
                     )
                     if ret != LIBDEFLATE_SUCCESS:
                         if (
@@ -463,19 +572,32 @@ def gzip_decode(
 
 # CRC #########################################################################
 
+
 def deflate_crc32(
     data,
     /,
     value=None,
 ):
-    """Return CRC32 checksum of data."""
+    """Return CRC-32 checksum of data.
+
+    Parameters:
+        data:
+            Data to checksum.
+        value:
+            Checksum of preceding data to continue from.
+            Defaults to ``0``.
+
+    Returns:
+        CRC-32 checksum.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data)
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         uint32_t crc = 0 if value is None else value
 
     with nogil:
-        crc = libdeflate_crc32(crc, <const void*> src._data, srcsize)
+        crc = libdeflate_crc32(crc, <const void*>src._data, srcsize)
     return int(crc)
 
 
@@ -484,12 +606,24 @@ def deflate_adler32(
     /,
     value=None,
 ):
-    """Return Adler-32 checksum of data."""
+    """Return Adler-32 checksum of data.
+
+    Parameters:
+        data:
+            Data to checksum.
+        value:
+            Checksum of preceding data to continue from.
+            Defaults to ``1``.
+
+    Returns:
+        Adler-32 checksum.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data)
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         uint32_t adler = 1 if value is None else value
 
     with nogil:
-        adler = libdeflate_adler32(adler, <const void*> src._data, srcsize)
+        adler = libdeflate_adler32(adler, <const void*>src._data, srcsize)
     return int(adler)
