@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""SPNG (Simple PNG) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""SPNG codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,7 +47,18 @@ from libspng cimport *
 
 
 class SPNG:
-    """SPNG codec constants."""
+    """SPNG lossless array-bytes codec for PNG images.
+
+    SPNG (Simple PNG) is an alternative to the PNG codec
+    for 8 and 16-bit images.
+
+    Implemented using the `libspng`_ library.
+
+    Specified in ISO/IEC 15948 and the W3C PNG Specification, Third Edition.
+
+    See also :py:class:`PNG`.
+
+    """
 
     available = True
 
@@ -77,23 +92,23 @@ class SPNG:
         PAETH = SPNG_FILTER_CHOICE_PAETH
         ALL = SPNG_FILTER_CHOICE_ALL
         FAST = (
-            SPNG_FILTER_CHOICE_NONE |
-            SPNG_FILTER_CHOICE_SUB |
-            SPNG_FILTER_CHOICE_UP
+            SPNG_FILTER_CHOICE_NONE
+            | SPNG_FILTER_CHOICE_SUB
+            | SPNG_FILTER_CHOICE_UP
         )
 
 
 class SpngError(RuntimeError):
-    """SPNG codec exceptions."""
+    """SPNG codec exception."""
 
     def __init__(self, func, err):
         cdef:
-            char* error_message
+            char *error_message
             int error_value
 
         try:
             error_value = int(err)
-            error_message = <char*> spng_strerror(error_value)
+            error_message = <char*>spng_strerror(error_value)
             msg = error_message.decode().strip()
         except Exception:
             msg = 'NULL' if err is None else f'unknown error {err!r}'
@@ -102,7 +117,7 @@ class SpngError(RuntimeError):
 
 
 def spng_version():
-    """Return libspng library version string."""
+    """Return libspng library version."""
     return 'libspng {}.{}.{}'.format(
         SPNG_VERSION_MAJOR, SPNG_VERSION_MINOR, SPNG_VERSION_PATCH
     )
@@ -121,26 +136,52 @@ def spng_encode(
     filter=None,
     out=None,
 ):
-    """Return PNG encoded image."""
+    """Return PNG encoded image.
+
+    Parameters:
+        data:
+            Image to encode.
+            Must be 2D or 3D uint8 or uint16 with 1 to 4 samples.
+        level:
+            Zlib compression level from -1 to 9.
+            Defaults to ``-1``, the zlib default level.
+        filter:
+            Filter choices to try during encoding.
+            Defaults to none, sub, and up filters.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Invalid data shape, dtype, or number of samples.
+        RuntimeError:
+            Output buffer is too small.
+        SpngError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t dstsize
-        size_t srcsize = <size_t> src.nbytes
+        size_t srcsize = <size_t>src.nbytes
         int clevel = _default_value(level, -1, -1, 9)
         int err = 0
         int filter_choice = _enum_value(
             filter,
             SPNG.FILTER,
             (
-                SPNG_FILTER_CHOICE_NONE |
-                SPNG_FILTER_CHOICE_SUB |
-                SPNG_FILTER_CHOICE_UP
-            )
+                SPNG_FILTER_CHOICE_NONE
+                | SPNG_FILTER_CHOICE_SUB
+                | SPNG_FILTER_CHOICE_UP
+            ),
         )
         size_t output_size
-        void* output = NULL
-        spng_ctx* ctx = NULL
+        void *output = NULL
+        spng_ctx *ctx = NULL
         spng_ihdr ihdr
         spng_alloc alloc
         imagelayout_t layout
@@ -167,9 +208,9 @@ def spng_encode(
     ):
         raise ValueError('invalid data shape or dtype')
 
-    ihdr.width = <uint32_t> layout.width
-    ihdr.height = <uint32_t> layout.height
-    ihdr.bit_depth = <uint8_t> layout.bitspersample
+    ihdr.width = <uint32_t>layout.width
+    ihdr.height = <uint32_t>layout.height
+    ihdr.bit_depth = <uint8_t>layout.bitspersample
 
     # output buffer is released with this module's free()
     alloc.malloc_fn = malloc
@@ -216,10 +257,10 @@ def spng_encode(
 
             err = spng_encode_image(
                 ctx,
-                <const void*> src.data,
+                <const void*>src.data,
                 srcsize,
                 SPNG_FMT_PNG,
-                SPNG_ENCODE_FINALIZE
+                SPNG_ENCODE_FINALIZE,
             )
             if err != SPNG_OK:
                 raise SpngError('spng_encode_image', err)
@@ -239,11 +280,11 @@ def spng_encode(
 
         dst = out
         dstsize = dst.shape[0]
-        if <size_t> dstsize < output_size:
+        if <size_t>dstsize < output_size:
             raise RuntimeError('output too small')
 
         with nogil:
-            memcpy(<void*> dst._data, <const void*> output, output_size)
+            memcpy(<void*>dst._data, <const void*>output, output_size)
 
     finally:
         if ctx != NULL:
@@ -264,8 +305,27 @@ def spng_decode(
 ):
     """Return decoded PNG image.
 
-    Palette images are expanded to RGB or RGBA. Transparency chunks are
-    expanded to an alpha channel, except for 16-bit grayscale images.
+    Parameters:
+        data:
+            Data to decode.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place or invalid color type.
+        RuntimeError:
+            Output size does not match decoded image size.
+        SpngError:
+            Decoding failed.
+
+    Notes:
+        Palette images are expanded to RGB or RGBA.
+        Transparency chunks are expanded to an alpha channel,
+        except for 16-bit grayscale images.
 
     """
     cdef:
@@ -279,7 +339,7 @@ def spng_decode(
         int fmt = 0
         int flags = 0
         bint has_trns = False
-        spng_ctx* ctx = NULL
+        spng_ctx *ctx = NULL
         spng_ihdr ihdr
         spng_trns trns
         spng_sbit sbit
@@ -297,8 +357,8 @@ def spng_decode(
 
             err = spng_set_png_buffer(
                 ctx,
-                <const void*> src._data,
-                <size_t> srcsize
+                <const void*>src._data,
+                <size_t>srcsize,
             )
             if err != SPNG_OK:
                 raise SpngError('spng_set_png_buffer', err)
@@ -388,7 +448,7 @@ def spng_decode(
 
             iccprofile = None
             if spng_get_iccp(ctx, &iccp) == SPNG_OK and iccp.profile != NULL:
-                iccprofile = iccp.profile[:iccp.profile_len]
+                iccprofile = iccp.profile[: iccp.profile_len]
 
             resolution = None
             resolutionunit = None
@@ -413,12 +473,16 @@ def spng_decode(
 
         out = _create_array(out, shape, dtype)
         dst = out
-        if <size_t> dst.nbytes != out_size:
+        if <size_t>dst.nbytes != out_size:
             raise RuntimeError('out.nbytes != spng_decoded_image_size')
 
         with nogil:
             err = spng_decode_image(
-                ctx, <void*> dst.data, out_size, fmt, flags
+                ctx,
+                <void*>dst.data,
+                out_size,
+                fmt,
+                flags,
             )
             if err != SPNG_OK:
                 raise SpngError('spng_decode_image', err)
@@ -431,5 +495,15 @@ def spng_decode(
 
 
 def spng_info(data, /):
-    """Return info about PNG image."""
+    """Return information about PNG image.
+
+    Parameters:
+        data:
+            Encoded data.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``photometric``,
+        ``bitspersample``, ``resolution``, and ``iccprofile``.
+
+    """
     return spng_decode(data, _info=True)
