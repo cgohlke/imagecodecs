@@ -125,7 +125,7 @@ cdef extern from 'wavpack/wavpack.h' nogil:
         unsigned char[16] md5_checksum
         unsigned char md5_read
         int num_tag_strings
-        char** tag_strings
+        char **tag_strings
 
     int CONFIG_HYBRID_FLAG
     int CONFIG_JOINT_STEREO
@@ -167,28 +167,84 @@ cdef extern from 'wavpack/wavpack.h' nogil:
     int QMODE_EVEN_BYTE_DEPTH
 
     ctypedef struct WavpackStreamReader:
-        int32_t (*read_bytes)(void* id, void* data, int32_t bcount)
-        uint32_t (*get_pos)(void* id)
-        int (*set_pos_abs)(void* id, uint32_t pos)
-        int (*set_pos_rel)(void* id, int32_t delta, int mode)
-        int (*push_back_byte)(void* id, int c)
-        uint32_t (*get_length)(void* id)
-        int (*can_seek)(void* id)
-        int32_t (*write_bytes)(void* id, void* data, int32_t bcount)
+        int32_t (*read_bytes)(
+            void *id,
+            void *data,
+            int32_t bcount,
+        )
+        uint32_t (*get_pos)(
+            void *id,
+        )
+        int (*set_pos_abs)(
+            void *id,
+            uint32_t pos,
+        )
+        int (*set_pos_rel)(
+            void *id,
+            int32_t delta,
+            int mode,
+        )
+        int (*push_back_byte)(
+            void *id,
+            int c,
+        )
+        uint32_t (*get_length)(
+            void *id,
+        )
+        int (*can_seek)(
+            void *id,
+        )
+        int32_t (*write_bytes)(
+            void *id,
+            void *data,
+            int32_t bcount,
+        )
 
     ctypedef struct WavpackStreamReader64:
-        int32_t (*read_bytes)(void* id, void* data, int32_t bcount)
-        int32_t (*write_bytes)(void* id, void* data, int32_t bcount)
-        int64_t (*get_pos)(void* id)
-        int (*set_pos_abs)(void* id, int64_t pos)
-        int (*set_pos_rel)(void* id, int64_t delta, int mode)
-        int (*push_back_byte)(void* id, int c)
-        int64_t (*get_length)(void* id)
-        int (*can_seek)(void* id)
-        int (*truncate_here)(void* id)
-        int (*close)(void* id)
+        int32_t (*read_bytes)(
+            void *id,
+            void *data,
+            int32_t bcount,
+        )
+        int32_t (*write_bytes)(
+            void *id,
+            void *data,
+            int32_t bcount,
+        )
+        int64_t (*get_pos)(
+            void *id,
+        )
+        int (*set_pos_abs)(
+            void *id,
+            int64_t pos,
+        )
+        int (*set_pos_rel)(
+            void *id,
+            int64_t delta,
+            int mode,
+        )
+        int (*push_back_byte)(
+            void *id,
+            int c,
+        )
+        int64_t (*get_length)(
+            void *id,
+        )
+        int (*can_seek)(
+            void *id,
+        )
+        int (*truncate_here)(
+            void *id,
+        )
+        int (*close)(
+            void *id,
+        )
 
-    ctypedef int (*WavpackBlockOutput)(void* id, void* data, int32_t bcount)
+    ctypedef int (*WavpackBlockOutput)(
+        void *id,
+        void *data,
+        int32_t bcount,
+    )
 
     ctypedef struct WavpackContext:
         pass
@@ -230,363 +286,363 @@ cdef extern from 'wavpack/wavpack.h' nogil:
     int WP_FORMAT_DSF
     int WP_FORMAT_AIF
 
-    WavpackContext* WavpackOpenRawDecoder(
-        void* main_data,
+    WavpackContext *WavpackOpenRawDecoder(
+        void *main_data,
         int32_t main_size,
-        void* corr_data,
+        void *corr_data,
         int32_t corr_size,
         int16_t version,
-        char* error,
+        char *error,
         int flags,
-        int norm_offset
+        int norm_offset,
     )
 
-    WavpackContext* WavpackOpenFileInputEx64(
-        WavpackStreamReader64* reader,
-        void* wv_id,
-        void* wvc_id,
-        char* error,
+    WavpackContext *WavpackOpenFileInputEx64(
+        WavpackStreamReader64 *reader,
+        void *wv_id,
+        void *wvc_id,
+        char *error,
         int flags,
-        int norm_offset
+        int norm_offset,
     )
 
-    WavpackContext* WavpackOpenFileInputEx(
-        WavpackStreamReader* reader,
-        void* wv_id,
-        void* wvc_id,
-        char* error,
+    WavpackContext *WavpackOpenFileInputEx(
+        WavpackStreamReader *reader,
+        void *wv_id,
+        void *wvc_id,
+        char *error,
         int flags,
-        int norm_offset
+        int norm_offset,
     )
 
-    WavpackContext* WavpackOpenFileInput(
-        const char* infilename,
-        char* error,
+    WavpackContext *WavpackOpenFileInput(
+        const char *infilename,
+        char *error,
         int flags,
-        int norm_offset
+        int norm_offset,
     )
 
     int WavpackGetMode(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackVerifySingleBlock(
-        unsigned char* buffer,
-        int verify_checksum
+        unsigned char *buffer,
+        int verify_checksum,
     )
 
     int WavpackGetQualifyMode(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
-    char* WavpackGetErrorMessage(
-        WavpackContext* wpc
+    char *WavpackGetErrorMessage(
+        WavpackContext *wpc,
     )
 
     int WavpackGetVersion(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
-    char* WavpackGetFileExtension(
-        WavpackContext* wpc
+    char *WavpackGetFileExtension(
+        WavpackContext *wpc,
     )
 
     unsigned char WavpackGetFileFormat(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     uint32_t WavpackGetNumSamples(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int64_t WavpackGetNumSamples64(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     uint32_t WavpackGetNumSamplesInFrame(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     uint32_t WavpackGetSampleIndex(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int64_t WavpackGetSampleIndex64(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetNumErrors(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackLossyBlocks(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     uint32_t WavpackGetSampleRate(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     uint32_t WavpackGetNativeSampleRate(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetBitsPerSample(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetBytesPerSample(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetNumChannels(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetChannelMask(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetReducedChannels(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetFloatNormExp(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetMD5Sum(
-        WavpackContext* wpc,
-        unsigned char[16] data
+        WavpackContext *wpc,
+        unsigned char[16] data,
     )
 
     void WavpackGetChannelIdentities(
-        WavpackContext* wpc,
-        unsigned char* identities
+        WavpackContext *wpc,
+        unsigned char *identities,
     )
 
     uint32_t WavpackGetChannelLayout(
-        WavpackContext* wpc,
-        unsigned char* reorder
+        WavpackContext *wpc,
+        unsigned char *reorder,
     )
 
     uint32_t WavpackGetWrapperBytes(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
-    unsigned char* WavpackGetWrapperData(
-        WavpackContext* wpc
+    unsigned char *WavpackGetWrapperData(
+        WavpackContext *wpc,
     )
 
     void WavpackFreeWrapper(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     void WavpackSeekTrailingWrapper(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     double WavpackGetProgress(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     uint32_t WavpackGetFileSize(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int64_t WavpackGetFileSize64(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     double WavpackGetRatio(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     double WavpackGetAverageBitrate(
-        WavpackContext* wpc,
-        int count_wvc
+        WavpackContext *wpc,
+        int count_wvc,
     )
 
     double WavpackGetInstantBitrate(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackSeekSample(
-        WavpackContext* wpc,
-        uint32_t sample
+        WavpackContext *wpc,
+        uint32_t sample,
     )
 
     int WavpackSeekSample64(
-        WavpackContext* wpc,
-        int64_t sample
+        WavpackContext *wpc,
+        int64_t sample,
     )
 
     uint32_t WavpackUnpackSamples(
-        WavpackContext* wpc,
-        int32_t* buffer,
-        uint32_t samples
+        WavpackContext *wpc,
+        int32_t *buffer,
+        uint32_t samples,
     )
 
-    WavpackContext* WavpackCloseFile(
-        WavpackContext* wpc
+    WavpackContext *WavpackCloseFile(
+        WavpackContext *wpc,
     )
 
     int WavpackGetNumTagItems(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetTagItem(
-        WavpackContext* wpc,
-        const char* item,
-        char* value,
-        int size
+        WavpackContext *wpc,
+        const char *item,
+        char *value,
+        int size,
     )
 
     int WavpackGetTagItemIndexed(
-        WavpackContext* wpc,
+        WavpackContext *wpc,
         int index,
-        char* item,
-        int size
+        char *item,
+        int size,
     )
 
     int WavpackGetNumBinaryTagItems(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackGetBinaryTagItem(
-        WavpackContext* wpc,
-        const char* item,
-        char* value,
-        int size
+        WavpackContext *wpc,
+        const char *item,
+        char *value,
+        int size,
     )
 
     int WavpackGetBinaryTagItemIndexed(
-        WavpackContext* wpc,
+        WavpackContext *wpc,
         int index,
-        char* item,
-        int size
+        char *item,
+        int size,
     )
 
-    WavpackContext* WavpackOpenFileOutput(
+    WavpackContext *WavpackOpenFileOutput(
         WavpackBlockOutput blockout,
-        void* wv_id,
-        void* wvc_id
+        void *wv_id,
+        void *wvc_id,
     )
 
     void WavpackSetFileInformation(
-        WavpackContext* wpc,
-        char* file_extension,
-        unsigned char file_format
+        WavpackContext *wpc,
+        char *file_extension,
+        unsigned char file_format,
     )
 
     int WavpackSetConfiguration(
-        WavpackContext* wpc,
-        WavpackConfig* config,
-        uint32_t total_samples
+        WavpackContext *wpc,
+        WavpackConfig *config,
+        uint32_t total_samples,
     )
 
     int WavpackSetConfiguration64(
-        WavpackContext* wpc,
-        WavpackConfig* config,
+        WavpackContext *wpc,
+        WavpackConfig *config,
         int64_t total_samples,
-        const unsigned char* chan_ids
+        const unsigned char *chan_ids,
     )
 
     int WavpackSetChannelLayout(
-        WavpackContext* wpc,
+        WavpackContext *wpc,
         uint32_t layout_tag,
-        const unsigned char* reorder
+        const unsigned char *reorder,
     )
 
     int WavpackAddWrapper(
-        WavpackContext* wpc,
-        void* data,
-        uint32_t bcount
+        WavpackContext *wpc,
+        void *data,
+        uint32_t bcount,
     )
 
     int WavpackStoreMD5Sum(
-        WavpackContext* wpc,
-        unsigned char[16] data
+        WavpackContext *wpc,
+        unsigned char[16] data,
     )
 
     int WavpackPackInit(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     int WavpackPackSamples(
-        WavpackContext* wpc,
-        int32_t* sample_buffer,
-        uint32_t sample_count
+        WavpackContext *wpc,
+        int32_t *sample_buffer,
+        uint32_t sample_count,
     )
 
     int WavpackFlushSamples(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     void WavpackUpdateNumSamples(
-        WavpackContext* wpc,
-        void* first_block
+        WavpackContext *wpc,
+        void *first_block,
     )
 
-    void* WavpackGetWrapperLocation(
-        void* first_block,
-        uint32_t* size
+    void *WavpackGetWrapperLocation(
+        void *first_block,
+        uint32_t *size,
     )
 
     double WavpackGetEncodedNoise(
-        WavpackContext* wpc,
-        double* peak
+        WavpackContext *wpc,
+        double *peak,
     )
 
     int WavpackAppendTagItem(
-        WavpackContext* wpc,
-        const char* item,
-        const char* value,
-        int vsize
+        WavpackContext *wpc,
+        const char *item,
+        const char *value,
+        int vsize,
     )
 
     int WavpackAppendBinaryTagItem(
-        WavpackContext* wpc,
-        const char* item,
-        const char* value,
-        int vsize
+        WavpackContext *wpc,
+        const char *item,
+        const char *value,
+        int vsize,
     )
 
     int WavpackDeleteTagItem(
-        WavpackContext* wpc,
-        const char* item
+        WavpackContext *wpc,
+        const char *item,
     )
 
     int WavpackWriteTag(
-        WavpackContext* wpc
+        WavpackContext *wpc,
     )
 
     void WavpackFloatNormalize(
-        int32_t* values,
+        int32_t *values,
         int32_t num_values,
-        int delta_exp
+        int delta_exp,
     )
 
     void WavpackLittleEndianToNative(
-        void* data,
-        char* format
+        void *data,
+        char *format,
     )
 
     void WavpackNativeToLittleEndian(
-        void* data,
-        char* format
+        void *data,
+        char *format,
     )
 
     void WavpackBigEndianToNative(
-        void* data,
-        char* format
+        void *data,
+        char *format,
     )
 
     void WavpackNativeToBigEndian(
-        void* data,
-        char* format
+        void *data,
+        char *format,
     )
 
     uint32_t WavpackGetLibraryVersion()
 
-    const char* WavpackGetLibraryVersionString()
+    const char *WavpackGetLibraryVersionString()
