@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2022-2026, Christoph Gohlke
+# Copyright (c) 2022-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,12 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""JETRAW codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-This implementation is based on the discontinued version 23.03.16.4
-Jetraw SDK by the Dotphoton.
-
-"""
+"""JETRAW codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -54,31 +53,40 @@ from cpython.mem cimport PyMem_Free
 
 
 cdef extern from 'Python.h':
-    jetraw.CHARTYPE* PyUnicode_AsWideCharString(object, Py_ssize_t*)
+    jetraw.CHARTYPE *PyUnicode_AsWideCharString(object, Py_ssize_t *)
+
 
 cdef cython.pymutex global_lock
 
 
 class JETRAW:
-    """JETRAW codec constants."""
+    """JETRAW array-bytes codec for error-bounded compression of scientific
+    camera images.
+
+    Jetraw compresses whole uint16 frames from a few supported cameras,
+    using camera-specific calibration parameters.
+
+    Implemented using the discontinued `Jetraw`_ SDK version 23.03.16.4.
+
+    """
 
     available = True
 
 
 class JetrawError(RuntimeError):
-    """JETRAW codec exceptions."""
+    """JETRAW codec exception."""
 
     def __init__(self, func, int status):
         cdef:
-            const char* msg = jetraw.dp_status_description(
-                <jetraw.dp_status> status
+            const char *msg = jetraw.dp_status_description(
+                <jetraw.dp_status>status
             )
 
         super().__init__(f'{func} returned {msg.decode()!r}')
 
 
 def jetraw_version():
-    """Return Jetraw library version string."""
+    """Return Jetraw library version."""
     return 'jetraw ' + jetraw.jetraw_version().decode()
 
 
@@ -96,10 +104,24 @@ def jetraw_init(
 
     Load preparation parameters and set verbosity level.
 
+    Parameters:
+        parameters:
+            Path to preparation parameters file.
+            By default, the built-in parameters are used.
+        verbose:
+            Log level of the JETRAW library.
+            By default, the log level is not changed.
+
+    Raises:
+        ValueError:
+            The parameters path could not be converted for the platform.
+        JetrawError:
+            The parameters could not be loaded.
+
     """
     cdef:
-        char* charp = NULL
-        jetraw.CHARTYPE* wcharp = NULL
+        char *charp = NULL
+        jetraw.CHARTYPE *wcharp = NULL
         int verbose_
         jetraw.dp_status status = jetraw.dp_success
 
@@ -123,7 +145,7 @@ def jetraw_init(
                 status = jetraw.dpcore_load_parameters(wcharp)
         if status != jetraw.dp_success:
             raise JetrawError('dpcore_load_parameters', status)
-        PyMem_Free(<void*> wcharp)
+        PyMem_Free(<void*>wcharp)
     else:
         bytestr = parameters.encode()
         charp = bytestr
@@ -147,6 +169,28 @@ def jetraw_encode(
     The Jetraw codec is only viable for encoding whole frames from a few
     supported scientific cameras.
 
+    Parameters:
+        data:
+            Image to encode.
+            Must be a uint16 array of shape (height, width).
+        identifier:
+            Camera identifier to embed in the encoded metadata.
+        errorbound:
+            Maximum allowed reconstruction error from 1e-6 to 1e3.
+            Larger values allow more loss.
+            Defaults to ``1.0``.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            ``data`` is not a 2D uint16 array.
+        JetrawError:
+            Metadata embedding or encoding failed.
+
     """
     cdef:
         numpy.ndarray src
@@ -155,7 +199,7 @@ def jetraw_encode(
         ssize_t dstsize
         int32_t pdstlen
         uint32_t height, width
-        char* identifier_ = NULL
+        char *identifier_ = NULL
         float error_bound = _default_value(errorbound, 1.0, 1e-6, 1e3)
         jetraw.dp_status status = jetraw.dp_success
 
@@ -163,47 +207,45 @@ def jetraw_encode(
     srcsize = src.size
 
     if not (
-        src.ndim == 2
-        and srcsize <= INT32_MAX
-        and src.dtype == numpy.uint16
+        src.ndim == 2 and srcsize <= INT32_MAX and src.dtype == numpy.uint16
     ):
         raise ValueError('invalid data shape or dtype')
 
-    height = <uint32_t> src.shape[0]
-    width = <uint32_t> src.shape[1]
+    height = <uint32_t>src.shape[0]
+    width = <uint32_t>src.shape[1]
 
     out, dstsize, outgiven, outtype = _parse_output(out)
 
     if out is None:
         if dstsize < 0:
-            dstsize = min(max(src.nbytes, <ssize_t> 1024), <ssize_t> INT32_MAX)
+            dstsize = min(max(src.nbytes, <ssize_t>1024), <ssize_t>INT32_MAX)
         out = _create_output(outtype, dstsize)
 
     dst = out
     dstsize = dst.shape[0]
     if dstsize > INT32_MAX:
         raise RuntimeError('output too large')
-    pdstlen = <int32_t> dstsize
+    pdstlen = <int32_t>dstsize
 
     identifier = identifier.encode()
     identifier_ = identifier
 
     with nogil:
         status = jetraw.dpcore_embed_meta(
-            <uint16_t*> src.data,
-            <int32_t> srcsize,
-            <const char*> identifier_,
-            error_bound
+            <uint16_t*>src.data,
+            <int32_t>srcsize,
+            <const char*>identifier_,
+            error_bound,
         )
         if status != jetraw.dp_success:
             raise JetrawError('dpcore_embed_meta', status)
 
         status = jetraw.jetraw_encode(
-            <const uint16_t*> src.data,
+            <const uint16_t*>src.data,
             width,
             height,
-            <char*> dst._data,
-            &pdstlen
+            <char*>dst._data,
+            &pdstlen,
         )
         if status != jetraw.dp_success:
             raise JetrawError('jetraw_encode', status)
@@ -218,7 +260,23 @@ def jetraw_decode(
     *,
     out=None,
 ):
-    """Return decoded JETRAW image."""
+    """Return decoded JETRAW image.
+
+    Parameters:
+        data:
+            Data to decode.
+        out:
+            Output array.
+            Required.
+
+    Returns:
+        Decoded image in ``out``.
+
+    Raises:
+        ValueError:
+            ``out`` is ``None``, or attempt to transform in-place.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
@@ -242,10 +300,10 @@ def jetraw_decode(
 
     with nogil:
         status = jetraw.jetraw_decode(
-            <const char*> src._data,
-            <int32_t> srcsize,
-            <uint16_t*> dst.data,
-            <int32_t> dstsize
+            <const char*>src._data,
+            <int32_t>srcsize,
+            <uint16_t*>dst.data,
+            <int32_t>dstsize,
         )
         if status != jetraw.dp_success:
             raise JetrawError('jetraw_decode', status)
