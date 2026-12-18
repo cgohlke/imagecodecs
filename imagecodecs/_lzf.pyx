@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2019-2026, Christoph Gohlke
+# Copyright (c) 2019-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""LZF (Lempel-Ziv Fast) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""LZF codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -49,17 +53,26 @@ cdef extern from 'errno.h':
 
 
 class LZF:
-    """LZF codec constants."""
+    """LZF fast lossless bytes-bytes compressor with a small code size.
+
+    LZF (Lempel-Ziv Fast) data does not store the decoded size, so decoding
+    requires the size of the output or an optional 4-byte size prefix.
+
+    Implemented using the `liblzf`_ library.
+
+    See also :py:class:`LZ4` and :py:class:`SNAPPY`.
+
+    """
 
     available = True
 
 
 class LzfError(RuntimeError):
-    """LZF codec exceptions."""
+    """LZF codec exception."""
 
 
 def lzf_version():
-    """Return LibLZF library version string."""
+    """Return LibLZF library version."""
     return f'liblzf {LZF_VERSION >> 8}.{LZF_VERSION & 255}'
 
 
@@ -75,14 +88,34 @@ def lzf_encode(
     header=False,
     out=None,
 ):
-    """Return LZF encoded data."""
+    """Return LZF encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        header:
+            Prefix encoded data with 4-byte little-endian size of uncompressed
+            data.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data or output is too large.
+        LzfError:
+            Output is too small or the compression failed.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize
         unsigned int ret = 0
-        uint8_t* pdst
+        uint8_t *pdst
         ssize_t offset = 4 if header else 0
 
     if srcsize > INT32_MAX:
@@ -111,16 +144,16 @@ def lzf_encode(
     if srcsize > 0:
         with nogil:
             ret = lzf_compress(
-                <void*> src._data,
-                <unsigned int> srcsize,
-                <void*> (dst._data + offset),
-                <unsigned int> dstsize
+                <void*>src._data,
+                <unsigned int>srcsize,
+                <void*>(dst._data + offset),
+                <unsigned int>dstsize,
             )
         if ret == 0:
             raise LzfError('lzf_compress returned 0 (output too small)')
 
     if header:
-        pdst = <uint8_t*> dst._data
+        pdst = <uint8_t*>dst._data
         pdst[0] = srcsize & 255
         pdst[1] = (srcsize >> 8) & 255
         pdst[2] = (srcsize >> 16) & 255
@@ -137,7 +170,29 @@ def lzf_decode(
     header=False,
     out=None,
 ):
-    """Return decoded LZF data."""
+    """Return decoded LZF data.
+
+    Parameters:
+        data:
+            LZF encoded data.
+        header:
+            Data is prefixed with 4-byte little-endian size of
+            uncompressed data.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place, data is too large,
+            or the header size is invalid.
+            Output is too large.
+        LzfError:
+            The data is invalid or truncated, or decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -158,11 +213,11 @@ def lzf_decode(
     if header:
         if srcsize < offset:
             raise ValueError('invalid data size')
-        hdrsize = <ssize_t> (
-            (<uint32_t> src[0])
-            | (<uint32_t> src[1] << 8)
-            | (<uint32_t> src[2] << 16)
-            | (<uint32_t> src[3] << 24)
+        hdrsize = <ssize_t>(
+            (<uint32_t>src[0])
+            | (<uint32_t>src[1] << 8)
+            | (<uint32_t>src[2] << 16)
+            | (<uint32_t>src[3] << 24)
         )
 
     out, dstsize, outgiven, outtype = _parse_output(out)
@@ -171,8 +226,8 @@ def lzf_decode(
         if dstsize < 0:
             with nogil:
                 rawsize = _lzf_decoded_size(
-                    <const uint8_t*> (src._data + offset),
-                    <size_t> (srcsize - offset)
+                    <const uint8_t*>(src._data + offset),
+                    <size_t>(srcsize - offset),
                 )
             if rawsize < 0:
                 raise LzfError('invalid or truncated LZF data')
@@ -194,10 +249,10 @@ def lzf_decode(
         with nogil:
             errno = 0
             ret = lzf_decompress(
-                <void*> (src._data + offset),
-                <unsigned int> (srcsize - offset),
-                <void*> dst._data,
-                <unsigned int> dstsize
+                <void*>(src._data + offset),
+                <unsigned int>(srcsize - offset),
+                <void*>dst._data,
+                <unsigned int>dstsize,
             )
             if ret == 0:
                 if errno == E2BIG:
@@ -212,7 +267,7 @@ def lzf_decode(
                     )
                 raise LzfError('lzf_decompress failed')
 
-    if header and <ssize_t> ret != hdrsize:
+    if header and <ssize_t>ret != hdrsize:
         raise LzfError(
             f'LZF header size {hdrsize} does not match decoded size {ret}'
         )
@@ -222,7 +277,7 @@ def lzf_decode(
 
 
 cdef ssize_t _lzf_decoded_size(
-    const uint8_t* src, size_t srcsize
+    const uint8_t *src, size_t srcsize
 ) noexcept nogil:
     """Return decoded size of LZF data, or -1 if invalid or truncated."""
     cdef:
@@ -255,4 +310,4 @@ cdef ssize_t _lzf_decoded_size(
             if distance > op:
                 return -1
             op += length + 2
-    return <ssize_t> op
+    return <ssize_t>op
