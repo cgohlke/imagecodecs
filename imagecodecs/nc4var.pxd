@@ -51,14 +51,14 @@ cdef extern from 'nc4var.h' nogil:
     ctypedef int nc_type
 
     int nc4_convert_type(
-        const void* src,
-        void* dest,
+        const void *src,
+        void *dest,
         const nc_type src_type,
         const nc_type dest_type,
         const size_t len,
-        int* range_error,
-        const void* fill_value,
+        int *range_error,
+        const void *fill_value,
         int strict_nc3,
         int quantize_mode,
-        int nsd
+        int nsd,
     )
