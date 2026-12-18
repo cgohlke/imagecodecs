@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2023-2026, Christoph Gohlke
+# Copyright (c) 2023-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""TGA (TARGA) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""TGA codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,13 +47,21 @@ from tga cimport *
 
 
 class TGA:
-    """TGA codec constants."""
+    """TGA lossless array-bytes codec for TARGA images.
+
+    TGA (Truevision TARGA) stores uncompressed or run-length encoded pixels
+    in BGR order with an optional TGA 2.0 footer.
+    Encoding writes 8-bit grayscale, RGB, or RGBA images.
+
+    Implemented using the `tga.c`_ library.
+
+    """
 
     available = True
 
 
 class TgaError(RuntimeError):
-    """TGA codec exceptions."""
+    """TGA codec exception."""
 
     def __init__(self, func, err, image_type=None, pixel_depth=None):
         msg = {
@@ -69,7 +81,7 @@ class TgaError(RuntimeError):
 
 
 def tga_version():
-    """Return tga codec version string."""
+    """Return tga codec version."""
     return 'tga ' + TGA_VERSION.decode()
 
 
@@ -88,27 +100,50 @@ def tga_encode(
 ):
     """Return TGA encoded image.
 
-    Supported:
+    Parameters:
+        data:
+            Image to encode.
+        rle:
+            Use run-length encoding.
+        out:
+            Optional output buffer.
 
-    - 8-bit grayscale (uint8, 2D): type 3 or RLE type 11
-    - 16-bit grayscale+alpha (uint8, 3D, 2 samples): type 3 or RLE type 11
-    - 24-bit RGB (uint8, 3D, 3 samples): type 2 or RLE type 10, stored BGR
-    - 32-bit RGBA (uint8, 3D, 4 samples): type 2 or RLE type 10, stored BGRA
+    Returns:
+        Encoded image, or ``out`` if provided.
 
-    Not supported:
+    Raises:
+        ValueError:
+            Invalid data shape or dtype, or output is too small.
+        TgaError:
+            Encoding failed.
 
-    - Paletted (colormap) images
-    - 16-bit direct-color (RGB555)
+    Notes:
+        Supported:
 
-    A TGA 2.0 footer is appended so that tga_check returns True.
-    Images are encoded bottom-up (origin at lower-left), which is standard.
+        - 8-bit grayscale (uint8, 2D):
+          type 3 or RLE type 11
+        - 16-bit grayscale+alpha (uint8, 3D, 2 samples):
+          type 3 or RLE type 11
+        - 24-bit RGB (uint8, 3D, 3 samples):
+          type 2 or RLE type 10, stored BGR
+        - 32-bit RGBA (uint8, 3D, 4 samples):
+          type 2 or RLE type 10, stored BGRA
+
+        Not supported:
+
+        - Paletted (colormap) images
+        - 16-bit direct-color (RGB555)
+
+        A TGA 2.0 footer is appended so that :py:func:`tga_check`
+        returns ``True``.
+        Images are encoded bottom-up (origin at lower-left), which is standard.
 
     """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst
-        const uint8_t* srcptr = <const uint8_t*> src.data
-        uint8_t* dstptr = NULL
+        const uint8_t *srcptr = <const uint8_t*>src.data
+        uint8_t *dstptr = NULL
         ssize_t dstsize, minsize, size
         int rle_ = bool(rle)
         imagelayout_t layout
@@ -141,7 +176,7 @@ def tga_encode(
         out = _create_output(outtype, dstsize)
 
     dst = out
-    dstptr = <uint8_t*> dst._data
+    dstptr = <uint8_t*>dst._data
     dstsize = dst.shape[0]
 
     if dstsize < 44:
@@ -176,26 +211,43 @@ def tga_decode(
 ):
     """Return decoded TGA image.
 
-    Supported:
+    Parameters:
+        data:
+            Data to decode.
+        out:
+            Optional output array.
 
-    - Type 2 true-color: 24-bit (BGR->RGB), 32-bit (BGRA->RGBA),
-      15/16-bit (RGB555->RGB, or RGBA if 1 alpha bit)
-    - Type 3 grayscale: 8-bit, 16-bit with 8-bit alpha
-    - Type 10 RLE true-color: same as type 2 but run-length encoded
-    - Type 11 RLE grayscale: same as type 3 but run-length encoded
-    - Type 1 color-mapped: 8-bit indices with 15, 16, 24, or 32-bit colormap
-    - Type 9 RLE color-mapped: same as type 1 but RLE
-    - Bottom-up, top-down, and right-to-left layouts
+    Returns:
+        Decoded image, or ``out`` if provided.
 
-    Not supported:
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        TgaError:
+            Decoding failed.
 
-    - Types 0 (no image), 32, 33 (compressed)
+    Notes:
+        Supported:
+
+        - Type 2 true-color: 24-bit (BGR->RGB), 32-bit (BGRA->RGBA),
+          15/16-bit (RGB555->RGB, or RGBA if 1 alpha bit)
+        - Type 3 grayscale: 8-bit, 16-bit with 8-bit alpha
+        - Type 10 RLE true-color: same as type 2 but run-length encoded
+        - Type 11 RLE grayscale: same as type 3 but run-length encoded
+        - Type 1 color-mapped:
+          8-bit indices with 15, 16, 24, or 32-bit colormap
+        - Type 9 RLE color-mapped: same as type 1 but RLE
+        - Bottom-up, top-down, and right-to-left layouts
+
+        Not supported:
+
+        - Types 0 (no image), 32, 33 (compressed)
 
     """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
-        const uint8_t* srcptr = &src[0]
+        const uint8_t *srcptr = &src[0]
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize, ret
         tga_info_t info
@@ -210,9 +262,7 @@ def tga_decode(
     dstsize = dst.nbytes
 
     with nogil:
-        ret = tga_decode_(
-            srcptr, srcsize, &info, <uint8_t*> dst.data, dstsize
-        )
+        ret = tga_decode_(srcptr, srcsize, &info, <uint8_t*>dst.data, dstsize)
     if ret < 0:
         raise TgaError('tga_decode', ret, info.image_type, info.pixel_depth)
 
@@ -220,7 +270,17 @@ def tga_decode(
 
 
 def tga_info(const uint8_t[::1] data not None, /):
-    """Return information about TGA image."""
+    """Return information about TGA image.
+
+    Parameters:
+        data:
+            Encoded data.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``photometric``,
+        and header fields.
+
+    """
     cdef:
         tga_info_t info
 
@@ -248,9 +308,7 @@ def tga_info(const uint8_t[::1] data not None, /):
     return result
 
 
-cdef tuple _tga_shape(
-    const uint8_t* src, ssize_t srcsize, tga_info_t* info
-):
+cdef tuple _tga_shape(const uint8_t *src, ssize_t srcsize, tga_info_t *info):
     """Parse TGA header into info and return decoded shape."""
     cdef ssize_t ret
 
@@ -263,12 +321,12 @@ cdef tuple _tga_shape(
     return (int(info.height), int(info.width))
 
 
-cdef str _tga_str(const char* s):
+cdef str _tga_str(const char *s):
     cdef bytes b = s
     return b.decode('latin-1').strip()
 
 
-cdef dict _tga_extension(const tga_extension_t* ext):
+cdef dict _tga_extension(const tga_extension_t *ext):
     """Return metadata from TGA 2.0 footer and extension area."""
     cdef int k
 
@@ -285,6 +343,7 @@ cdef dict _tga_extension(const tga_extension_t* ext):
     ).rstrip()
     if ext.year != 0:
         import datetime
+
         try:
             info['datetime'] = datetime.datetime(
                 ext.year,
@@ -307,9 +366,7 @@ cdef dict _tga_extension(const tga_extension_t* ext):
         info['software_version'] = (
             f'{int(ext.software_version) / 100:.2f}'
         ) + (
-            chr(ext.software_letter)
-            if 32 < ext.software_letter < 127
-            else ''
+            chr(ext.software_letter) if 32 < ext.software_letter < 127 else ''
         )
     info['key_color'] = int(ext.key_color)
     if ext.aspect_denominator != 0:
@@ -318,9 +375,7 @@ cdef dict _tga_extension(const tga_extension_t* ext):
             int(ext.aspect_denominator),
         )
     if ext.gamma_denominator != 0:
-        info['gamma'] = (
-            int(ext.gamma_numerator) / int(ext.gamma_denominator)
-        )
+        info['gamma'] = int(ext.gamma_numerator) / int(ext.gamma_denominator)
     info['thumbnail'] = ext.postage_stamp_offset != 0
     # 0: no alpha, 1-2: undefined, 3: alpha, 4: premultiplied alpha
     info['attributes_type'] = int(ext.attributes_type)
