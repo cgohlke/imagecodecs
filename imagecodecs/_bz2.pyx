@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2019-2026, Christoph Gohlke
+# Copyright (c) 2019-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""BZ2 (BZip2) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""BZ2 codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,37 +47,50 @@ from libbzip2 cimport *
 
 
 class BZ2:
-    """BZ2 codec constants."""
+    """BZ2 lossless bytes-bytes compressor using the Burrows-Wheeler transform
+    and Huffman coding.
+
+    Encoded data is a bzip2 stream, as written by the bzip2 tool.
+
+    Implemented using the `bzip2`_ library.
+
+    See also :py:class:`LZMA`.
+
+    """
 
     available = True
 
 
 class Bz2Error(RuntimeError):
-    """BZ2 codec exceptions."""
+    """BZ2 codec exception."""
 
     def __init__(self, func, err):
-        msg = repr(err) if isinstance(err, str) else {
-            BZ_OK: 'BZ_OK',
-            BZ_RUN_OK: 'BZ_RUN_OK',
-            BZ_FLUSH_OK: 'BZ_FLUSH_OK',
-            BZ_FINISH_OK: 'BZ_FINISH_OK',
-            BZ_STREAM_END: 'BZ_STREAM_END',
-            BZ_SEQUENCE_ERROR: 'BZ_SEQUENCE_ERROR',
-            BZ_PARAM_ERROR: 'BZ_PARAM_ERROR',
-            BZ_MEM_ERROR: 'BZ_MEM_ERROR',
-            BZ_DATA_ERROR: 'BZ_DATA_ERROR',
-            BZ_DATA_ERROR_MAGIC: 'BZ_DATA_ERROR_MAGIC',
-            BZ_IO_ERROR: 'BZ_IO_ERROR',
-            BZ_UNEXPECTED_EOF: 'BZ_UNEXPECTED_EOF',
-            BZ_OUTBUFF_FULL: 'BZ_OUTBUFF_FULL',
-            BZ_CONFIG_ERROR: 'BZ_CONFIG_ERROR',
-        }.get(err, f'unknown error {err!r}')
+        msg = (
+            repr(err)
+            if isinstance(err, str)
+            else {
+                BZ_OK: 'BZ_OK',
+                BZ_RUN_OK: 'BZ_RUN_OK',
+                BZ_FLUSH_OK: 'BZ_FLUSH_OK',
+                BZ_FINISH_OK: 'BZ_FINISH_OK',
+                BZ_STREAM_END: 'BZ_STREAM_END',
+                BZ_SEQUENCE_ERROR: 'BZ_SEQUENCE_ERROR',
+                BZ_PARAM_ERROR: 'BZ_PARAM_ERROR',
+                BZ_MEM_ERROR: 'BZ_MEM_ERROR',
+                BZ_DATA_ERROR: 'BZ_DATA_ERROR',
+                BZ_DATA_ERROR_MAGIC: 'BZ_DATA_ERROR_MAGIC',
+                BZ_IO_ERROR: 'BZ_IO_ERROR',
+                BZ_UNEXPECTED_EOF: 'BZ_UNEXPECTED_EOF',
+                BZ_OUTBUFF_FULL: 'BZ_OUTBUFF_FULL',
+                BZ_CONFIG_ERROR: 'BZ_CONFIG_ERROR',
+            }.get(err, f'unknown error {err!r}')
+        )
         msg = f'{func} returned {msg}'
         super().__init__(msg)
 
 
 def bz2_version():
-    """Return libbzip2 library version string."""
+    """Return libbzip2 library version."""
     return 'libbzip2 ' + BZ2_bzlibVersion().decode().split(',')[0]
 
 
@@ -89,7 +106,25 @@ def bz2_encode(
     *,
     out=None,
 ):
-    """Return BZ2 encoded data."""
+    """Return BZ2 encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from 1 (fastest) to 9 (smallest output).
+            Defaults to ``9``.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        Bz2Error:
+            Encoding failed or the output buffer is too small.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -113,7 +148,7 @@ def bz2_encode(
     dst = out
     dstsize = dst.shape[0]
 
-    memset(<void*> &strm, 0, sizeof(bz_stream))
+    memset(<void*>&strm, 0, sizeof(bz_stream))
 
     try:
         with nogil:
@@ -122,18 +157,18 @@ def bz2_encode(
                 raise Bz2Error('BZ2_bzCompressInit', ret)
 
             # avail_in/avail_out are unsigned int; feed in chunks
-            inleft = <size_t> srcsize
-            outleft = <size_t> dstsize
-            strm.next_in = <char*> src._data
-            strm.next_out = <char*> dst._data
+            inleft = <size_t>srcsize
+            outleft = <size_t>dstsize
+            strm.next_in = <char*>src._data
+            strm.next_out = <char*>dst._data
             while True:
                 if strm.avail_in == 0 and inleft > 0:
-                    chunk = min(inleft, <size_t> UINT32_MAX)
-                    strm.avail_in = <unsigned int> chunk
+                    chunk = min(inleft, <size_t>UINT32_MAX)
+                    strm.avail_in = <unsigned int>chunk
                     inleft -= chunk
                 if strm.avail_out == 0 and outleft > 0:
-                    chunk = min(outleft, <size_t> UINT32_MAX)
-                    strm.avail_out = <unsigned int> chunk
+                    chunk = min(outleft, <size_t>UINT32_MAX)
+                    strm.avail_out = <unsigned int>chunk
                     outleft -= chunk
                 if inleft == 0:
                     action = BZ_FINISH
@@ -144,7 +179,7 @@ def bz2_encode(
                     break
                 if strm.avail_out == 0 and outleft == 0:
                     break
-            dstlen = dstsize - <ssize_t> (outleft + strm.avail_out)
+            dstlen = dstsize - <ssize_t>(outleft + strm.avail_out)
         if ret == BZ_RUN_OK or ret == BZ_FINISH_OK:
             raise Bz2Error('BZ2_bzCompress', 'output too small')
         if ret != BZ_STREAM_END:
@@ -162,13 +197,31 @@ def bz2_decode(
     *,
     out=None,
 ):
-    """Return decoded BZ2 data."""
+    """Return decoded BZ2 data.
+
+    Parameters:
+        data:
+            Data to decode.
+            Concatenated streams are decoded.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        Bz2Error:
+            The stream is invalid or truncated.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
-        uint8_t* buffer = NULL
-        uint8_t* tmp
-        size_t srcsize = <size_t> src.shape[0]
+        uint8_t *buffer = NULL
+        uint8_t *tmp
+        size_t srcsize = <size_t>src.shape[0]
         size_t incsize = 0
         size_t bufsize, inleft, outleft, chunk
         ssize_t dstsize
@@ -195,9 +248,9 @@ def bz2_decode(
             out = _create_output(outtype, dstsize)
         dst = _inplace_input(out) if outgiven else out
         dstsize = dst.shape[0]
-        bufsize = <size_t> dstsize
+        bufsize = <size_t>dstsize
 
-    memset(<void*> &strm, 0, sizeof(bz_stream))
+    memset(<void*>&strm, 0, sizeof(bz_stream))
 
     try:
         with nogil:
@@ -207,37 +260,37 @@ def bz2_decode(
             initialized = True
 
             if grow:
-                buffer = <uint8_t*> malloc(bufsize)
+                buffer = <uint8_t*>malloc(bufsize)
                 if buffer == NULL:
                     raise MemoryError('failed to allocate output buffer')
-                strm.next_out = <char*> buffer
+                strm.next_out = <char*>buffer
             else:
-                strm.next_out = <char*> dst._data
+                strm.next_out = <char*>dst._data
 
             # avail_in/avail_out are unsigned int; feed in chunks
             inleft = srcsize
             outleft = bufsize
-            strm.next_in = <char*> src._data
+            strm.next_in = <char*>src._data
             while True:
                 if strm.avail_in == 0 and inleft > 0:
-                    chunk = min(inleft, <size_t> UINT32_MAX)
-                    strm.avail_in = <unsigned int> chunk
+                    chunk = min(inleft, <size_t>UINT32_MAX)
+                    strm.avail_in = <unsigned int>chunk
                     inleft -= chunk
                 if strm.avail_out == 0:
                     if outleft == 0 and grow:
                         outleft = max(incsize, bufsize // 2)
                         if bufsize > SIZE_MAX - outleft:
                             raise MemoryError('output buffer size overflow')
-                        tmp = <uint8_t*> realloc(
-                            <void*> buffer, bufsize + outleft
+                        tmp = <uint8_t*>realloc(
+                            <void*>buffer, bufsize + outleft
                         )
                         if tmp == NULL:
                             raise MemoryError('failed to resize output buffer')
                         buffer = tmp
-                        strm.next_out = <char*> (buffer + bufsize)
+                        strm.next_out = <char*>(buffer + bufsize)
                         bufsize += outleft
-                    chunk = min(outleft, <size_t> UINT32_MAX)
-                    strm.avail_out = <unsigned int> chunk
+                    chunk = min(outleft, <size_t>UINT32_MAX)
+                    strm.avail_out = <unsigned int>chunk
                     outleft -= chunk
                 ret = BZ2_bzDecompress(&strm)
                 if ret == BZ_OK:
@@ -267,13 +320,13 @@ def bz2_decode(
                     initialized = True
                 else:
                     break
-            dstlen = <ssize_t> (bufsize - (outleft + strm.avail_out))
+            dstlen = <ssize_t>(bufsize - (outleft + strm.avail_out))
         if truncated:
             raise Bz2Error('BZ2_bzDecompress', 'truncated data')
         if ret != BZ_OK and ret != BZ_STREAM_END:
             raise Bz2Error('BZ2_bzDecompress', ret)
         if grow:
-            return _create_output(outtype, dstlen, <const char*> buffer)
+            return _create_output(outtype, dstlen, <const char*>buffer)
     finally:
         free(buffer)
         if initialized:
