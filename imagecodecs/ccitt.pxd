@@ -7,7 +7,7 @@ from libc.stdint cimport uint8_t
 
 cdef extern from 'ccitt.h' nogil:
 
-    char* CCITT_VERSION
+    char *CCITT_VERSION
 
     int CCITT_OK
     int CCITT_ERROR
@@ -20,45 +20,45 @@ cdef extern from 'ccitt.h' nogil:
     void ccitt_lut_init()
 
     ssize_t ccitt_rle_decode_size(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        const ssize_t rowlen
+        const ssize_t rowlen,
     )
 
     ssize_t ccitt_rle_decode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
-        const ssize_t rowlen
+        const ssize_t rowlen,
     )
 
     ssize_t ccitt_fax3_decode_size(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
         const ssize_t rowlen,
-        const int t4options
+        const int t4options,
     )
 
     ssize_t ccitt_fax3_decode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
         const ssize_t rowlen,
-        const int t4options
+        const int t4options,
     )
 
     ssize_t ccitt_fax4_decode_size(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        const ssize_t rowlen
+        const ssize_t rowlen,
     )
 
     ssize_t ccitt_fax4_decode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
-        const ssize_t rowlen
+        const ssize_t rowlen,
     )
