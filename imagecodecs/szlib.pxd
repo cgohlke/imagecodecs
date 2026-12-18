@@ -1,17 +1,19 @@
 # imagecodecs/szlib.pxd
 
-# Cython declarations for the `szlib 1.1.5` library (part of libaec).
+# Cython declarations for the `szlib 1.1.8` library (part of libaec).
 # https://gitlab.dkrz.de/k202009/libaec
+
 
 cdef extern from 'libaec.h' nogil:
 
     int AEC_VERSION_MAJOR
     int AEC_VERSION_MINOR
     int AEC_VERSION_PATCH
-    char* AEC_VERSION_STR
+    char *AEC_VERSION_STR
 
     int AEC_STREAM_ERROR
     int AEC_DATA_ERROR
+
 
 cdef extern from 'szlib.h' nogil:
 
@@ -41,19 +43,19 @@ cdef extern from 'szlib.h' nogil:
         int pixels_per_scanline
 
     int SZ_BufftoBuffCompress(
-        void* dest,
-        size_t* destLen,
-        const void* source,
+        void *dest,
+        size_t *destLen,
+        const void *source,
         size_t sourceLen,
-        SZ_com_t_s* param
+        SZ_com_t_s *param,
     )
 
     int SZ_BufftoBuffDecompress(
-        void* dest,
-        size_t* destLen,
-        const void* source,
+        void *dest,
+        size_t *destLen,
+        const void *source,
         size_t sourceLen,
-        SZ_com_t_s* param
+        SZ_com_t_s *param,
     )
 
     int SZ_encoder_enabled()
