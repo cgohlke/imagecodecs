@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,12 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""PixarLog codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-PixarLog is a lossless (for 8-bit) / slightly lossy (for 16-bit and float)
-logarithmic compression scheme developed by Pixar for TIFF images.
-
-"""
+"""PIXARLOG codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -52,13 +51,25 @@ pixarlog_init()
 
 
 class PIXARLOG:
-    """PixarLog codec constants."""
+    """PIXARLOG array-bytes codec for TIFF images compressed with the Pixar
+    logarithmic encoding.
+
+    Samples are converted to 11-bit logarithmic codes, differenced, and
+    optionally compressed with zlib, as stored in TIFF Compression 32909.
+    Compression is lossless for 8-bit data and slightly lossy for 16-bit and
+    floating-point data.
+
+    Implemented using modified `pixarlog.c`_ from the libtiff library.
+
+    See also :py:class:`TIFF`.
+
+    """
 
     available = True
 
 
 class PixarlogError(RuntimeError):
-    """PixarLog codec exceptions."""
+    """PixarLog codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -74,7 +85,7 @@ class PixarlogError(RuntimeError):
 
 
 def pixarlog_version():
-    """Return pixarlog library version string."""
+    """Return pixarlog library version."""
     return 'pixarlog ' + PIXARLOG_VERSION.decode()
 
 
@@ -94,8 +105,33 @@ def pixarlog_encode(
 ):
     """Return PixarLog encoded image.
 
-    The 11-bit log codes are stored as uint16 in `byteorder`
+    The 11-bit log codes are stored as uint16 in ``byteorder``
     (default native).
+
+    Parameters:
+        data:
+            Image to encode.
+            Must be a 2D or 3D array of uint8, uint16, or float32 values.
+        level:
+            Zlib compression level from -1 to 9.
+            Defaults to the zlib default level.
+        deflate:
+            Compress data with zlib.
+            If False, data are stored uncompressed.
+        byteorder:
+            Byte order of the uint16 log codes.
+            Defaults to native byte order.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Invalid data shape, dtype, or byteorder.
+        PixarlogError:
+            Encoding failed.
 
     """
     cdef:
@@ -113,10 +149,10 @@ def pixarlog_encode(
         raise ValueError('data must be a 2D or 3D array')
 
     if src.ndim == 3:
-        width = <ssize_t> src.shape[1]
-        stride = <ssize_t> src.shape[2]
+        width = <ssize_t>src.shape[1]
+        stride = <ssize_t>src.shape[2]
     else:
-        width = <ssize_t> src.shape[1]
+        width = <ssize_t>src.shape[1]
         stride = 1
 
     if src.dtype == numpy.uint8:
@@ -148,9 +184,9 @@ def pixarlog_encode(
     if deflate:
         with nogil:
             ret = pixarlog_encode_(
-                <const uint8_t*> src.data,
+                <const uint8_t*>src.data,
                 srcsize,
-                <uint8_t*> dst._data,
+                <uint8_t*>dst._data,
                 dstsize,
                 width,
                 stride,
@@ -161,9 +197,9 @@ def pixarlog_encode(
     else:
         with nogil:
             ret = pixarlog_encode_raw_(
-                <const uint8_t*> src.data,
+                <const uint8_t*>src.data,
                 srcsize,
-                <uint8_t*> dst._data,
+                <uint8_t*>dst._data,
                 dstsize,
                 width,
                 stride,
@@ -174,7 +210,7 @@ def pixarlog_encode(
     if ret < 0:
         raise PixarlogError(
             'pixarlog_encode' if deflate else 'pixarlog_encode_raw',
-            <int> ret,
+            <int>ret,
         )
 
     del dst
@@ -194,6 +230,36 @@ def pixarlog_decode(
     """Return decoded PixarLog image.
 
     Rows missing from the encoded data are zero-filled.
+
+    Parameters:
+        data:
+            PixarLog encoded data.
+        shape:
+            Shape of the decoded image.
+            Required unless ``out`` is a NumPy array.
+        dtype:
+            Data type of the decoded image.
+            By default, the data type of ``out``, or uint16.
+        deflate:
+            Data is zlib compressed.
+            If ``False``, data is uncompressed.
+        byteorder:
+            Byte order of the uint16 log codes.
+            Defaults to native byte order.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        TypeError:
+            Shape is not specified.
+        ValueError:
+            Attempt to transform in-place, invalid shape, dtype, or byteorder,
+            or output array is not aligned.
+        PixarlogError:
+            Decoding failed.
 
     """
     cdef:
@@ -234,10 +300,10 @@ def pixarlog_decode(
         raise TypeError('shape is required')
     shape = tuple(shape)
     if len(shape) == 3:
-        width = <ssize_t> shape[1]
-        stride = <ssize_t> shape[2]
+        width = <ssize_t>shape[1]
+        stride = <ssize_t>shape[2]
     elif len(shape) == 2:
-        width = <ssize_t> shape[1]
+        width = <ssize_t>shape[1]
         stride = 1
     else:
         raise ValueError(
@@ -255,9 +321,9 @@ def pixarlog_decode(
     if deflate:
         with nogil:
             ret = pixarlog_decode_(
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
-                <uint8_t*> dst.data,
+                <uint8_t*>dst.data,
                 dstsize,
                 width,
                 stride,
@@ -267,9 +333,9 @@ def pixarlog_decode(
     else:
         with nogil:
             ret = pixarlog_decode_raw_(
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
-                <uint8_t*> dst.data,
+                <uint8_t*>dst.data,
                 dstsize,
                 width,
                 stride,
@@ -280,7 +346,7 @@ def pixarlog_decode(
     if ret < 0:
         raise PixarlogError(
             'pixarlog_decode' if deflate else 'pixarlog_decode_raw',
-            <int> ret,
+            <int>ret,
         )
 
     if ret < dstsize:
