@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2023-2026, Christoph Gohlke
+# Copyright (c) 2023-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""LZO (Lempel-Ziv-Oberhumer) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""LZO codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,13 +47,20 @@ from lzokay cimport *
 
 
 class LZO:
-    """LZO codec constants."""
+    """LZO decode-only bytes-bytes codec for LZO1X compressed data.
+
+    LZO (Lempel-Ziv-Oberhumer) does not store the decoded size, so decoding
+    requires the size of the output or the 5-byte header written by python-lzo.
+
+    Implemented using the `lzokay`_ library.
+
+    """
 
     available = True
 
 
 class LzoError(RuntimeError):
-    """LZO codec exceptions."""
+    """LZO codec exception."""
 
     def __init__(self, func, err):
         if isinstance(err, str):
@@ -70,7 +81,7 @@ class LzoError(RuntimeError):
 
 
 def lzo_version():
-    """Return lzokay library version string."""
+    """Return lzokay library version."""
     return 'lzokay unknown'
 
 
@@ -82,7 +93,7 @@ def lzo_check(const uint8_t[::1] data not None, /):
     # python-lzo header followed by at least an end-of-stream marker
     if (
         size >= 8
-        and (data[0] == 0xf0 or data[0] == 0xf1)
+        and (data[0] == 0xF0 or data[0] == 0xF1)
         and 0 <= _lzo_header_size(data) <= _lzo_max_size(size - 5)
     ):
         return True
@@ -97,7 +108,24 @@ def lzo_encode(
     header=False,
     out=None,
 ):
-    """Return LZO encoded data (not implemented)."""
+    """Return LZO encoded data (not implemented).
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level.
+            Not used.
+        header:
+            Prefix encoded data with LZO header.
+        out:
+            Optional output buffer.
+
+    Raises:
+        NotImplementedError:
+            Always.
+
+    """
     raise NotImplementedError('lzo_encode')
 
 
@@ -108,7 +136,31 @@ def lzo_decode(
     header=False,
     out=None,
 ):
-    """Return decoded LZO data."""
+    """Return decoded LZO data.
+
+    Parameters:
+        data:
+            LZO encoded data.
+        header:
+            Data is prefixed with 5-byte LZO header that stores
+            size of decoded data.
+        out:
+            Output buffer.
+            Required if ``header`` is ``False`` (default).
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place, invalid data size or header,
+            or invalid header size.
+        TypeError:
+            Output size is not specified and ``header`` is False.
+        LzoError:
+            Decoding failed or the decoded size does not match the header.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -125,7 +177,7 @@ def lzo_decode(
     if header:
         if srcsize < offset:
             raise ValueError(f'invalid data size {srcsize} < 5')
-        if src[0] != 0xf0 and src[0] != 0xf1:
+        if src[0] != 0xF0 and src[0] != 0xF1:
             raise ValueError(f'invalid LZO header {src[0]:#x}')
         hdrsize = _lzo_header_size(src)
 
@@ -144,34 +196,34 @@ def lzo_decode(
 
     dst = _inplace_input(out) if outgiven else out
     dstsize = dst.shape[0]
-    output_len = <size_t> dstsize
+    output_len = <size_t>dstsize
 
     with nogil:
         ret = lzokay_decompress(
-            <const uint8_t*> (src._data + offset),
-            <size_t> (srcsize - offset),
-            <uint8_t*> dst._data,
-            &output_len
+            <const uint8_t*>(src._data + offset),
+            <size_t>(srcsize - offset),
+            <uint8_t*>dst._data,
+            &output_len,
         )
     if ret != EResult_Success:
         raise LzoError('lzokay_decompress', ret)
-    if header and <ssize_t> output_len != hdrsize:
+    if header and <ssize_t>output_len != hdrsize:
         raise LzoError(
             'lzokay_decompress',
-            f'decoded size {output_len} does not match header size {hdrsize}'
+            f'decoded size {output_len} does not match header size {hdrsize}',
         )
 
     del dst
-    return _return_output(out, dstsize, <ssize_t> output_len, outgiven)
+    return _return_output(out, dstsize, <ssize_t>output_len, outgiven)
 
 
 cdef inline ssize_t _lzo_header_size(const uint8_t[::1] src) noexcept nogil:
     """Return big-endian uncompressed size from python-lzo header."""
-    return <ssize_t> (
-        (<uint32_t> src[1] << 24)
-        | (<uint32_t> src[2] << 16)
-        | (<uint32_t> src[3] << 8)
-        | (<uint32_t> src[4])
+    return <ssize_t>(
+        (<uint32_t>src[1] << 24)
+        | (<uint32_t>src[2] << 16)
+        | (<uint32_t>src[3] << 8)
+        | (<uint32_t>src[4])
     )
 
 
