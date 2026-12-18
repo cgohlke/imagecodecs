@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2016-2026, Christoph Gohlke
+# Copyright (c) 2016-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,19 +35,31 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""JPEGXR (JPEG eXtended Range) codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-The JPEG XR format is also known as HD Photo or Windows Media Photo.
-
-"""
+"""JPEGXR codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
+from cpython.bytes cimport PyBytes_AsString, PyBytes_FromStringAndSize
 from jxrlib cimport *
 
 
 class JPEGXR:
-    """JPEGXR codec constants."""
+    """JPEGXR array-bytes codec for lossy and lossless JPEG XR images.
+
+    JPEGXR (JPEG extended range), also known as HD Photo or Windows Media
+    Photo, supports integer, fixed-point, and floating-point pixel formats.
+
+    Implemented using the `jxrlib`_ library.
+
+    Specified in ITU-T T.832 and ISO/IEC 29199-2.
+
+    See also :py:class:`WIC`.
+
+    """
 
     available = True
 
@@ -121,7 +133,7 @@ class JPEGXR:
 
 
 class JpegxrError(RuntimeError):
-    """JPEGXR codec exceptions."""
+    """JPEGXR codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -138,21 +150,23 @@ class JpegxrError(RuntimeError):
             WMP_errIndexNotFound: 'WMP_errIndexNotFound',
             WMP_errOutOfSequence: 'WMP_errOutOfSequence',
             WMP_errNotInitialized: 'WMP_errNotInitialized',
-            WMP_errAlphaModeCannotBeTranscoded:
-                'WMP_errAlphaModeCannotBeTranscoded',
-            WMP_errIncorrectCodecSubVersion:
-                'WMP_errIncorrectCodecSubVersion',
-            WMP_errMustBeMultipleOf16LinesUntilLastCall:
-                'WMP_errMustBeMultipleOf16LinesUntilLastCall',
-            WMP_errPlanarAlphaBandedEncRequiresTempFile:
-                'WMP_errPlanarAlphaBandedEncRequiresTempFile',
+            WMP_errAlphaModeCannotBeTranscoded: (
+                'WMP_errAlphaModeCannotBeTranscoded'
+            ),
+            WMP_errIncorrectCodecSubVersion: 'WMP_errIncorrectCodecSubVersion',
+            WMP_errMustBeMultipleOf16LinesUntilLastCall: (
+                'WMP_errMustBeMultipleOf16LinesUntilLastCall'
+            ),
+            WMP_errPlanarAlphaBandedEncRequiresTempFile: (
+                'WMP_errPlanarAlphaBandedEncRequiresTempFile'
+            ),
         }.get(err, f'unknown error {err!r}')
         msg = f'{func} returned {msg}'
         super().__init__(msg)
 
 
 def jpegxr_version():
-    """Return jxrlib library version string."""
+    """Return jxrlib library version."""
     cdef:
         uint32_t ver = WMP_SDK_VERSION
 
@@ -161,7 +175,7 @@ def jpegxr_version():
 
 def jpegxr_check(const uint8_t[::1] data not None, /):
     """Return whether data is JPEGXR encoded image or None if unknown."""
-    return _startswith(data, b'\x49\x49\xBC')
+    return _startswith(data, b'\x49\x49\xbc')
 
 
 def jpegxr_encode(
@@ -172,6 +186,7 @@ def jpegxr_encode(
     photometric=None,
     hasalpha=None,
     resolution=None,
+    iccprofile=None,
     out=None,
 ):
     """Return JPEGXR encoded image.
@@ -179,49 +194,54 @@ def jpegxr_encode(
     Parameters:
         data:
             Image to encode.
-            Must be bool, uint8, uint16, float16, or float32 array of shape
-            (height, width) or (height, width, samples).
-            Bool images must be 2-dimensional.
+            Must be bool, uint8, uint16, float16, or float32
+            array of shape (height, width) or (height, width, samples).
+            Boolean images must be 2-dimensional.
             Integer images support 1 to 9 samples, float images 1, 3, or 4.
         level:
             Image quality in range 0.0 to 1.0 or percent in range 1 to 100.
-            Values <= 0, 1.0, or >= 100 select lossless compression.
+            Values less than or equal to 0, 1.0, or greater than or equal
+            to 100 select lossless compression.
             Defaults to lossless compression.
         photometric:
-            Photometric interpretation: JPEGXR.PI or its name.
+            Photometric interpretation.
             Defaults to RGB(A) for 3 or 4 samples, else gray or n-channel.
         hasalpha:
-            Last sample is alpha channel. Applies to 4 to 8 samples
-            with non-RGB `photometric`.
+            Last sample is alpha channel.
+            Applies to 4 to 8 samples with non-RGB ``photometric``.
         resolution:
             Horizontal and vertical resolution in dots per inch.
-            Defaults to (96.0, 96.0).
+            Defaults to ``(96.0, 96.0)``.
+        iccprofile:
+            ICC profile to embed.
         out:
             Optional output buffer.
 
     Returns:
-        JPEGXR encoded image as bytes or in `out`.
+        Encoded image, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If data shape, dtype, or parameters are invalid.
+            ``data`` shape, dtype, or parameters are invalid.
         JpegxrError:
-            If encoding fails.
+            Encoding failed.
 
     """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         numpy.dtype dtype = src.dtype
         const uint8_t[::1] dst  # must be const to write to bytes
-        U8* outbuffer = NULL
+        const uint8_t[::1] icc_
+        U32 iccsize = 0
+        U8 *outbuffer = NULL
         ssize_t dstsize
         ssize_t srcsize = src.nbytes
         size_t byteswritten = 0
         int pi = _enum_value(photometric, JPEGXR.PI, JPEGXR.PI.DEFAULT)
         int alpha = 1 if hasalpha else 0
         float quality = 1.0 if level is None else level
-        WMPStream* stream = NULL
-        PKImageEncode* encoder = NULL
+        WMPStream *stream = NULL
+        PKImageEncode *encoder = NULL
         PKPixelFormatGUID pixelformat
         PKPixelInfo pixelinfo
         float rx = 96.0
@@ -256,7 +276,13 @@ def jpegxr_encode(
     if resolution:
         rx, ry = resolution
 
-    stride = <U32> src.strides[0]
+    if iccprofile is not None:
+        icc_ = iccprofile
+        if <size_t>icc_.shape[0] > UINT32_MAX:
+            raise ValueError('iccprofile too large')
+        iccsize = <U32>icc_.shape[0]
+
+    stride = <U32>src.strides[0]
 
     # if width < MB_WIDTH_PIXEL or height < MB_HEIGHT_PIXEL:
     #     raise ValueError('invalid data shape')
@@ -265,13 +291,13 @@ def jpegxr_encode(
         if src.ndim != 2:
             raise ValueError('invalid data shape, strides, or dtype')
         src = numpy.packbits(src, axis=-1)
-        stride = <U32> src.strides[0]
+        stride = <U32>src.strides[0]
         srcsize //= 8
 
     out, dstsize, outgiven, outtype = _parse_output(out)
     if out is None and dstsize < 0:
         dstsize = _align_ssize_t(srcsize // 2)
-        outbuffer = <U8*> malloc(dstsize)
+        outbuffer = <U8*>malloc(dstsize)
         if outbuffer == NULL:
             raise MemoryError('failed to allocate output buffer')
     else:
@@ -292,12 +318,12 @@ def jpegxr_encode(
                 raise JpegxrError('PixelFormatLookup', err)
 
             if outbuffer == NULL:
-                err = CreateWS_Memory(&stream, <void*> dst._data, dstsize)
+                err = CreateWS_Memory(&stream, <void*>dst._data, dstsize)
                 if err:
                     raise JpegxrError('CreateWS_Memory', err)
                 stream.Write = WriteWS_Memory
             else:
-                err = CreateWS_Memory(&stream, <void*> outbuffer, dstsize)
+                err = CreateWS_Memory(&stream, <void*>outbuffer, dstsize)
                 if err:
                     raise JpegxrError('CreateWS_Memory', err)
                 stream.Write = WriteWS_Realloc
@@ -311,7 +337,7 @@ def jpegxr_encode(
                 encoder,
                 stream,
                 &encoder.WMP.wmiSCP,
-                sizeof(CWMIStrCodecParam)
+                sizeof(CWMIStrCodecParam),
             )
             if err:
                 raise JpegxrError('PKImageEncode_Initialize', err)
@@ -321,7 +347,7 @@ def jpegxr_encode(
                 &pixelinfo,
                 quality,
                 alpha,
-                pi
+                pi,
             )
 
             err = encoder.SetPixelFormat(encoder, pixelformat)
@@ -329,7 +355,7 @@ def jpegxr_encode(
                 raise JpegxrError('PKImageEncode_SetPixelFormat', err)
 
             err = encoder.SetSize(
-                encoder, <I32> layout.width, <I32> layout.height
+                encoder, <I32>layout.width, <I32>layout.height
             )
             if err:
                 raise JpegxrError('PKImageEncode_SetSize', err)
@@ -338,8 +364,15 @@ def jpegxr_encode(
             if err:
                 raise JpegxrError('PKImageEncode_SetResolution', err)
 
+            if iccsize > 0:
+                err = encoder.SetColorContext(
+                    encoder, <const U8*>icc_._data, iccsize
+                )
+                if err:
+                    raise JpegxrError('PKImageEncode_SetColorContext', err)
+
             err = encoder.WritePixels(
-                encoder, <I32> layout.height, <U8*> src.data, stride
+                encoder, <I32>layout.height, <U8*>src.data, stride
             )
             if err:
                 raise JpegxrError('PKImageEncode_WritePixels', err)
@@ -347,7 +380,7 @@ def jpegxr_encode(
             byteswritten = stream.state.buf.cbBufCount
             if outbuffer != NULL:
                 outbuffer = stream.state.buf.pbBuf
-            elif byteswritten > <size_t> dstsize:
+            elif byteswritten > <size_t>dstsize:
                 raise ValueError(f'output too small {dstsize=}')
 
     except Exception:
@@ -365,7 +398,7 @@ def jpegxr_encode(
     if outbuffer != NULL:
         try:
             out = _create_output(
-                outtype, <ssize_t> byteswritten, <char*> outbuffer
+                outtype, <ssize_t>byteswritten, <char*>outbuffer
             )
         finally:
             free(outbuffer)
@@ -390,11 +423,10 @@ def jpegxr_decode(
         data:
             JPEGXR encoded image.
         pixelformat:
-            Output pixel format: JPEGXR.PF or its name.
-            Defaults to format determined from encoded image.
+            Output pixel format.
+            By default, the format is determined from the encoded image.
         fp2int:
-            Return fixed-point images as int16 or int32 when True,
-            else float32.
+            Return fixed-point images as int16 or int32, else float32.
         out:
             Optional output array.
 
@@ -405,17 +437,17 @@ def jpegxr_decode(
 
     Raises:
         ValueError:
-            If `out` is `data`.
+            Attempt to transform in-place.
         JpegxrError:
-            If pixel format is not supported or decoding fails.
+            Pixel format is not supported or decoding failed.
 
     """
     cdef:
         numpy.ndarray dst
         numpy.dtype dtype
         const uint8_t[::1] src = data
-        PKImageDecode* decoder = NULL
-        PKFormatConverter* converter = NULL
+        PKImageDecode *decoder = NULL
+        PKFormatConverter *converter = NULL
         PKPixelFormatGUID pixelformat_
         PKPixelFormatGUID encodedformat
         PKRect rect
@@ -437,9 +469,7 @@ def jpegxr_decode(
     try:
         with nogil:
             err = PKCodecFactory_CreateDecoderFromBytes(
-                <void*> src._data,
-                srcsize,
-                &decoder
+                <void*>src._data, srcsize, &decoder
             )
             if err:
                 raise JpegxrError('PKCodecFactory_CreateDecoderFromBytes', err)
@@ -473,10 +503,7 @@ def jpegxr_decode(
                 raise JpegxrError('PKCodecFactory_CreateFormatConverter', err)
 
             err = PKFormatConverter_Initialize(
-                converter,
-                decoder,
-                NULL,
-                pixelformat_
+                converter, decoder, NULL, pixelformat_
             )
             if err:
                 raise JpegxrError('PKFormatConverter_Initialize', err)
@@ -496,22 +523,19 @@ def jpegxr_decode(
             with gil:
                 shape = height, width
                 if samples > 1:
-                    shape += samples,
+                    shape += (samples,)
                 dtype = numpy.PyArray_DescrNewFromType(typenum)
                 out = _create_array(None if strip else out, shape, dtype)
                 dst = out
 
             rect.X = 0
             rect.Y = 0
-            rect.Width = <I32> dst.shape[1]
-            rect.Height = <I32> dst.shape[0]
-            stride = <U32> dst.strides[0]
+            rect.Width = <I32>dst.shape[1]
+            rect.Height = <I32>dst.shape[0]
+            stride = <U32>dst.strides[0]
 
             err = PKFormatConverter_Copy(
-                converter,
-                &rect,
-                <U8*> dst.data,
-                stride
+                converter, &rect, <U8*>dst.data, stride
             )
         if err:
             raise JpegxrError('PKFormatConverter_Copy', err)
@@ -542,13 +566,19 @@ def jpegxr_info(
 ):
     """Return information about JPEGXR image.
 
-    Parameters are the same as for :py:func:`jpegxr_decode`.
+    Parameters:
+        data:
+            JPEGXR encoded image.
+        pixelformat:
+            Output pixel format.
+            By default, the format is determined from the encoded image.
+        fp2int:
+            Describe fixed-point images as int16 or int32, else float32.
 
     Returns:
-        Dict of image properties, such as shape, dtype, pixelformat,
-        photometric, hasalpha, bitspersample, and resolution.
-        The shape and dtype match the output of `jpegxr_decode` called
-        with the same `pixelformat` and `fp2int` arguments.
+        Image properties, including ``shape``, ``dtype``, ``pixelformat``,
+        ``photometric``, ``hasalpha``, ``bitspersample``, ``resolution``,
+        and ``iccprofile``.
 
     """
     return jpegxr_decode(
@@ -560,8 +590,8 @@ def jpegxr_info(
 
 
 cdef dict _jpegxr_info(
-    PKImageDecode* decoder,
-    PKPixelFormatGUID* encodedformat,
+    PKImageDecode *decoder,
+    PKPixelFormatGUID *encodedformat,
     I32 width,
     I32 height,
     int typenum,
@@ -574,6 +604,8 @@ cdef dict _jpegxr_info(
         PKPixelFormatGUID guid
         Float rx = 0.0
         Float ry = 0.0
+        U32 iccsize = 0
+        bytes iccprofile = None
         int tn
         ssize_t s
         U8 a
@@ -594,12 +626,22 @@ cdef dict _jpegxr_info(
     if err:
         raise JpegxrError('PKImageDecode_GetResolution', err)
 
+    err = decoder.GetColorContext(decoder, NULL, &iccsize)
+    if err:
+        raise JpegxrError('PKImageDecode_GetColorContext', err)
+    if iccsize > 0:
+        iccprofile = PyBytes_FromStringAndSize(NULL, <Py_ssize_t>iccsize)
+        err = decoder.GetColorContext(
+            decoder, <U8*>PyBytes_AsString(iccprofile), &iccsize
+        )
+        if err:
+            raise JpegxrError('PKImageDecode_GetColorContext', err)
+
     pixelformat = None
     for pf in JPEGXR.PF:
-        if (
-            jxr_pixelformat_params(pf, &guid, &tn, &s, &a) == WMP_errSuccess
-            and IsEqualGUID(&guid, encodedformat)
-        ):
+        if jxr_pixelformat_params(
+            pf, &guid, &tn, &s, &a
+        ) == WMP_errSuccess and IsEqualGUID(&guid, encodedformat):
             pixelformat = pf
             break
 
@@ -612,15 +654,16 @@ cdef dict _jpegxr_info(
         'hasalpha': bool(pixelinfo.grBit & PK_pixfmtHasAlpha),
         'bitspersample': int(pixelinfo.uBitsPerSample),
         'resolution': (float(rx), float(ry)),
+        'iccprofile': iccprofile,
     }
 
 
 cdef ERR WriteWS_Memory(
-    WMPStream* pWS,
-    const void* pv,
+    WMPStream *pWS,
+    const void *pv,
     size_t cb,
 ) noexcept nogil:
-    """Replacement for WriteWS_Memory to keep track of bytes written."""
+    """Write to memory stream and track bytes written."""
     if pWS.state.buf.cbCur + cb < pWS.state.buf.cbCur:
         pWS.state.buf.cbBufCount = SIZE_MAX
         return WMP_errBufferOverflow
@@ -641,25 +684,25 @@ cdef ERR WriteWS_Memory(
 
 
 cdef ERR WriteWS_Realloc(
-    WMPStream* pWS,
-    const void* pv,
+    WMPStream *pWS,
+    const void *pv,
     size_t cb,
 ) noexcept nogil:
-    """Replacement for WriteWS_Memory to realloc buffers on overflow.
+    """Write to memory stream and reallocate buffer on overflow.
 
     Only use with buffers allocated by malloc.
 
     """
     cdef:
         size_t newsize = pWS.state.buf.cbCur + cb
-        U8* newbuf
+        U8 *newbuf
 
     if newsize < pWS.state.buf.cbCur:
         return WMP_errBufferOverflow
     if pWS.state.buf.cbBuf < newsize:
         # always over-allocate to avoid repeated reallocations
         newsize = _align_size_t(newsize + newsize // 8)
-        newbuf = <U8*> realloc(<void*> pWS.state.buf.pbBuf, newsize)
+        newbuf = <U8*>realloc(<void*>pWS.state.buf.pbBuf, newsize)
         if newbuf == NULL:
             return WMP_errOutOfMemory
         pWS.state.buf.pbBuf = newbuf
@@ -676,23 +719,23 @@ cdef ERR WriteWS_Realloc(
 
 
 cdef Bool EOSWS_Realloc(
-    WMPStream* pWS,
+    WMPStream *pWS,
 ) noexcept nogil:
-    """Replacement for EOSWS_Memory."""
+    """Return true to signal end of stream."""
     # return pWS.state.buf.cbBuf <= pWS.state.buf.cbCur
     return 1
 
 
 cdef ERR PKCodecFactory_CreateDecoderFromBytes(
-    void* bytes,
+    void *bytes,
     size_t len,
-    PKImageDecode** ppDecode,
+    PKImageDecode **ppDecode,
 ) noexcept nogil:
     """Create PKImageDecode from byte string."""
     cdef:
-        const PKIID* pIID = NULL
-        WMPStream* stream = NULL
-        PKImageDecode* decoder = NULL
+        const PKIID *pIID = NULL
+        WMPStream *stream = NULL
+        PKImageDecode *decoder = NULL
         ERR err
 
     # get decode PKIID
@@ -704,7 +747,7 @@ cdef ERR PKCodecFactory_CreateDecoderFromBytes(
     if err:
         return err
     # create decoder
-    err = PKCodecFactory_CreateCodec(pIID, <void**> ppDecode)
+    err = PKCodecFactory_CreateCodec(pIID, <void**>ppDecode)
     if err:
         return err
     # attach stream to decoder
@@ -717,12 +760,12 @@ cdef ERR PKCodecFactory_CreateDecoderFromBytes(
 
 
 cdef ERR jxr_decode_guid(
-    PKPixelFormatGUID* pixelformat,
-    int* typenum,
-    ssize_t* samples,
-    U8* alpha,
+    PKPixelFormatGUID *pixelformat,
+    int *typenum,
+    ssize_t *samples,
+    U8 *alpha,
     bint fp2int,
-    int* strip,
+    int *strip,
 ) noexcept nogil:
     """Return dtype, samples, alpha from GUID.
 
@@ -1066,10 +1109,10 @@ cdef ERR jxr_decode_guid(
 
 cdef ERR jxr_pixelformat_params(
     int pf,
-    PKPixelFormatGUID* pixelformat,
-    int* typenum,
-    ssize_t* samples,
-    U8* alpha,
+    PKPixelFormatGUID *pixelformat,
+    int *typenum,
+    ssize_t *samples,
+    U8 *alpha,
 ) noexcept nogil:
     """Map JPEGXR.PF integer key to output pixel format GUID and params."""
     alpha[0] = 0
@@ -1283,7 +1326,7 @@ cdef PKPixelFormatGUID jxr_encode_guid(
     numpy.dtype dtype,
     ssize_t samples,
     int photometric,
-    int* alpha,
+    int *alpha,
 ) noexcept nogil:
     """Return pixel format GUID from dtype, samples, and photometric."""
     cdef:
@@ -1392,6 +1435,7 @@ cdef PKPixelFormatGUID jxr_encode_guid(
     return GUID_PKPixelFormatDontCare
 
 
+# fmt: off
 # Y, U, V, YHP, UHP, VHP
 # optimized for PSNR
 cdef int* DPK_QPS_420 = [
@@ -1428,27 +1472,28 @@ cdef int* DPK_QPS_32f = [
     98, 120, 123,  96, 123, 126, 80, 99, 102, 78, 99, 102, 65, 79, 84, 63, 79,
     84, 48, 61, 67, 45, 60, 66, 27, 41, 46, 24, 40, 45, 3, 22, 24,  2, 21, 22
 ]
+# fmt: on
 
 
-cdef U8 jxr_quantization(int* qps, double quality, ssize_t i) noexcept nogil:
+cdef U8 jxr_quantization(int *qps, double quality, ssize_t i) noexcept nogil:
     """Return quantization from DPK_QPS table."""
     cdef:
-        ssize_t qi = <ssize_t> (10.0 * quality)
-        double qf = 10.0 * quality - <double> qi
-        int* qps0 = qps + qi * 6
-        int* qps1 = qps0 + 6
+        ssize_t qi = <ssize_t>(10.0 * quality)
+        double qf = 10.0 * quality - <double>qi
+        int *qps0 = qps + qi * 6
+        int *qps1 = qps0 + 6
 
-    return <U8> (<double> qps0[i] * (1.0 - qf) + <double> qps1[i] * qf + 0.5)
+    return <U8>(<double>qps0[i] * (1.0 - qf) + <double>qps1[i] * qf + 0.5)
 
 
 cdef ERR jxr_set_encoder(
-    CWMIStrCodecParam* wmiscp,
-    PKPixelInfo* pixelinfo,
+    CWMIStrCodecParam *wmiscp,
+    PKPixelInfo *pixelinfo,
     double quality,
     int alpha,
     int pi,
 ) noexcept nogil:
-    """Set encoder compression parameters from level argument and pixel format.
+    """Set encoder parameters from level argument and pixel format.
 
     Code and tables adapted from jxrlib's JxrEncApp.c.
 
@@ -1459,7 +1504,7 @@ cdef ERR jxr_set_encoder(
 
     """
     cdef:
-        int* qps
+        int *qps
 
     # default: lossless, no tiles
     wmiscp.uiDefaultQPIndex = 1
@@ -1492,7 +1537,7 @@ cdef ERR jxr_set_encoder(
 
     # bit depth
     if pixelinfo.bdBitDepth == BD_1:
-        wmiscp.uiDefaultQPIndex = <U8> (8 - 5.0 * quality + 0.5)
+        wmiscp.uiDefaultQPIndex = <U8>(8 - 5.0 * quality + 0.5)
     else:
         # remap [0.8, 0.866, 0.933, 1.0] to [0.8, 0.9, 1.0, 1.1]
         # to use 8-bit DPK QP table (0.933 == Photoshop JPEG 100)
@@ -1525,7 +1570,7 @@ cdef ERR jxr_set_encoder(
     return WMP_errSuccess
 
 
-cdef str _pixelformat_str(PKPixelFormatGUID* pf):
+cdef str _pixelformat_str(PKPixelFormatGUID *pf):
     """Return PKPixelFormatGUID as string."""
     return (
         'PKPixelFormatGUID '
