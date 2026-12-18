@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """EXR codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,7 +47,17 @@ from openexr cimport *
 
 
 class EXR:
-    """EXR codec constants."""
+    """EXR array-bytes codec for lossless and lossy high dynamic range images.
+
+    EXR (OpenEXR) stores float16, float32, and uint32 channels with lossless
+    schemes, such as RLE, ZIP, and PIZ, or lossy schemes, such as PXR24, B44,
+    and DWAA. Multiple frames are stored as separate parts.
+
+    Implemented using the `OpenEXR`_ library.
+
+    See also :py:class:`RGBE` and :py:class:`JPEGXR`.
+
+    """
 
     available = True
 
@@ -67,7 +81,7 @@ class EXR:
 
 
 class ExrError(RuntimeError):
-    """EXR codec exceptions."""
+    """EXR codec exception."""
 
     def __init__(self, func, err):
         if err is None:
@@ -82,10 +96,10 @@ class ExrError(RuntimeError):
 
 
 def exr_version():
-    """Return OpenEXR library version string."""
+    """Return OpenEXR library version."""
     cdef:
         int major, minor, patch
-        const char* extra
+        const char *extra
 
     exr_get_library_version(&major, &minor, &patch, &extra)
     return f'openexr {major}.{minor}.{patch}'
@@ -96,7 +110,7 @@ def exr_check(const uint8_t[::1] data not None, /):
     return (
         data.shape[0] >= 4
         and data[0] == 0x76
-        and data[1] == 0x2f
+        and data[1] == 0x2F
         and data[2] == 0x31
         and data[3] == 0x01
     )
@@ -115,21 +129,52 @@ def exr_encode(
 ):
     """Return EXR encoded data.
 
-    Tiled, deep, and multi-resolution storage are not supported.
+    Parameters:
+        data:
+            Image array with float16, float32, or uint32 dtype.
+            Frames are stored as separate parts.
+        level:
+            Compression level.
+            Applies to ZIP, ZSTD, DWA, and LJ2K compression.
+            Ignored for other compression types.
+        compression:
+            Compression type of EXR channels.
+        colorinteropid:
+            Color interoperability identifier stored in file header.
+        planar:
+            Data layout is planar, with channel axis before spatial axes.
+        frames:
+            Number of frames in ``data``.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data dtype or shape is invalid, or output buffer is too small.
+        MemoryError:
+            Memory allocation failed.
+        ExrError:
+            Encoding failed.
+
+    Notes:
+        Tiled, deep, and multi-resolution storage are not supported.
 
     """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
-        const uint8_t* src_ptr
+        const uint8_t *src_ptr
         ssize_t dstsize
         ssize_t pixel_stride, line_stride, frame_stride, ch_stride
         ssize_t i, c, y
         int bpe
         # c-level channel/part arrays
-        int* ch_idx = NULL
-        char** ch_names = NULL
-        const char** part_names = NULL
+        int *ch_idx = NULL
+        char **ch_names = NULL
+        const char **part_names = NULL
         # EXR context and pipeline
         exr_context_t context = NULL
         exr_context_initializer_t cinit
@@ -150,7 +195,7 @@ def exr_encode(
         int set_lj2k_level = 0
         int clevel = -2
         float flevel = -1.0
-        const char* colorinteropid_cstr = NULL
+        const char *colorinteropid_cstr = NULL
         imagelayout_t layout
 
     # validate dtype
@@ -208,7 +253,7 @@ def exr_encode(
         ]
 
     # compression type
-    ctype = <exr_compression_t> <int> _enum_value(
+    ctype = <exr_compression_t><int>_enum_value(
         compression, EXR.COMPRESSION, EXR.COMPRESSION.ZIP
     )
 
@@ -217,55 +262,55 @@ def exr_encode(
     # pre-extract compression level to C types
     if level is not None:
         if ctype == EXR_COMPRESSION_ZIP or ctype == EXR_COMPRESSION_ZIPS:
-            clevel = <int> _default_value(level, -1, -1, 9)
+            clevel = <int>_default_value(level, -1, -1, 9)
             set_zip_level = 1
         elif ctype == EXR_COMPRESSION_DWAA or ctype == EXR_COMPRESSION_DWAB:
-            flevel = <float> _default_value(level, 45.0, 0.0, None)
+            flevel = <float>_default_value(level, 45.0, 0.0, None)
             set_dwa_level = 1
         elif ctype == EXR_COMPRESSION_ZSTD:
-            clevel = <int> _default_value(level, 5, 1, 22)
+            clevel = <int>_default_value(level, 5, 1, 22)
             set_zstd_level = 1
         elif ctype == EXR_COMPRESSION_LJ2K:
-            flevel = <float> _default_value(level, 1.0, 1.0, 150.0)
+            flevel = <float>_default_value(level, 1.0, 1.0, 150.0)
             set_lj2k_level = 1
 
     # build c-level channel-to-data-index mapping
-    ch_idx = <int*> malloc(layout.samples * sizeof(int))
+    ch_idx = <int*>malloc(layout.samples * sizeof(int))
     if ch_idx == NULL:
         raise MemoryError('failed to allocate channel index array')
     # reverse order for <= 4 RGBA samples: alphabetical EXR vs array order
     if layout.samples <= 4:
         for c in range(layout.samples):
-            ch_idx[c] = <int> (layout.samples - 1 - c)
+            ch_idx[c] = <int>(layout.samples - 1 - c)
     else:
         for c in range(layout.samples):
-            ch_idx[c] = <int> c
+            ch_idx[c] = <int>c
 
     # pre-extract channel name char* pointers from Python bytes
-    ch_names = <char**> malloc(layout.samples * sizeof(char*))
+    ch_names = <char**>malloc(layout.samples * sizeof(char*))
     if ch_names == NULL:
         free(ch_idx)
         raise MemoryError('failed to allocate channel name array')
     for c in range(layout.samples):
-        ch_names[c] = <char*> (<bytes> channel_names[c])
+        ch_names[c] = <char*>(<bytes>channel_names[c])
 
     # pre-build part names for multi-part files
     if layout.frames > 1:
         part_name_list = [f'frame{i}'.encode() for i in range(layout.frames)]
-        part_names = <const char**> malloc(layout.frames * sizeof(const char*))
+        part_names = <const char**>malloc(layout.frames * sizeof(const char*))
         if part_names == NULL:
             free(ch_idx)
             free(ch_names)
             raise MemoryError('failed to allocate part name array')
         for i in range(layout.frames):
-            part_names[i] = <const char*> (<bytes> part_name_list[i])
+            part_names[i] = <const char*>(<bytes>part_name_list[i])
 
     if colorinteropid is not None:
         if not isinstance(colorinteropid, bytes):
             colorinteropid = colorinteropid.encode()
-        colorinteropid_cstr = <const char*> colorinteropid
+        colorinteropid_cstr = <const char*>colorinteropid
 
-    src_ptr = <const uint8_t*> src.data
+    src_ptr = <const uint8_t*>src.data
     wstream.data = NULL
 
     try:
@@ -295,7 +340,7 @@ def exr_encode(
 
             wstream.capacity = 1048576
             wstream.size = 0
-            wstream.data = <uint8_t*> malloc(<size_t> wstream.capacity)
+            wstream.data = <uint8_t*>malloc(<size_t>wstream.capacity)
             if wstream.data == NULL:
                 raise MemoryError('failed to allocate write buffer')
 
@@ -325,9 +370,9 @@ def exr_encode(
                 ret = exr_initialize_required_attr_simple(
                     context,
                     part_index,
-                    <int32_t> layout.width,
-                    <int32_t> layout.height,
-                    ctype
+                    <int32_t>layout.width,
+                    <int32_t>layout.height,
+                    ctype,
                 )
                 if ret != EXR_ERR_SUCCESS:
                     raise ExrError('exr_initialize_required_attr_simple', ret)
@@ -358,9 +403,7 @@ def exr_encode(
                         raise ExrError('exr_set_lossy_htj2k_quality', ret)
 
                 if part_names != NULL:
-                    ret = exr_set_name(
-                        context, part_index, part_names[i]
-                    )
+                    ret = exr_set_name(context, part_index, part_names[i])
                     if ret != EXR_ERR_SUCCESS:
                         raise ExrError('exr_set_name', ret)
 
@@ -369,7 +412,7 @@ def exr_encode(
                         context,
                         part_index,
                         b'colorInteropID',
-                        colorinteropid_cstr
+                        colorinteropid_cstr,
                     )
                     if ret != EXR_ERR_SUCCESS:
                         raise ExrError('exr_attr_set_string', ret)
@@ -382,7 +425,7 @@ def exr_encode(
                         ptype,
                         EXR_PERCEPTUALLY_LOGARITHMIC,
                         1,
-                        1
+                        1,
                     )
                     if ret != EXR_ERR_SUCCESS:
                         raise ExrError('exr_add_channel', ret)
@@ -393,12 +436,12 @@ def exr_encode(
 
             # scanline encoding
             for i in range(layout.frames):
-                part_index = <int> i
+                part_index = <int>i
 
                 ret = exr_get_scanlines_per_chunk(
-                    <exr_const_context_t> context,
+                    <exr_const_context_t>context,
                     part_index,
-                    &scanlines_per_chunk
+                    &scanlines_per_chunk,
                 )
                 if ret != EXR_ERR_SUCCESS:
                     raise ExrError('exr_get_scanlines_per_chunk', ret)
@@ -407,7 +450,7 @@ def exr_encode(
                 y = 0
                 while y < layout.height:
                     ret = exr_write_scanline_chunk_info(
-                        context, part_index, <int> y, &cinfo
+                        context, part_index, <int>y, &cinfo
                     )
                     if ret != EXR_ERR_SUCCESS:
                         raise ExrError('exr_write_scanline_chunk_info', ret)
@@ -417,20 +460,20 @@ def exr_encode(
                         memset(&encoder, 0, sizeof(encoder))
                         encoder.pipe_size = sizeof(encoder)
                         ret = exr_encoding_initialize(
-                            <exr_const_context_t> context,
+                            <exr_const_context_t>context,
                             part_index,
                             &cinfo,
-                            &encoder
+                            &encoder,
                         )
                         if ret != EXR_ERR_SUCCESS:
                             raise ExrError('exr_encoding_initialize', ret)
                         encoder_initialized = 2
                     else:
                         ret = exr_encoding_update(
-                            <exr_const_context_t> context,
+                            <exr_const_context_t>context,
                             part_index,
                             &cinfo,
-                            &encoder
+                            &encoder,
                         )
                         if ret != EXR_ERR_SUCCESS:
                             raise ExrError('exr_encoding_update', ret)
@@ -444,24 +487,22 @@ def exr_encode(
                         )
                         if encoder_initialized == 2:
                             encoder.channels[c].user_pixel_stride = (
-                                <int32_t> pixel_stride
+                                <int32_t>pixel_stride
                             )
                             encoder.channels[c].user_line_stride = (
-                                <int32_t> line_stride
+                                <int32_t>line_stride
                             )
                             encoder.channels[c].user_bytes_per_element = (
-                                <int16_t> bpe
+                                <int16_t>bpe
                             )
                             encoder.channels[c].user_data_type = (
-                                <uint16_t> encoder.channels[c].data_type
+                                <uint16_t>encoder.channels[c].data_type
                             )
 
                     if encoder_initialized == 2:
                         encoder_initialized = 1
                         ret = exr_encoding_choose_default_routines(
-                            <exr_const_context_t> context,
-                            part_index,
-                            &encoder
+                            <exr_const_context_t>context, part_index, &encoder
                         )
                         if ret != EXR_ERR_SUCCESS:
                             raise ExrError(
@@ -469,9 +510,7 @@ def exr_encode(
                             )
 
                     ret = exr_encoding_run(
-                        <exr_const_context_t> context,
-                        part_index,
-                        &encoder
+                        <exr_const_context_t>context, part_index, &encoder
                     )
                     if ret != EXR_ERR_SUCCESS:
                         raise ExrError('exr_encoding_run', ret)
@@ -480,7 +519,7 @@ def exr_encode(
 
                 if encoder_initialized:
                     exr_encoding_destroy(
-                        <exr_const_context_t> context, &encoder
+                        <exr_const_context_t>context, &encoder
                     )
                     encoder_initialized = 0
 
@@ -492,20 +531,20 @@ def exr_encode(
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
             if dstsize < 0:
-                dstsize = <ssize_t> wstream.size
+                dstsize = <ssize_t>wstream.size
             out = _create_output(outtype, dstsize)
 
         dst = out
-        if <uint64_t> dst.size < wstream.size:
+        if <uint64_t>dst.size < wstream.size:
             raise ValueError('output buffer too small')
 
-        memcpy(<void*> dst._data, wstream.data, <size_t> wstream.size)
+        memcpy(<void*>dst._data, wstream.data, <size_t>wstream.size)
         del dst
-        return _return_output(out, dstsize, <ssize_t> wstream.size, outgiven)
+        return _return_output(out, dstsize, <ssize_t>wstream.size, outgiven)
 
     finally:
         if encoder_initialized:
-            exr_encoding_destroy(<exr_const_context_t> context, &encoder)
+            exr_encoding_destroy(<exr_const_context_t>context, &encoder)
         if context != NULL:
             exr_finish(&context)
         free(wstream.data)
@@ -526,14 +565,39 @@ def exr_decode(
 ):
     """Return decoded EXR image.
 
-    Deep storage and sub-sampled channels are not supported.
+    Parameters:
+        data:
+            Data to decode.
+        index:
+            Index of part to decode.
+            Negative indices count from the last part.
+            If ``None``, all parts are decoded into one array.
+        planar:
+            Return data in planar layout, with channel axis first.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input is empty, storage or channels are unsupported,
+            or output shape or dtype mismatches.
+        IndexError:
+            Part index is out of range.
+        ExrError:
+            Decoding failed.
+
+    Notes:
+        Deep storage and sub-sampled channels are not supported.
 
     """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
-        uint8_t* dst_ptr
-        int* ch_idx = NULL
+        uint8_t *dst_ptr
+        int *ch_idx = NULL
         bint is_planar = planar
         ssize_t pixel_stride, line_stride, frame_stride, ch_stride
         ssize_t channels, frame, c
@@ -550,11 +614,11 @@ def exr_decode(
         int part_index
         int num_channels
         int32_t width, height
-        const exr_attr_chlist_t* chlist = NULL
+        const exr_attr_chlist_t *chlist = NULL
         exr_attr_box2i_t datawin
         exr_pixel_type_t ptype
         # multi-part validation
-        const exr_attr_chlist_t* other_chlist = NULL
+        const exr_attr_chlist_t *other_chlist = NULL
         exr_attr_box2i_t other_datawin
         int32_t other_width, other_height
         int pi
@@ -572,11 +636,11 @@ def exr_decode(
     if src.size == 0:
         raise ValueError('src is empty')
 
-    rstream.data = <const uint8_t*> src._data
-    rstream.size = <uint64_t> src.size
+    rstream.data = <const uint8_t*>src._data
+    rstream.size = <uint64_t>src.size
 
     if index is not None:
-        part_start = <int> index
+        part_start = <int>index
         part_end = part_start + 1
     else:
         part_start = 0
@@ -598,7 +662,7 @@ def exr_decode(
             if ret != EXR_ERR_SUCCESS:
                 raise ExrError('exr_start_read', ret)
 
-            ret = exr_get_count(<exr_const_context_t> context, &part_count)
+            ret = exr_get_count(<exr_const_context_t>context, &part_count)
             if ret != EXR_ERR_SUCCESS:
                 raise ExrError('exr_get_count', ret)
             if part_count < 1:
@@ -617,13 +681,13 @@ def exr_decode(
                 part_end = part_start + 1
 
             ret = exr_get_data_window(
-                <exr_const_context_t> context, part_start, &datawin
+                <exr_const_context_t>context, part_start, &datawin
             )
             if ret != EXR_ERR_SUCCESS:
                 raise ExrError('exr_get_data_window', ret)
 
             ret = exr_get_channels(
-                <exr_const_context_t> context, part_start, &chlist
+                <exr_const_context_t>context, part_start, &chlist
             )
             if ret != EXR_ERR_SUCCESS:
                 raise ExrError('exr_get_channels', ret)
@@ -654,7 +718,7 @@ def exr_decode(
                     ptype = EXR_PIXEL_HALF
 
             ret = exr_get_storage(
-                <exr_const_context_t> context, part_start, &storage
+                <exr_const_context_t>context, part_start, &storage
             )
             if ret != EXR_ERR_SUCCESS:
                 raise ExrError('exr_get_storage', ret)
@@ -667,7 +731,7 @@ def exr_decode(
             # validate all parts have same shape and channel count
             for pi in range(part_start + 1, part_end):
                 ret = exr_get_storage(
-                    <exr_const_context_t> context, pi, &other_storage
+                    <exr_const_context_t>context, pi, &other_storage
                 )
                 if ret != EXR_ERR_SUCCESS:
                     raise ExrError('exr_get_storage', ret)
@@ -681,16 +745,12 @@ def exr_decode(
                     )
 
                 ret = exr_get_data_window(
-                    <exr_const_context_t> context, pi, &other_datawin
+                    <exr_const_context_t>context, pi, &other_datawin
                 )
                 if ret != EXR_ERR_SUCCESS:
                     raise ExrError('exr_get_data_window', ret)
-                other_width = (
-                    other_datawin.max.x - other_datawin.min.x + 1
-                )
-                other_height = (
-                    other_datawin.max.y - other_datawin.min.y + 1
-                )
+                other_width = other_datawin.max.x - other_datawin.min.x + 1
+                other_height = other_datawin.max.y - other_datawin.min.y + 1
                 if other_width != width or other_height != height:
                     raise ValueError(
                         f'part {pi} has shape '
@@ -698,9 +758,7 @@ def exr_decode(
                         f'expected {height}x{width}'
                     )
                 ret = exr_get_channels(
-                    <exr_const_context_t> context,
-                    pi,
-                    &other_chlist
+                    <exr_const_context_t>context, pi, &other_chlist
                 )
                 if ret != EXR_ERR_SUCCESS:
                     raise ExrError('exr_get_channels', ret)
@@ -715,7 +773,8 @@ def exr_decode(
                         strcmp(
                             other_chlist.entries[c].name.str,
                             chlist.entries[c].name.str,
-                        ) != 0
+                        )
+                        != 0
                     ):
                         raise ValueError(
                             f'part {pi} channel {c} name mismatch'
@@ -750,9 +809,9 @@ def exr_decode(
         else:
             raise ValueError(f'unsupported pixel type {ptype}')
 
-        channels = <ssize_t> num_channels
+        channels = <ssize_t>num_channels
 
-        ch_idx = <int*> malloc(channels * sizeof(int))
+        ch_idx = <int*>malloc(channels * sizeof(int))
         if ch_idx == NULL:
             raise MemoryError('failed to allocate channel index array')
         # Reverse channel order only when names match the encoder's own
@@ -783,10 +842,10 @@ def exr_decode(
             do_reverse = False
         if do_reverse:
             for c in range(channels):
-                ch_idx[c] = <int> (channels - 1 - c)
+                ch_idx[c] = <int>(channels - 1 - c)
         else:
             for c in range(channels):
-                ch_idx[c] = <int> c
+                ch_idx[c] = <int>c
 
         nframes = part_end - part_start
         if nframes == 1:
@@ -812,13 +871,13 @@ def exr_decode(
                 'frames': nframes,
                 'planar': None if channels == 1 else is_planar,
                 **_exr_info(
-                    <exr_const_context_t> context, part_start, storage, chlist
-                )
+                    <exr_const_context_t>context, part_start, storage, chlist
+                ),
             }
 
         out = _create_array(out, shape, dtype)
         dst = out
-        dst_ptr = <uint8_t*> dst.data
+        dst_ptr = <uint8_t*>dst.data
 
         if is_planar and channels > 1:
             pixel_stride = bpe
@@ -842,21 +901,17 @@ def exr_decode(
         # decode all parts
         with nogil:
             for frame in range(nframes):
-                part_index = part_start + <int> frame
+                part_index = part_start + <int>frame
                 frame_offset = frame * frame_stride if nframes > 1 else 0
 
                 ret = exr_get_storage(
-                    <exr_const_context_t> context,
-                    part_index,
-                    &part_storage
+                    <exr_const_context_t>context, part_index, &part_storage
                 )
                 if ret != EXR_ERR_SUCCESS:
                     raise ExrError('exr_get_storage', ret)
 
                 ret = exr_get_data_window(
-                    <exr_const_context_t> context,
-                    part_index,
-                    &part_datawin
+                    <exr_const_context_t>context, part_index, &part_datawin
                 )
                 if ret != EXR_ERR_SUCCESS:
                     raise ExrError('exr_get_data_window', ret)
@@ -864,7 +919,7 @@ def exr_decode(
 
                 if part_storage == EXR_STORAGE_TILED:
                     _exr_decode_tiled(
-                        <exr_const_context_t> context,
+                        <exr_const_context_t>context,
                         part_index,
                         dst_ptr,
                         ch_idx,
@@ -872,14 +927,14 @@ def exr_decode(
                         ch_stride,
                         line_stride,
                         pixel_stride,
-                        <int16_t> bpe,
-                        <uint16_t> ptype,
+                        <int16_t>bpe,
+                        <uint16_t>ptype,
                         width,
                         height,
                     )
                 else:
                     _exr_decode_scanline(
-                        <exr_const_context_t> context,
+                        <exr_const_context_t>context,
                         part_index,
                         dst_ptr,
                         ch_idx,
@@ -887,8 +942,8 @@ def exr_decode(
                         ch_stride,
                         line_stride,
                         pixel_stride,
-                        <int16_t> bpe,
-                        <uint16_t> ptype,
+                        <int16_t>bpe,
+                        <uint16_t>ptype,
                         width,
                         height,
                         part_datawin_min_y,
@@ -909,7 +964,23 @@ def exr_info(
     index=0,
     planar=None,
 ):
-    """Return information about EXR image."""
+    """Return information about EXR image.
+
+    Parameters:
+        data:
+            Encoded data.
+        index:
+            Index of part to describe.
+            Negative indices count from the last part.
+            If ``None``, all parts are described as one array.
+        planar:
+            Describe data in planar layout, with channel axis first.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``frames``,
+        and ``planar``.
+
+    """
     return exr_decode(
         data,
         index=index,
@@ -922,13 +993,13 @@ cdef dict _exr_info(
     exr_const_context_t context,
     int part_index,
     exr_storage_t storage,
-    const exr_attr_chlist_t* chlist,
+    const exr_attr_chlist_t *chlist,
 ):
     """Return extra info dict for part."""
     cdef:
         exr_result_t ret
         exr_compression_t ctype
-        const char* cstr = NULL
+        const char *cstr = NULL
         int32_t length = 0
         uint32_t tile_xsize, tile_ysize
         int c
@@ -966,7 +1037,7 @@ cdef dict _exr_info(
         tile = None
 
     return {
-        'compression': _enum_or_int(<int> ctype, EXR.COMPRESSION),
+        'compression': _enum_or_int(<int>ctype, EXR.COMPRESSION),
         'colorinteropid': colorinteropid,
         'channels': tuple([
             chlist.entries[c].name.str.decode(errors='replace')
@@ -980,8 +1051,8 @@ cdef dict _exr_info(
 cdef int _exr_decode_tiled(
     exr_const_context_t context,
     int part_index,
-    uint8_t* dst_ptr,
-    const int* ch_idx,
+    uint8_t *dst_ptr,
+    const int *ch_idx,
     ssize_t frame_offset,
     ssize_t ch_stride,
     ssize_t line_stride,
@@ -1000,7 +1071,7 @@ cdef int _exr_decode_tiled(
         uint32_t tile_xsize, tile_ysize
         int32_t tile_x, tile_y
         int32_t tiles_across, tiles_down
-        uint8_t* base_ptr
+        uint8_t *base_ptr
         ssize_t c
         int32_t y
 
@@ -1010,24 +1081,14 @@ cdef int _exr_decode_tiled(
     if ret != EXR_ERR_SUCCESS:
         raise ExrError('exr_get_tile_descriptor', ret)
 
-    tiles_across = (
-        (width + <int32_t> tile_xsize - 1) / <int32_t> tile_xsize
-    )
-    tiles_down = (
-        (height + <int32_t> tile_ysize - 1) / <int32_t> tile_ysize
-    )
+    tiles_across = (width + <int32_t>tile_xsize - 1) / <int32_t>tile_xsize
+    tiles_down = (height + <int32_t>tile_ysize - 1) / <int32_t>tile_ysize
 
     try:
         for tile_y in range(tiles_down):
             for tile_x in range(tiles_across):
                 ret = exr_read_tile_chunk_info(
-                    context,
-                    part_index,
-                    tile_x,
-                    tile_y,
-                    0,
-                    0,
-                    &cinfo
+                    context, part_index, tile_x, tile_y, 0, 0, &cinfo
                 )
                 if ret != EXR_ERR_SUCCESS:
                     raise ExrError('exr_read_tile_chunk_info', ret)
@@ -1043,23 +1104,21 @@ cdef int _exr_decode_tiled(
                         raise ExrError('exr_decoding_initialize', ret)
                     decoder_initialized = 1
 
-                    y = tile_y * <int32_t> tile_ysize
+                    y = tile_y * <int32_t>tile_ysize
                     for c in range(decoder.channel_count):
                         base_ptr = (
                             dst_ptr
                             + frame_offset
                             + ch_idx[c] * ch_stride
                             + y * line_stride
-                            + tile_x
-                            * <ssize_t> tile_xsize
-                            * pixel_stride
+                            + tile_x * <ssize_t>tile_xsize * pixel_stride
                         )
                         decoder.channels[c].decode_to_ptr = base_ptr
                         decoder.channels[c].user_pixel_stride = (
-                            <int32_t> pixel_stride
+                            <int32_t>pixel_stride
                         )
                         decoder.channels[c].user_line_stride = (
-                            <int32_t> line_stride
+                            <int32_t>line_stride
                         )
                         decoder.channels[c].user_bytes_per_element = bpe
                         decoder.channels[c].user_data_type = ptype
@@ -1078,16 +1137,14 @@ cdef int _exr_decode_tiled(
                     if ret != EXR_ERR_SUCCESS:
                         raise ExrError('exr_decoding_update', ret)
 
-                    y = tile_y * <int32_t> tile_ysize
+                    y = tile_y * <int32_t>tile_ysize
                     for c in range(decoder.channel_count):
                         base_ptr = (
                             dst_ptr
                             + frame_offset
                             + ch_idx[c] * ch_stride
                             + y * line_stride
-                            + tile_x
-                            * <ssize_t> tile_xsize
-                            * pixel_stride
+                            + tile_x * <ssize_t>tile_xsize * pixel_stride
                         )
                         decoder.channels[c].decode_to_ptr = base_ptr
 
@@ -1103,8 +1160,8 @@ cdef int _exr_decode_tiled(
 cdef int _exr_decode_scanline(
     exr_const_context_t context,
     int part_index,
-    uint8_t* dst_ptr,
-    const int* ch_idx,
+    uint8_t *dst_ptr,
+    const int *ch_idx,
     ssize_t frame_offset,
     ssize_t ch_stride,
     ssize_t line_stride,
@@ -1123,7 +1180,7 @@ cdef int _exr_decode_scanline(
         int decoder_initialized = 0
         int32_t scanlines_per_chunk
         int32_t scanline_y
-        uint8_t* base_ptr
+        uint8_t *base_ptr
         ssize_t c
         int32_t y
 
@@ -1164,11 +1221,9 @@ cdef int _exr_decode_scanline(
                     )
                     decoder.channels[c].decode_to_ptr = base_ptr
                     decoder.channels[c].user_pixel_stride = (
-                        <int32_t> pixel_stride
+                        <int32_t>pixel_stride
                     )
-                    decoder.channels[c].user_line_stride = (
-                        <int32_t> line_stride
-                    )
+                    decoder.channels[c].user_line_stride = <int32_t>line_stride
                     decoder.channels[c].user_bytes_per_element = bpe
                     decoder.channels[c].user_data_type = ptype
 
@@ -1206,102 +1261,98 @@ cdef int _exr_decode_scanline(
 
 # Memory stream structures and callbacks for in-memory I/O
 
+
 ctypedef struct mem_stream_t:
-    const uint8_t* data
+    const uint8_t *data
     uint64_t size
 
+
 ctypedef struct write_stream_t:
-    uint8_t* data
+    uint8_t *data
     uint64_t size
     uint64_t capacity
 
 
 cdef int64_t _exr_read_func(
     exr_const_context_t ctxt,
-    void* userdata,
-    void* buffer,
+    void *userdata,
+    void *buffer,
     uint64_t sz,
     uint64_t offset,
-    exr_stream_error_func_ptr_t error_cb
+    exr_stream_error_func_ptr_t error_cb,
 ) noexcept nogil:
     """Read callback for memory-based I/O."""
     cdef:
-        mem_stream_t* stream = <mem_stream_t*> userdata
+        mem_stream_t *stream = <mem_stream_t*>userdata
 
     if offset + sz > stream.size:
         if offset >= stream.size:
             return 0
         sz = stream.size - offset
-    memcpy(buffer, stream.data + offset, <size_t> sz)
-    return <int64_t> sz
+    memcpy(buffer, stream.data + offset, <size_t>sz)
+    return <int64_t>sz
 
 
 cdef int64_t _exr_read_size_func(
-    exr_const_context_t ctxt,
-    void* userdata
+    exr_const_context_t ctxt, void *userdata
 ) noexcept nogil:
     """Size query callback for memory-based I/O."""
     cdef:
-        mem_stream_t* stream = <mem_stream_t*> userdata
+        mem_stream_t *stream = <mem_stream_t*>userdata
 
-    return <int64_t> stream.size
+    return <int64_t>stream.size
 
 
 cdef int64_t _exr_write_func(
     exr_const_context_t ctxt,
-    void* userdata,
-    const void* buffer,
+    void *userdata,
+    const void *buffer,
     uint64_t sz,
     uint64_t offset,
-    exr_stream_error_func_ptr_t error_cb
+    exr_stream_error_func_ptr_t error_cb,
 ) noexcept nogil:
     """Write callback for memory-based I/O."""
     cdef:
-        write_stream_t* stream = <write_stream_t*> userdata
+        write_stream_t *stream = <write_stream_t*>userdata
         uint64_t needed = offset + sz
         uint64_t new_capacity
-        uint8_t* new_data
+        uint8_t *new_data
 
     if needed > stream.capacity:
         new_capacity = stream.capacity * 2
         if new_capacity < needed:
             new_capacity = needed
-        new_data = <uint8_t*> realloc(stream.data, <size_t> new_capacity)
+        new_data = <uint8_t*>realloc(stream.data, <size_t>new_capacity)
         if new_data == NULL:
             return -1
         stream.data = new_data
         stream.capacity = new_capacity
 
-    memcpy(stream.data + offset, buffer, <size_t> sz)
+    memcpy(stream.data + offset, buffer, <size_t>sz)
     if needed > stream.size:
         stream.size = needed
-    return <int64_t> sz
+    return <int64_t>sz
 
 
 cdef int64_t _exr_write_size_func(
-    exr_const_context_t ctxt,
-    void* userdata
+    exr_const_context_t ctxt, void *userdata
 ) noexcept nogil:
     """Size query callback for write stream."""
     cdef:
-        write_stream_t* stream = <write_stream_t*> userdata
+        write_stream_t *stream = <write_stream_t*>userdata
 
-    return <int64_t> stream.size
+    return <int64_t>stream.size
 
 
 cdef void _exr_write_destroy_func(
-    exr_const_context_t ctxt,
-    void* userdata,
-    int failed
+    exr_const_context_t ctxt, void *userdata, int failed
 ) noexcept nogil:
     """Destroy callback for write stream. Does not free data."""
     pass
 
 
 cdef void _exr_error_handler_func(
-    exr_const_context_t ctxt,
-    exr_result_t code,
-    const char* msg
+    exr_const_context_t ctxt, exr_result_t code, const char *msg
 ) noexcept nogil:
     """Error callback for EXR context."""
     pass
