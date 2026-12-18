@@ -18,66 +18,66 @@ cdef extern from 'bitshuffle.h' nogil:
     int bshuf_using_AVX512()
 
     size_t bshuf_default_block_size(
-        const size_t elem_size
+        const size_t elem_size,
     )
 
     size_t bshuf_compress_lz4_bound(
         const size_t size,
         const size_t elem_size,
-        size_t block_size
+        size_t block_size,
     )
 
     int64_t bshuf_compress_lz4(
-        const void* inp,
-        void* out,
+        const void *inp,
+        void *out,
         const size_t size,
         const size_t elem_size,
-        size_t block_size
+        size_t block_size,
     )
 
     int64_t bshuf_decompress_lz4(
-        const void* inp,
-        void* out,
+        const void *inp,
+        void *out,
         const size_t size,
         const size_t elem_size,
-        size_t block_size
+        size_t block_size,
     )
 
     int64_t bshuf_bitshuffle(
-        const void* inp,
-        void* out,
+        const void *inp,
+        void *out,
         const size_t size,
         const size_t elem_size,
-        size_t block_size
+        size_t block_size,
     )
 
     int64_t bshuf_bitunshuffle(
-        const void* inp,
-        void* out,
+        const void *inp,
+        void *out,
         const size_t size,
         const size_t elem_size,
-        size_t block_size
+        size_t block_size,
     )
 
     size_t bshuf_compress_zstd_bound(
         const size_t size,
         const size_t elem_size,
-        size_t block_size
+        size_t block_size,
     )
 
     int64_t bshuf_compress_zstd(
-        const void* inp,
-        void* out,
+        const void *inp,
+        void *out,
         const size_t size,
         const size_t elem_size,
         size_t block_size,
-        const int comp_lvl
+        const int comp_lvl,
     )
 
     int64_t bshuf_decompress_zstd(
-        const void* inp,
-        void* out,
+        const void *inp,
+        void *out,
         const size_t size,
         const size_t elem_size,
-        size_t block_size
-     )
+        size_t block_size,
+    )
