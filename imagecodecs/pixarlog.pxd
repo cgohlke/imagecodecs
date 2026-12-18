@@ -7,7 +7,7 @@ from libc.stdint cimport uint8_t
 
 cdef extern from 'pixarlog.h' nogil:
 
-    char* PIXARLOG_VERSION
+    char *PIXARLOG_VERSION
 
     int PIXARLOG_FMT_8BIT
     int PIXARLOG_FMT_8BITABGR
@@ -25,47 +25,47 @@ cdef extern from 'pixarlog.h' nogil:
 
     void pixarlog_init()
 
-    ssize_t pixarlog_decode_ "pixarlog_decode" (
-        const uint8_t* src,
+    ssize_t pixarlog_decode_ "pixarlog_decode"(
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
         const ssize_t width,
         const ssize_t stride,
         const int datafmt,
-        const int byteswap
+        const int byteswap,
     )
 
-    ssize_t pixarlog_encode_ "pixarlog_encode" (
-        const uint8_t* src,
+    ssize_t pixarlog_encode_ "pixarlog_encode"(
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
         const ssize_t width,
         const ssize_t stride,
         const int datafmt,
         const int level,
-        const int byteswap
+        const int byteswap,
     )
 
-    ssize_t pixarlog_decode_raw_ "pixarlog_decode_raw" (
-        const uint8_t* src,
+    ssize_t pixarlog_decode_raw_ "pixarlog_decode_raw"(
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
         const ssize_t width,
         const ssize_t stride,
         const int datafmt,
-        const int byteswap
+        const int byteswap,
     )
 
-    ssize_t pixarlog_encode_raw_ "pixarlog_encode_raw" (
-        const uint8_t* src,
+    ssize_t pixarlog_encode_raw_ "pixarlog_encode_raw"(
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
         const ssize_t width,
         const ssize_t stride,
         const int datafmt,
-        const int byteswap
+        const int byteswap,
     )
