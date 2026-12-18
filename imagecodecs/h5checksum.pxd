@@ -15,29 +15,33 @@ cdef extern from 'h5checksum.h' nogil:
     void H5_checksum_init()
 
     uint32_t H5_checksum_fletcher32(
-        const void* data, size_t len
+        const void *data,
+        size_t len,
     )
 
     uint32_t H5_checksum_crc(
-        const void* data, size_t len
+        const void *data,
+        size_t len,
     )
 
     uint32_t H5_checksum_crc_value(
-        const void* data, size_t len, uint32_t value
+        const void *data,
+        size_t len,
+        uint32_t value,
     )
 
     uint32_t H5_checksum_lookup3(
-        const void* data,
+        const void *data,
         size_t len,
-        uint32_t initval
+        uint32_t initval,
     )
 
     uint32_t H5_checksum_metadata(
-        const void* data,
+        const void *data,
         size_t len,
-        uint32_t initval
+        uint32_t initval,
     )
 
     uint32_t H5_hash_string(
-        const char* str
+        const char *str,
     )
