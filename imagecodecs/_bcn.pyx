@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2023-2026, Christoph Gohlke
+# Copyright (c) 2023-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,12 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""BCn (Block Compression) and DDS codecs for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-BCn refers to a family of texture compression algorithms, while DDS
-(DirectDraw Surface) is a container file format using BCn compression.
-
-"""
+"""BCn and DDS codecs for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -48,7 +47,20 @@ from bcdec cimport *
 
 
 class BCN:
-    """BCN codec constants."""
+    """BCN decode-only array-bytes codec for lossy BC1 to BC7 GPU texture data.
+
+    The BCn (Block Compression) formats, also known as DXT1, DXT3, DXT5,
+    RGTC, and BPTC, compress fixed blocks of 4x4 pixels to 8 or 16 bytes.
+    BC6H stores half-precision floating-point data.
+    The data has no header, so the format and shape must be known.
+
+    Implemented using the `bcdec.h`_ library.
+
+    Specified in the Khronos Data Format Specification.
+
+    See also :py:class:`DDS`.
+
+    """
 
     available = True
 
@@ -66,11 +78,11 @@ class BCN:
 
 
 class BcnError(RuntimeError):
-    """BCN codec exceptions."""
+    """BCN codec exception."""
 
 
 def bcn_version():
-    """Return bcdec library version string."""
+    """Return bcdec library version."""
     return f'bcdec {BCDEC_VERSION_MAJOR}.{BCDEC_VERSION_MINOR}'
 
 
@@ -85,7 +97,19 @@ def bcn_encode(
     *,
     out=None,
 ):
-    """Return BCN encoded data (not implemented)."""
+    """Return BCN encoded data (not implemented).
+
+    Parameters:
+        data:
+            Data to encode.
+        out:
+            Optional output buffer.
+
+    Raises:
+        NotImplementedError:
+            Always.
+
+    """
     cdef:
         numpy.ndarray _src = _array_input(data, out)
 
@@ -101,14 +125,42 @@ def bcn_decode(
     out=None,
     bint _info=False,
 ):
-    """Return decoded BCN data."""
+    """Return decoded BCN data.
+
+    Parameters:
+        data:
+            Data to decode.
+            BCn block-compressed data.
+        format:
+            BCn format number, 1 to 7 for BC1 to BC7, or -6 for signed BC6H.
+        shape:
+            Shape of decoded array, including the samples dimension if
+            the format has multiple samples.
+            Required unless ``out`` is provided.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded array, or ``out`` if provided.
+        Dtype is determined by the BCn format.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place, or the input size or ``shape`` is
+            invalid for the format.
+        TypeError:
+            Neither ``shape`` nor ``out`` is provided.
+        BcnError:
+            The input is too short or decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
         ssize_t srcsize = src.shape[0]
         ssize_t width, height, images, ret
-        const char* psrc = NULL
-        char* pdst = NULL
+        const char *psrc = NULL
+        char *pdst = NULL
         int bcn, samples
 
     if data is out:
@@ -162,8 +214,8 @@ def bcn_decode(
 
     out = _create_array(out, shape, dtype)
     dst = out
-    pdst = <char*> dst.data
-    psrc = <const char*> &src[0]
+    pdst = <char*>dst.data
+    psrc = <const char*>&src[0]
 
     with nogil:
         ret = _bcn_decode(pdst, psrc, srcsize, width, height, images, bcn)
@@ -181,7 +233,23 @@ def bcn_info(
     *,
     shape=None,
 ):
-    """Return information about BCN encoded array."""
+    """Return information about BCN encoded array.
+
+    Parameters:
+        data:
+            BCn block-compressed data.
+        format:
+            BCn format number, 1 to 7 for BC1 to BC7, or -6 for signed BC6H.
+        shape:
+            Shape of decoded array, including the samples dimension if
+            the format has multiple samples.
+            Required.
+
+    Returns:
+        Array properties, including ``shape``, ``dtype``,
+        and ``format`` of the decoded array.
+
+    """
     return bcn_decode(data, format, shape=shape, _info=True)
 
 
@@ -201,8 +269,7 @@ cdef tuple _bcn_format(int bcn):
 cdef object _bcn_size(width, height, images, int bcn):
     # Return size of BCN encoded images using Python integers.
     return (
-        images * ((height + 3) // 4) * ((width + 3) // 4)
-        * _bcn_blocksize(bcn)
+        images * ((height + 3) // 4) * ((width + 3) // 4) * _bcn_blocksize(bcn)
     )
 
 
@@ -239,8 +306,8 @@ cdef inline ssize_t _bcn_pixelsize(int bcn) noexcept nogil:
 
 
 cdef inline void _bcn_decode_block(
-    const char* src,
-    char* dst,
+    const char *src,
+    char *dst,
     int pitch,
     int bcn,
 ) noexcept nogil:
@@ -264,8 +331,8 @@ cdef inline void _bcn_decode_block(
 
 
 cdef ssize_t _bcn_decode(
-    char* pdst,
-    const char* psrc,
+    char *pdst,
+    const char *psrc,
     ssize_t srcsize,
     ssize_t width,
     ssize_t height,
@@ -277,8 +344,8 @@ cdef ssize_t _bcn_decode(
     # format is not supported.
     cdef:
         uint16_t[48] block  # 4x4 pixels of up to 6 bytes, 2-byte aligned
-        char* pblock = <char*> block
-        char* pdstblock
+        char *pblock = <char*>block
+        char *pdstblock
         ssize_t blocksize = _bcn_blocksize(bcn)
         ssize_t pixelsize = _bcn_pixelsize(bcn)
         ssize_t rowsize = width * pixelsize
@@ -298,11 +365,9 @@ cdef ssize_t _bcn_decode(
                 w = min(width - x, 4)
                 pdstblock = pdst + (n * height + y) * rowsize + x * pixelsize
                 if w == 4 and h == 4:
-                    _bcn_decode_block(psrc, pdstblock, <int> rowsize, bcn)
+                    _bcn_decode_block(psrc, pdstblock, <int>rowsize, bcn)
                 else:
-                    _bcn_decode_block(
-                        psrc, pblock, <int> (4 * pixelsize), bcn
-                    )
+                    _bcn_decode_block(psrc, pblock, <int>(4 * pixelsize), bcn)
                     for j in range(h):
                         memcpy(
                             pdstblock + j * rowsize,
@@ -316,8 +381,18 @@ cdef ssize_t _bcn_decode(
 
 # DDS #########################################################################
 
+
 class DDS:
-    """DDS codec constants."""
+    """DDS decode-only array-bytes codec for texture files.
+
+    A DDS (DirectDraw Surface) file stores a header followed by texture data,
+    typically BCn compressed, with optional mipmap levels.
+
+    Implemented using the `bcdec.h`_ library.
+
+    See also :py:class:`BCN`.
+
+    """
 
     available = True
 
@@ -336,7 +411,7 @@ class DDS:
 
 
 class DdsError(RuntimeError):
-    """DDS codec exceptions."""
+    """DDS codec exception."""
 
 
 dds_version = bcn_version
@@ -353,7 +428,19 @@ def dds_encode(
     *,
     out=None,
 ):
-    """Return DDS encoded data (not implemented)."""
+    """Return DDS encoded data (not implemented).
+
+    Parameters:
+        data:
+            Image to encode.
+        out:
+            Optional output buffer.
+
+    Raises:
+        NotImplementedError:
+            Always.
+
+    """
     cdef:
         numpy.ndarray _src = _array_input(data, out)
 
@@ -386,6 +473,29 @@ def dds_decode(
     - Signed BC4 and BC5.
     - Other FourCC formats.
 
+    Parameters:
+        data:
+            Data to decode.
+            DDS encoded image.
+        mipmap:
+            Mipmap level to decode.
+            Only level 0 is supported.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+        Dtype is determined by the DDS format.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place, the input size is out of bounds,
+            or ``mipmap`` is out of range.
+        NotImplementedError:
+            ``mipmap`` is not zero.
+        DdsError:
+            The data stream is invalid or the format is not supported.
+
     """
     cdef:
         numpy.ndarray dst
@@ -397,8 +507,8 @@ def dds_decode(
         int bcn, samples
         DDS_HEADER_t dds_header
         DDS_HEADER_DXT10_t dx10_header
-        const char* psrc = NULL
-        char* pdst = NULL
+        const char *psrc = NULL
+        char *pdst = NULL
         ssize_t ret = 0
 
     if data is out:
@@ -429,7 +539,7 @@ def dds_decode(
     if dds_header.flags & DDS_HEADER_FLAGS_VOLUME:
         depth = dds_header.depth
 
-    mipmaps = max(dds_header.mipMapCount, <unsigned int> 1)
+    mipmaps = max(dds_header.mipMapCount, <unsigned int>1)
 
     if not 0 <= mipmap < mipmaps:
         raise ValueError(f'{mipmap=} out of range')
@@ -453,13 +563,11 @@ def dds_decode(
         if textures == 0:
             textures = 1
 
-    if not (
-        0 < width <= 65536 and 0 < height <= 65536 and 0 < depth <= 65536
-    ):
+    if not (0 < width <= 65536 and 0 < height <= 65536 and 0 < depth <= 65536):
         raise DdsError(f'{depth=}, {height=}, or {width=} out of range')
 
     if fourcc == DDS_FOURCC_DX10:
-        if srcsize < offset + <ssize_t> sizeof(DDS_HEADER_DXT10_t):
+        if srcsize < offset + <ssize_t>sizeof(DDS_HEADER_DXT10_t):
             raise DdsError('incomplete DDS data stream')
         memcpy(&dx10_header, &src[offset], sizeof(DDS_HEADER_DXT10_t))
         offset += sizeof(DDS_HEADER_DXT10_t)
@@ -548,12 +656,12 @@ def dds_decode(
         if mipmaps > int(max(width, height, depth)).bit_length():
             raise DdsError(f'invalid mipMapCount {mipmaps}')
         stride = 0
-        for i in range(<ssize_t> mipmaps):
+        for i in range(<ssize_t>mipmaps):
             stride += _bcn_size(
                 max(width >> i, 1),
                 max(height >> i, 1),
                 max(depth >> i, 1),
-                bcn
+                bcn,
             )
     required = offset + (int(arraysize) * textures - 1) * stride + size
     if srcsize < required:
@@ -568,8 +676,8 @@ def dds_decode(
 
     out = _create_array(out, shape, dtype)
     dst = out
-    pdst = <char*> dst.data
-    psrc = <const char*> &src[offset]
+    pdst = <char*>dst.data
+    psrc = <const char*>&src[offset]
 
     with nogil:
         for i in range(nfaces):
@@ -597,5 +705,18 @@ def dds_info(
     *,
     mipmap=0,
 ):
-    """Return information about DDS image."""
+    """Return information about DDS image.
+
+    Parameters:
+        data:
+            DDS encoded image.
+        mipmap:
+            Mipmap level to describe.
+            Only level 0 is supported.
+
+    Returns:
+        Image properties from the DDS header, including ``shape``,
+        ``dtype``, ``format``, and ``fourcc``.
+
+    """
     return dds_decode(data, mipmap=mipmap, _info=True)
