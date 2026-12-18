@@ -59,22 +59,22 @@ cdef extern from 'avif/avif.h' nogil:
 
     # Version
 
-    const char* avifVersion()
+    const char *avifVersion()
 
     unsigned int avifLibYUVVersion()
 
     void avifCodecVersions(
-        char* outBuffer
+        char *outBuffer,
     )
 
     # Memory management
 
-    void* avifAlloc(
-        size_t size
+    void *avifAlloc(
+        size_t size,
     )
 
     void avifFree(
-        void* p
+        void *p,
     )
 
     # avifResult
@@ -126,49 +126,49 @@ cdef extern from 'avif/avif.h' nogil:
 
     ctypedef int avifHeaderFormatFlags
 
-    const char* avifResultToString(
-        avifResult result
+    const char *avifResultToString(
+        avifResult result,
     )
 
     # avifROData/avifRWData: Generic raw memory storage
 
     ctypedef struct avifROData:
-        const uint8_t* data
+        const uint8_t *data
         size_t size
 
     ctypedef struct avifRWData:
-        uint8_t* data
+        uint8_t *data
         size_t size
 
     # int AVIF_DATA_EMPTY { NULL, 0 }
 
     avifResult avifRWDataRealloc(
-        avifRWData* raw,
-        size_t newSize
+        avifRWData *raw,
+        size_t newSize,
     )
 
     avifResult avifRWDataSet(
-        avifRWData* raw,
-        const uint8_t* data,
-        size_t len
+        avifRWData *raw,
+        const uint8_t *data,
+        size_t len,
     )
 
     void avifRWDataFree(
-        avifRWData* raw
+        avifRWData *raw,
     )
 
     # Metadata
 
     avifResult avifGetExifTiffHeaderOffset(
-        const uint8_t* exif,
+        const uint8_t *exif,
         size_t exifSize,
-        size_t* offset
+        size_t *offset,
     )
 
     avifResult avifGetExifOrientationOffset(
-        const uint8_t* exif,
+        const uint8_t *exif,
         size_t exifSize,
-        size_t* offset
+        size_t *offset,
     )
 
     # avifPixelFormat
@@ -181,8 +181,8 @@ cdef extern from 'avif/avif.h' nogil:
         AVIF_PIXEL_FORMAT_YUV400
         AVIF_PIXEL_FORMAT_COUNT
 
-    const char* avifPixelFormatToString(
-        avifPixelFormat format
+    const char *avifPixelFormatToString(
+        avifPixelFormat format,
     )
 
     ctypedef struct avifPixelFormatInfo:
@@ -192,7 +192,7 @@ cdef extern from 'avif/avif.h' nogil:
 
     void avifGetPixelFormatInfo(
         avifPixelFormat format,
-        avifPixelFormatInfo* info
+        avifPixelFormatInfo *info,
     )
 
     # avifChromaSamplePosition
@@ -232,12 +232,12 @@ cdef extern from 'avif/avif.h' nogil:
 
     void avifColorPrimariesGetValues(
         avifColorPrimaries acp,
-        float[8] outPrimaries
+        float[8] outPrimaries,
     )
 
     avifColorPrimaries avifColorPrimariesFind(
         const float[8] inPrimaries,
-        const char** outName
+        const char **outName,
     )
 
     ctypedef enum avifTransferCharacteristics:
@@ -263,11 +263,11 @@ cdef extern from 'avif/avif.h' nogil:
 
     avifResult avifTransferCharacteristicsGetGamma(
         avifTransferCharacteristics atc,
-        float* gamma
+        float *gamma,
     )
 
     avifTransferCharacteristics avifTransferCharacteristicsFindByGamma(
-        float gamma
+        float gamma,
     )
 
     ctypedef enum avifMatrixCoefficients:
@@ -292,7 +292,9 @@ cdef extern from 'avif/avif.h' nogil:
     ctypedef struct avifDiagnostics:
         char[256] error  # [AVIF_DIAGNOSTICS_ERROR_BUFFER_SIZE]
 
-    void avifDiagnosticsClearError(avifDiagnostics* diag)
+    void avifDiagnosticsClearError(
+        avifDiagnostics *diag,
+    )
 
     # Fraction utility
 
@@ -310,12 +312,12 @@ cdef extern from 'avif/avif.h' nogil:
 
     avifBool avifDoubleToSignedFraction(
         double v,
-        avifSignedFraction* fraction
+        avifSignedFraction *fraction,
     )
 
     avifBool avifDoubleToUnsignedFraction(
         double v,
-        avifUnsignedFraction* fraction
+        avifUnsignedFraction *fraction,
     )
 
     # Optional transformation structs
@@ -356,42 +358,42 @@ cdef extern from 'avif/avif.h' nogil:
         uint32_t height
 
     avifBool avifCropRectFromCleanApertureBox(
-        avifCropRect* cropRect,
-        const avifCleanApertureBox* clap,
+        avifCropRect *cropRect,
+        const avifCleanApertureBox *clap,
         uint32_t imageW,
         uint32_t imageH,
-        avifDiagnostics* diag
+        avifDiagnostics *diag,
     )
 
     avifBool avifCleanApertureBoxFromCropRect(
-        avifCleanApertureBox* clap,
-        const avifCropRect* cropRect,
+        avifCleanApertureBox *clap,
+        const avifCropRect *cropRect,
         uint32_t imageW,
         uint32_t imageH,
-        avifDiagnostics* diag
+        avifDiagnostics *diag,
     )
 
     avifBool avifCropRectRequiresUpsampling(
-        const avifCropRect* cropRect,
-        avifPixelFormat yuvFormat
+        const avifCropRect *cropRect,
+        avifPixelFormat yuvFormat,
     )
 
     avifBool avifCropRectConvertCleanApertureBox(
-        avifCropRect* cropRect,
-        const avifCleanApertureBox* clap,
+        avifCropRect *cropRect,
+        const avifCleanApertureBox *clap,
         uint32_t imageW,
         uint32_t imageH,
         avifPixelFormat yuvFormat,
-        avifDiagnostics* diag
+        avifDiagnostics *diag,
     )
 
     avifBool avifCleanApertureBoxConvertCropRect(
-        avifCleanApertureBox* clap,
-        const avifCropRect* cropRect,
+        avifCleanApertureBox *clap,
+        const avifCropRect *cropRect,
         uint32_t imageW,
         uint32_t imageH,
         avifPixelFormat yuvFormat,
-        avifDiagnostics* diag
+        avifDiagnostics *diag,
     )
 
     ctypedef struct avifContentLightLevelInformationBox:
@@ -401,7 +403,7 @@ cdef extern from 'avif/avif.h' nogil:
     # avifImage
 
     ctypedef struct avifGainMap:
-        avifImage* image
+        avifImage *image
         avifSignedFraction[3] gainMapMin
         avifSignedFraction[3] gainMapMax
         avifUnsignedFraction[3] gainMapGamma
@@ -419,10 +421,10 @@ cdef extern from 'avif/avif.h' nogil:
         uint32_t altPlaneCount
         avifContentLightLevelInformationBox altCLLI
 
-    avifGainMap* avifGainMapCreate()
+    avifGainMap *avifGainMapCreate()
 
     void avifGainMapDestroy(
-        avifGainMap* gainMap
+        avifGainMap *gainMap,
     )
 
     ctypedef enum avifSampleTransformRecipe:
@@ -443,10 +445,10 @@ cdef extern from 'avif/avif.h' nogil:
         avifPixelFormat yuvFormat
         avifRange yuvRange
         avifChromaSamplePosition yuvChromaSamplePosition
-        (uint8_t*)[3] yuvPlanes  # AVIF_PLANE_COUNT_YUV = 3
+        (uint8_t *)[3] yuvPlanes  # AVIF_PLANE_COUNT_YUV = 3
         uint32_t[3] yuvRowBytes  # AVIF_PLANE_COUNT_YUV = 3
         avifBool imageOwnsYUVPlanes
-        uint8_t* alphaPlane
+        uint8_t *alphaPlane
         uint32_t alphaRowBytes
         avifBool imageOwnsAlphaPlane
         avifBool alphaPremultiplied
@@ -462,88 +464,88 @@ cdef extern from 'avif/avif.h' nogil:
         avifImageMirror imir
         avifRWData exif
         avifRWData xmp
-        avifImageItemProperty* properties
+        avifImageItemProperty *properties
         size_t numProperties
-        avifGainMap* gainMap
+        avifGainMap *gainMap
 
-    avifImage* avifImageCreate(
+    avifImage *avifImageCreate(
         uint32_t width,
         uint32_t height,
         uint32_t depth,
-        avifPixelFormat yuvFormat
+        avifPixelFormat yuvFormat,
     )
 
-    avifImage* avifImageCreateEmpty()
+    avifImage *avifImageCreateEmpty()
 
     avifResult avifImageCopy(
-        avifImage* dstImage,
-        const avifImage* srcImage,
-        avifPlanesFlags planes
+        avifImage *dstImage,
+        const avifImage *srcImage,
+        avifPlanesFlags planes,
     )
 
     avifResult avifImageSetViewRect(
-        avifImage* dstImage,
-        const avifImage* srcImage,
-        const avifCropRect* rect
+        avifImage *dstImage,
+        const avifImage *srcImage,
+        const avifCropRect *rect,
     )
 
     void avifImageDestroy(
-        avifImage* image
+        avifImage *image,
     )
 
     avifResult avifImageSetProfileICC(
-        avifImage* image,
-        const uint8_t* icc,
-        size_t iccSize
+        avifImage *image,
+        const uint8_t *icc,
+        size_t iccSize,
     )
 
     avifResult avifImageSetMetadataExif(
-        avifImage* image,
-        const uint8_t* exif,
-        size_t exifSize
+        avifImage *image,
+        const uint8_t *exif,
+        size_t exifSize,
     )
 
     avifResult avifImageSetMetadataXMP(
-        avifImage* image,
-        const uint8_t* xmp,
-        size_t xmpSize
+        avifImage *image,
+        const uint8_t *xmp,
+        size_t xmpSize,
     )
 
     avifResult avifImageAllocatePlanes(
-        avifImage* image,
-        avifPlanesFlags planes
+        avifImage *image,
+        avifPlanesFlags planes,
     )
 
     void avifImageFreePlanes(
-        avifImage* image,
-        avifPlanesFlags planes
+        avifImage *image,
+        avifPlanesFlags planes,
     )
 
     void avifImageStealPlanes(
-        avifImage* dstImage,
-        avifImage* srcImage,
-        avifPlanesFlags planes
+        avifImage *dstImage,
+        avifImage *srcImage,
+        avifPlanesFlags planes,
     )
 
     avifResult avifImageAddOpaqueProperty(
-        avifImage* image,
+        avifImage *image,
         const uint8_t[4] boxtype,
-        const uint8_t* data,
-        size_t dataSize
+        const uint8_t *data,
+        size_t dataSize,
     )
 
     avifResult avifImageAddUUIDProperty(
-        avifImage* image,
+        avifImage *image,
         const uint8_t[16] uuid,
-        const uint8_t* data,
-        size_t dataSize
+        const uint8_t *data,
+        size_t dataSize,
     )
 
     avifResult avifImageScale(
-        avifImage* image,
+        avifImage *image,
         uint32_t dstWidth,
         uint32_t dstHeight,
-        avifDiagnostics* diag
+        avifDiagnostics *diag,
     )
 
     ctypedef enum avifRGBFormat:
@@ -560,15 +562,15 @@ cdef extern from 'avif/avif.h' nogil:
         AVIF_RGB_FORMAT_COUNT
 
     uint32_t avifRGBFormatChannelCount(
-        avifRGBFormat format
+        avifRGBFormat format,
     )
 
     avifBool avifRGBFormatHasAlpha(
-        avifRGBFormat format
+        avifRGBFormat format,
     )
 
     avifBool avifRGBFormatIsGray(
-        avifRGBFormat format
+        avifRGBFormat format,
     )
 
     ctypedef enum avifChromaUpsampling:
@@ -597,70 +599,70 @@ cdef extern from 'avif/avif.h' nogil:
         avifBool alphaPremultiplied
         avifBool isFloat
         int maxThreads
-        uint8_t* pixels
+        uint8_t *pixels
         uint32_t rowBytes
 
     void avifRGBImageSetDefaults(
-        avifRGBImage* rgb,
-        const avifImage* image
+        avifRGBImage *rgb,
+        const avifImage *image,
     )
 
     uint32_t avifRGBImagePixelSize(
-        const avifRGBImage* rgb
+        const avifRGBImage *rgb,
     )
 
     # Convenience functions
 
     avifResult avifRGBImageAllocatePixels(
-        avifRGBImage* rgb
+        avifRGBImage *rgb,
     )
 
     void avifRGBImageFreePixels(
-        avifRGBImage* rgb
+        avifRGBImage *rgb,
     )
 
     # The main conversion functions
 
     avifResult avifImageRGBToYUV(
-        avifImage* image,
-        const avifRGBImage* rgb
+        avifImage *image,
+        const avifRGBImage *rgb,
     )
 
     avifResult avifImageYUVToRGB(
-        const avifImage* image,
-        avifRGBImage* rgb
+        const avifImage *image,
+        avifRGBImage *rgb,
     )
 
     # Premultiply handling functions
 
     avifResult avifRGBImagePremultiplyAlpha(
-        avifRGBImage* rgb
+        avifRGBImage *rgb,
     )
 
     avifResult avifRGBImageUnpremultiplyAlpha(
-        avifRGBImage* rgb
+        avifRGBImage *rgb,
     )
 
     # YUV Utils
 
     int avifFullToLimitedY(
         uint32_t depth,
-        int v
+        int v,
     )
 
     int avifFullToLimitedUV(
         uint32_t depth,
-        int v
+        int v,
     )
 
     int avifLimitedToFullY(
         uint32_t depth,
-        int v
+        int v,
     )
 
     int avifLimitedToFullUV(
         uint32_t depth,
-        int v
+        int v,
     )
 
     # Codec selection
@@ -680,13 +682,13 @@ cdef extern from 'avif/avif.h' nogil:
 
     ctypedef uint32_t avifCodecFlags
 
-    const char* avifCodecName(
+    const char *avifCodecName(
         avifCodecChoice choice,
-        avifCodecFlags requiredFlags
+        avifCodecFlags requiredFlags,
     )
 
     avifCodecChoice avifCodecChoiceFromName(
-        const char* name
+        const char *name,
     )
 
     # avifIO
@@ -695,23 +697,23 @@ cdef extern from 'avif/avif.h' nogil:
         pass
 
     ctypedef void (*avifIODestroyFunc)(
-        avifIO* io
+        avifIO *io,
     ) nogil
 
     ctypedef avifResult (*avifIOReadFunc)(
-        avifIO* io,
+        avifIO *io,
         uint32_t readFlags,
         uint64_t offset,
         size_t size,
-        avifROData* out
+        avifROData *out,
     ) nogil
 
     ctypedef avifResult (*avifIOWriteFunc)(
-        avifIO* io,
+        avifIO *io,
         uint32_t writeFlags,
         uint64_t offset,
-        const uint8_t* data,
-        size_t size
+        const uint8_t *data,
+        size_t size,
     ) nogil
 
     ctypedef struct avifIO:
@@ -720,19 +722,19 @@ cdef extern from 'avif/avif.h' nogil:
         avifIOWriteFunc write
         uint64_t sizeHint
         avifBool persistent
-        void* data
+        void *data
 
-    avifIO* avifIOCreateMemoryReader(
-        const uint8_t* data,
-        size_t size
+    avifIO *avifIOCreateMemoryReader(
+        const uint8_t *data,
+        size_t size,
     )
 
-    avifIO* avifIOCreateFileReader(
-        const char* filename
+    avifIO *avifIOCreateFileReader(
+        const char *filename,
     )
 
     void avifIODestroy(
-        avifIO* io
+        avifIO *io,
     )
 
     # avifDecoder
@@ -770,8 +772,8 @@ cdef extern from 'avif/avif.h' nogil:
         AVIF_PROGRESSIVE_STATE_AVAILABLE
         AVIF_PROGRESSIVE_STATE_ACTIVE
 
-    const char * avifProgressiveStateToString(
-        avifProgressiveState progressiveState
+    const char *avifProgressiveStateToString(
+        avifProgressiveState progressiveState,
     )
 
     ctypedef enum avifImageContentTypeFlag:
@@ -797,7 +799,7 @@ cdef extern from 'avif/avif.h' nogil:
         uint32_t imageCountLimit
         avifStrictFlags strictFlags
 
-        avifImage* image
+        avifImage *image
         int imageIndex
         int imageCount
         avifProgressiveState progressiveState
@@ -809,91 +811,91 @@ cdef extern from 'avif/avif.h' nogil:
         avifBool alphaPresent
         avifIOStats ioStats
         avifDiagnostics diag
-        avifIO* io
-        avifDecoderData* data
+        avifIO *io
+        avifDecoderData *data
         avifBool imageSequenceTrackPresent
         avifImageContentTypeFlags imageContentToDecode
 
-    avifDecoder* avifDecoderCreate()
+    avifDecoder *avifDecoderCreate()
 
     void avifDecoderDestroy(
-        avifDecoder* decoder
+        avifDecoder *decoder,
     )
 
     avifResult avifDecoderRead(
-        avifDecoder* decoder,
-        avifImage* image
+        avifDecoder *decoder,
+        avifImage *image,
     )
 
     avifResult avifDecoderReadMemory(
-        avifDecoder* decoder,
-        avifImage* image,
-        const uint8_t* data,
-        size_t size
+        avifDecoder *decoder,
+        avifImage *image,
+        const uint8_t *data,
+        size_t size,
     )
 
     avifResult avifDecoderReadFile(
-        avifDecoder* decoder,
-        avifImage* image,
-        const char* filename
+        avifDecoder *decoder,
+        avifImage *image,
+        const char *filename,
     )
 
     avifResult avifDecoderSetSource(
-        avifDecoder* decoder,
-        avifDecoderSource source
+        avifDecoder *decoder,
+        avifDecoderSource source,
     )
 
     void avifDecoderSetIO(
-        avifDecoder* decoder,
-        avifIO* io
+        avifDecoder *decoder,
+        avifIO *io,
     )
 
     avifResult avifDecoderSetIOMemory(
-        avifDecoder* decoder,
-        const uint8_t* data,
-        size_t size
+        avifDecoder *decoder,
+        const uint8_t *data,
+        size_t size,
     )
 
     avifResult avifDecoderSetIOFile(
-        avifDecoder* decoder,
-        const char* filename
+        avifDecoder *decoder,
+        const char *filename,
     )
 
     avifResult avifDecoderParse(
-        avifDecoder* decoder
+        avifDecoder *decoder,
     )
 
     avifResult avifDecoderNextImage(
-        avifDecoder* decoder
+        avifDecoder *decoder,
     )
 
     avifResult avifDecoderNthImage(
-        avifDecoder* decoder,
-        uint32_t frameIndex
+        avifDecoder *decoder,
+        uint32_t frameIndex,
     )
 
     avifResult avifDecoderReset(
-        avifDecoder* decoder
+        avifDecoder *decoder,
     )
 
     avifBool avifDecoderIsKeyframe(
-        const avifDecoder* decoder,
-        uint32_t frameIndex
+        const avifDecoder *decoder,
+        uint32_t frameIndex,
     )
 
     uint32_t avifDecoderNearestKeyframe(
-        const avifDecoder* decoder,
-        uint32_t frameIndex
+        const avifDecoder *decoder,
+        uint32_t frameIndex,
     )
 
     avifResult avifDecoderNthImageTiming(
-        const avifDecoder* decoder,
+        const avifDecoder *decoder,
         uint32_t frameIndex,
-        avifImageTiming* outTiming
+        avifImageTiming *outTiming,
     )
 
     uint32_t avifDecoderDecodedRowCount(
-        const avifDecoder* decoder
+        const avifDecoder *decoder,
     )
 
     # avifExtent
@@ -903,9 +905,9 @@ cdef extern from 'avif/avif.h' nogil:
         size_t size
 
     avifResult avifDecoderNthImageMaxExtent(
-        const avifDecoder* decoder,
+        const avifDecoder *decoder,
         uint32_t frameIndex,
-        avifExtent* outExtent
+        avifExtent *outExtent,
     )
 
     # avifEncoder
@@ -940,24 +942,24 @@ cdef extern from 'avif/avif.h' nogil:
         avifScalingMode scalingMode
         avifIOStats ioStats
         avifDiagnostics diag
-        avifEncoderData* data
-        avifCodecSpecificOptions* csOptions
+        avifEncoderData *data
+        avifCodecSpecificOptions *csOptions
         avifHeaderFormatFlags headerFormat
         int qualityGainMap
         uint64_t creationTime
         uint64_t modificationTime
         avifSampleTransformRecipe sampleTransformRecipe
 
-    avifEncoder* avifEncoderCreate()
+    avifEncoder *avifEncoderCreate()
 
     avifResult avifEncoderWrite(
-        avifEncoder* encoder,
-        const avifImage* image,
-        avifRWData* output
+        avifEncoder *encoder,
+        const avifImage *image,
+        avifRWData *output,
     )
 
     void avifEncoderDestroy(
-        avifEncoder* encoder
+        avifEncoder *encoder,
     )
 
     ctypedef enum avifAddImageFlag:
@@ -968,107 +970,107 @@ cdef extern from 'avif/avif.h' nogil:
     ctypedef uint32_t avifAddImageFlags
 
     avifResult avifEncoderAddImage(
-        avifEncoder* encoder,
-        const avifImage* image,
+        avifEncoder *encoder,
+        const avifImage *image,
         uint64_t durationInTimescales,
-        avifAddImageFlags addImageFlags
+        avifAddImageFlags addImageFlags,
     )
 
     avifResult avifEncoderAddImageGrid(
-        avifEncoder* encoder,
+        avifEncoder *encoder,
         uint32_t gridCols,
         uint32_t gridRows,
-        const avifImage** cellImages,
-        avifAddImageFlags addImageFlags
+        const avifImage **cellImages,
+        avifAddImageFlags addImageFlags,
     )
 
     avifResult avifEncoderFinish(
-        avifEncoder* encoder,
-        avifRWData* output
+        avifEncoder *encoder,
+        avifRWData *output,
     )
 
     avifResult avifEncoderSetCodecSpecificOption(
-        avifEncoder* encoder,
-        const char* key,
-        const char* value
+        avifEncoder *encoder,
+        const char *key,
+        const char *value,
     )
 
     size_t avifEncoderGetGainMapSizeBytes(
-        avifEncoder* encoder
+        avifEncoder *encoder,
     )
 
     # Helpers
 
     avifBool avifImageUsesU16(
-        const avifImage* image
+        const avifImage *image,
     )
 
     avifBool avifImageIsOpaque(
-        const avifImage* image
+        const avifImage *image,
     )
 
-    uint8_t* avifImagePlane(
-        const avifImage* image,
-        int channel
+    uint8_t *avifImagePlane(
+        const avifImage *image,
+        int channel,
     )
 
     uint32_t avifImagePlaneRowBytes(
-        const avifImage* image,
-        int channel
+        const avifImage *image,
+        int channel,
     )
 
     uint32_t avifImagePlaneWidth(
-        const avifImage* image,
-        int channel
+        const avifImage *image,
+        int channel,
     )
 
     uint32_t avifImagePlaneHeight(
-        const avifImage* image,
-        int channel
+        const avifImage *image,
+        int channel,
     )
 
     avifBool avifPeekCompatibleFileType(
-        const avifROData* input
+        const avifROData *input,
     )
 
     avifResult avifImageApplyGainMap(
-        const avifImage* baseImage,
-        const avifGainMap* gainMap,
+        const avifImage *baseImage,
+        const avifGainMap *gainMap,
         float hdrHeadroom,
         avifColorPrimaries outputColorPrimaries,
         avifTransferCharacteristics outputTransferCharacteristics,
-        avifRGBImage* toneMappedImage,
-        avifContentLightLevelInformationBox* clli,
-        avifDiagnostics* diag
+        avifRGBImage *toneMappedImage,
+        avifContentLightLevelInformationBox *clli,
+        avifDiagnostics *diag,
     )
 
     avifResult avifRGBImageApplyGainMap(
-        const avifRGBImage* baseImage,
+        const avifRGBImage *baseImage,
         avifColorPrimaries baseColorPrimaries,
         avifTransferCharacteristics baseTransferCharacteristics,
-        const avifGainMap* gainMap,
+        const avifGainMap *gainMap,
         float hdrHeadroom,
         avifColorPrimaries outputColorPrimaries,
         avifTransferCharacteristics outputTransferCharacteristics,
-        avifRGBImage* toneMappedImage,
-        avifContentLightLevelInformationBox* clli,
-        avifDiagnostics* diag
+        avifRGBImage *toneMappedImage,
+        avifContentLightLevelInformationBox *clli,
+        avifDiagnostics *diag,
     )
 
     avifResult avifRGBImageComputeGainMap(
-        const avifRGBImage* baseRgbImage,
+        const avifRGBImage *baseRgbImage,
         avifColorPrimaries baseColorPrimaries,
         avifTransferCharacteristics baseTransferCharacteristics,
-        const avifRGBImage* altRgbImage,
+        const avifRGBImage *altRgbImage,
         avifColorPrimaries altColorPrimaries,
         avifTransferCharacteristics altTransferCharacteristics,
-        avifGainMap* gainMap,
-        avifDiagnostics* diag
+        avifGainMap *gainMap,
+        avifDiagnostics *diag,
     )
 
     avifResult avifImageComputeGainMap(
-        const avifImage* baseImage,
-        const avifImage* altImage,
-        avifGainMap* gainMap,
-        avifDiagnostics* diag
+        const avifImage *baseImage,
+        const avifImage *altImage,
+        avifGainMap *gainMap,
+        avifDiagnostics *diag,
     )
