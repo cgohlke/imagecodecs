@@ -29,26 +29,27 @@ cdef extern from 'jetraw/jetraw.h' nogil:
         dp_bad_image
         dp_unknown_cfa
 
-    const char* dp_status_description(
-        dp_status status
+    const char *dp_status_description(
+        dp_status status,
     )
 
     dp_status jetraw_encode(
-        const uint16_t* pImgBuffer,
+        const uint16_t *pImgBuffer,
         uint32_t imgWidth,
         uint32_t imgHeight,
-        char* pDstBuffer,
-        int32_t* pDstLen
+        char *pDstBuffer,
+        int32_t *pDstLen,
     )
 
     dp_status jetraw_decode(
-        const char* pSrcBuffer,
+        const char *pSrcBuffer,
         int32_t srcLen,
-        uint16_t* pImgBuffer,
-        int32_t imgPixels
+        uint16_t *pImgBuffer,
+        int32_t imgPixels,
     )
 
-    const char* jetraw_version()
+    const char *jetraw_version()
+
 
 cdef extern from 'dpcore/dpcore.h' nogil:
 
@@ -57,34 +58,34 @@ cdef extern from 'dpcore/dpcore.h' nogil:
     int dpcore_init()
 
     void dpcore_set_loglevel(
-        int level
+        int level,
     )
 
     dp_status dpcore_set_logfile(
-        const CHARTYPE* file_path
+        const CHARTYPE *file_path,
     )
 
     dp_status dpcore_load_parameters(
-        const CHARTYPE* file_path
+        const CHARTYPE *file_path,
     )
 
     dp_status dpcore_prepare_image(
-        uint16_t* imgbuf,
+        uint16_t *imgbuf,
         int32_t imgsize,
-        const char* identifier,
-        float error_bound
+        const char *identifier,
+        float error_bound,
     )
 
     dp_status dpcore_embed_meta(
-        uint16_t* imgbuf,
+        uint16_t *imgbuf,
         int32_t imgsize,
-        const char* identifier,
-        float error_bound
+        const char *identifier,
+        float error_bound,
     )
 
     int dpcore_identifier_count()
 
     dp_status dpcore_get_identifiers(
-        char* buf,
-        int* bufsize
+        char *buf,
+        int *bufsize,
     )
