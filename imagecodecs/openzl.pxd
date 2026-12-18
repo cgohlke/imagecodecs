@@ -19,48 +19,48 @@ cdef extern from 'openzl/openzl.h' nogil:
         ZL_ErrorCode_no_error
 
     int ZL_isError(
-        ZL_Report report
+        ZL_Report report,
     )
 
     ZL_ErrorCode ZL_errorCode(
-        ZL_Report report
+        ZL_Report report,
     )
 
     size_t ZL_validResult(
-        ZL_Report report
+        ZL_Report report,
     )
 
-    const char* ZL_ErrorCode_toString(
-        ZL_ErrorCode code
+    const char *ZL_ErrorCode_toString(
+        ZL_ErrorCode code,
     )
 
     ZL_Report ZL_getDecompressedSize(
-        const void* compressed,
-        size_t cSize
+        const void *compressed,
+        size_t cSize,
     )
 
     ZL_Report ZL_decompress(
-        void* dst,
+        void *dst,
         size_t dstCapacity,
-        const void* src,
-        size_t srcSize
+        const void *src,
+        size_t srcSize,
     )
 
     # Frame info API (replaces ZL_getFormatVersionFromFrame)
     ctypedef struct ZL_FrameInfo:
         pass
 
-    ZL_FrameInfo* ZL_FrameInfo_create(
-        const void* compressed,
-        size_t cSize
+    ZL_FrameInfo *ZL_FrameInfo_create(
+        const void *compressed,
+        size_t cSize,
     )
 
     void ZL_FrameInfo_free(
-        ZL_FrameInfo* fi
+        ZL_FrameInfo *fi,
     )
 
     ZL_Report ZL_FrameInfo_getFormatVersion(
-        const ZL_FrameInfo* fi
+        const ZL_FrameInfo *fi,
     )
 
     # TODO: complete these definitions when the API is more stable
