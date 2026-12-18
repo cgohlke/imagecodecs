@@ -3,6 +3,7 @@
 # Cython declarations for the `giflib 6.1` library.
 # http://giflib.sourceforge.net
 
+
 cdef extern from 'gif_lib.h' nogil:
 
     int GIFLIB_MAJOR
@@ -12,9 +13,9 @@ cdef extern from 'gif_lib.h' nogil:
     int GIF_ERROR
     int GIF_OK
 
-    char* GIF_STAMP
-    char* GIF87_STAMP
-    char* GIF89_STAMP
+    char *GIF_STAMP
+    char *GIF87_STAMP
+    char *GIF89_STAMP
     int GIF_STAMP_LEN
     int GIF_VERSION_POS
 
@@ -57,10 +58,12 @@ cdef extern from 'gif_lib.h' nogil:
     int D_GIF_ERR_IMAGE_DEFECT
     int D_GIF_ERR_EOF_TOO_SOON
 
-    double GIF_ASPECT_RATIO(int n)  # ((n)+15.0/64.0)
+    double GIF_ASPECT_RATIO(
+        int n,
+    )  # ((n)+15.0/64.0)
 
     ctypedef unsigned char GifPixelType
-    ctypedef unsigned char* GifRowType
+    ctypedef unsigned char *GifRowType
     ctypedef unsigned char GifByteType
     ctypedef unsigned int GifPrefixType
     ctypedef int GifWord
@@ -74,7 +77,7 @@ cdef extern from 'gif_lib.h' nogil:
         int ColorCount
         int BitsPerPixel
         bint SortFlag
-        GifColorType* Colors
+        GifColorType *Colors
 
     ctypedef struct GifImageDesc:
         GifWord Left
@@ -82,18 +85,18 @@ cdef extern from 'gif_lib.h' nogil:
         GifWord Width
         GifWord Height
         bint Interlace
-        ColorMapObject* ColorMap
+        ColorMapObject *ColorMap
 
     ctypedef struct ExtensionBlock:
         int ByteCount
-        GifByteType* Bytes
+        GifByteType *Bytes
         int Function
 
     ctypedef struct SavedImage:
         GifImageDesc ImageDesc
-        GifByteType* RasterBits
+        GifByteType *RasterBits
         int ExtensionBlockCount
-        ExtensionBlock* ExtensionBlocks
+        ExtensionBlock *ExtensionBlocks
 
     ctypedef struct GifFileType:
         GifWord SWidth
@@ -101,26 +104,26 @@ cdef extern from 'gif_lib.h' nogil:
         GifWord SColorResolution
         GifWord SBackGroundColor
         GifByteType AspectByte
-        ColorMapObject* SColorMap
+        ColorMapObject *SColorMap
         int ImageCount
         GifImageDesc Image
-        SavedImage* SavedImages
+        SavedImage *SavedImages
         int ExtensionBlockCount
-        ExtensionBlock* ExtensionBlocks
+        ExtensionBlock *ExtensionBlocks
         int Error
-        void* UserData
-        void* Private
+        void *UserData
+        void *Private
 
     ctypedef int (*InputFunc)(
-        GifFileType*,
-        GifByteType*,
-        int
+        GifFileType *,
+        GifByteType *,
+        int,
     ) nogil
 
     ctypedef int (*OutputFunc)(
-        GifFileType*,
-        const GifByteType*,
-        int
+        GifFileType *,
+        const GifByteType *,
+        int,
     ) nogil
 
     ctypedef struct GraphicsControlBlock:
@@ -136,278 +139,278 @@ cdef extern from 'gif_lib.h' nogil:
         EXTENSION_RECORD_TYPE
         TERMINATE_RECORD_TYPE
 
-    extern const char* GifErrorString(
-        int ErrorCode
+    extern const char *GifErrorString(
+        int ErrorCode,
     )
 
     # encoding
 
-    GifFileType* EGifOpenFileName(
-        const char* GifFileName,
+    GifFileType *EGifOpenFileName(
+        const char *GifFileName,
         const bint GifTestExistence,
-        int* Error
+        int *Error,
     )
 
-    GifFileType* EGifOpenFileHandle(
+    GifFileType *EGifOpenFileHandle(
         const int GifFileHandle,
-        int* Error
+        int *Error,
     )
 
-    GifFileType* EGifOpen(
-        void* userPtr,
+    GifFileType *EGifOpen(
+        void *userPtr,
         OutputFunc writeFunc,
-        int* Error
+        int *Error,
     )
 
     int EGifCloseFile(
-        GifFileType* GifFile,
-        int* ErrorCode
+        GifFileType *GifFile,
+        int *ErrorCode,
     )
 
     int EGifSpew(
-        GifFileType* GifFile,
-        int* ErrorCode
+        GifFileType *GifFile,
+        int *ErrorCode,
     )
 
-    const char* EGifGetGifVersion(
-        GifFileType* GifFile
+    const char *EGifGetGifVersion(
+        GifFileType *GifFile,
     )
 
     # encoding legacy
 
     int EGifPutScreenDesc(
-        GifFileType* GifFile,
+        GifFileType *GifFile,
         const int GifWidth,
         const int GifHeight,
         const int GifColorRes,
         const int GifBackGround,
-        const ColorMapObject* GifColorMap
+        const ColorMapObject *GifColorMap,
     )
 
     int EGifPutImageDesc(
-        GifFileType* GifFile,
+        GifFileType *GifFile,
         const int GifLeft,
         const int GifTop,
         const int GifWidth,
         const int GifHeight,
         const bint GifInterlace,
-        const ColorMapObject* GifColorMap
+        const ColorMapObject *GifColorMap,
     )
 
     void EGifSetGifVersion(
-        GifFileType* GifFile,
-        const bint gif89
+        GifFileType *GifFile,
+        const bint gif89,
     )
 
     int EGifPutLine(
-        GifFileType* GifFile,
-        GifPixelType* GifLine,
-        int GifLineLen
+        GifFileType *GifFile,
+        GifPixelType *GifLine,
+        int GifLineLen,
     )
 
     int EGifPutPixel(
-        GifFileType* GifFile,
-        const GifPixelType GifPixel
+        GifFileType *GifFile,
+        const GifPixelType GifPixel,
     )
 
     int EGifPutComment(
-        GifFileType* GifFile,
-        const char* GifComment
+        GifFileType *GifFile,
+        const char *GifComment,
     )
 
     int EGifPutExtensionLeader(
-        GifFileType* GifFile,
-        const int GifExtCode
+        GifFileType *GifFile,
+        const int GifExtCode,
     )
 
     int EGifPutExtensionBlock(
-        GifFileType* GifFile,
+        GifFileType *GifFile,
         const int GifExtLen,
-        const void* GifExtension
+        const void *GifExtension,
     )
 
     int EGifPutExtensionTrailer(
-        GifFileType* GifFile
+        GifFileType *GifFile,
     )
 
     int EGifPutExtension(
-        GifFileType* GifFile,
+        GifFileType *GifFile,
         const int GifExtCode,
         const int GifExtLen,
-        const void* GifExtension
+        const void *GifExtension,
     )
 
     int EGifPutCode(
-        GifFileType* GifFile,
+        GifFileType *GifFile,
         int GifCodeSize,
-        const GifByteType* GifCodeBlock
+        const GifByteType *GifCodeBlock,
     )
 
     int EGifPutCodeNext(
-        GifFileType* GifFile,
-        const GifByteType* GifCodeBlock
+        GifFileType *GifFile,
+        const GifByteType *GifCodeBlock,
     )
 
     # decoding
 
-    GifFileType* DGifOpenFileName(
-        const char* GifFileName,
-        int* Error
+    GifFileType *DGifOpenFileName(
+        const char *GifFileName,
+        int *Error,
     )
 
-    GifFileType* DGifOpenFileHandle(
+    GifFileType *DGifOpenFileHandle(
         int GifFileHandle,
-        int* Error
+        int *Error,
     )
 
     int DGifSlurp(
-        GifFileType* GifFile
+        GifFileType *GifFile,
     )
 
-    GifFileType* DGifOpen(
-        void* userPtr,
+    GifFileType *DGifOpen(
+        void *userPtr,
         InputFunc readFunc,
-        int* Error
+        int *Error,
     )
 
     int DGifCloseFile(
-        GifFileType* GifFile,
-        int* ErrorCode
+        GifFileType *GifFile,
+        int *ErrorCode,
     )
 
     # decoding legacy
     int DGifGetScreenDesc(
-        GifFileType* GifFile
+        GifFileType *GifFile,
     )
 
     int DGifGetRecordType(
-        GifFileType* GifFile,
-        GifRecordType* GifType
+        GifFileType *GifFile,
+        GifRecordType *GifType,
     )
 
     int DGifGetImageHeader(
-        GifFileType* GifFile
+        GifFileType *GifFile,
     )
 
     int DGifGetImageDesc(
-        GifFileType* GifFile
+        GifFileType *GifFile,
     )
 
     int DGifGetLine(
-        GifFileType* GifFile,
-        GifPixelType* GifLine,
-        int GifLineLen
+        GifFileType *GifFile,
+        GifPixelType *GifLine,
+        int GifLineLen,
     )
 
     int DGifGetPixel(
-        GifFileType* GifFile,
-        GifPixelType GifPixel
+        GifFileType *GifFile,
+        GifPixelType GifPixel,
     )
 
     int DGifGetExtension(
-        GifFileType* GifFile,
-        int* GifExtCode,
-        GifByteType** GifExtension
+        GifFileType *GifFile,
+        int *GifExtCode,
+        GifByteType **GifExtension,
     )
 
     int DGifGetExtensionNext(
-        GifFileType* GifFile,
-        GifByteType** GifExtension
+        GifFileType *GifFile,
+        GifByteType **GifExtension,
     )
 
     int DGifGetCode(
-        GifFileType* GifFile,
-        int* GifCodeSize,
-        GifByteType** GifCodeBlock
+        GifFileType *GifFile,
+        int *GifCodeSize,
+        GifByteType **GifCodeBlock,
     )
 
     int DGifGetCodeNext(
-        GifFileType* GifFile,
-        GifByteType** GifCodeBlock
+        GifFileType *GifFile,
+        GifByteType **GifCodeBlock,
     )
 
     int DGifGetLZCodes(
-        GifFileType* GifFile,
-        int* GifCode
+        GifFileType *GifFile,
+        int *GifCode,
     )
 
-    const char* DGifGetGifVersion(
-        GifFileType* GifFile
+    const char *DGifGetGifVersion(
+        GifFileType *GifFile,
     )
 
     # from gif_alloc.c
 
-    ColorMapObject* GifMakeMapObject(
+    ColorMapObject *GifMakeMapObject(
         int ColorCount,
-        const GifColorType* ColorMap
+        const GifColorType *ColorMap,
     )
 
     void GifFreeMapObject(
-        ColorMapObject* Object
+        ColorMapObject *Object,
     )
 
-    ColorMapObject* GifUnionColorMap(
-        const ColorMapObject* ColorIn1,
-        const ColorMapObject* ColorIn2,
-        GifPixelType* ColorTransIn2
+    ColorMapObject *GifUnionColorMap(
+        const ColorMapObject *ColorIn1,
+        const ColorMapObject *ColorIn2,
+        GifPixelType *ColorTransIn2,
     )
 
     int GifBitSize(
-        int n
+        int n,
     )
 
     # slurp mode
 
     void GifApplyTranslation(
-        SavedImage* Image,
-        const GifPixelType* Translation
+        SavedImage *Image,
+        const GifPixelType *Translation,
     )
 
     int GifAddExtensionBlock(
-        int* ExtensionBlock_Count,
-        ExtensionBlock** ExtensionBlocks,
+        int *ExtensionBlock_Count,
+        ExtensionBlock **ExtensionBlocks,
         int Function,
         unsigned int Len,
-        unsigned char* ExtData
+        unsigned char *ExtData,
     )
 
     void GifFreeExtensions(
-        int* ExtensionBlock_Count,
-        ExtensionBlock** ExtensionBlocks
+        int *ExtensionBlock_Count,
+        ExtensionBlock **ExtensionBlocks,
     )
 
-    SavedImage* GifMakeSavedImage(
-        GifFileType* GifFile,
-        const SavedImage* CopyFrom
+    SavedImage *GifMakeSavedImage(
+        GifFileType *GifFile,
+        const SavedImage *CopyFrom,
     )
 
     void GifFreeSavedImages(
-        GifFileType* GifFile
+        GifFileType *GifFile,
     )
 
     # GIF89 graphics control blocks
 
     int DGifExtensionToGCB(
         const size_t GifExtensionLength,
-        const GifByteType* GifExtension,
-        GraphicsControlBlock* GCB
+        const GifByteType *GifExtension,
+        GraphicsControlBlock *GCB,
     )
 
     size_t EGifGCBToExtension(
-        const GraphicsControlBlock* GCB,
-        GifByteType* GifExtension
+        const GraphicsControlBlock *GCB,
+        GifByteType *GifExtension,
     )
 
     int DGifSavedExtensionToGCB(
-        GifFileType* GifFile,
+        GifFileType *GifFile,
         int ImageIndex,
-        GraphicsControlBlock* GCB
+        GraphicsControlBlock *GCB,
     )
 
     int EGifGCBToSavedExtension(
-        const GraphicsControlBlock* GCB,
-        GifFileType* GifFile,
-        int ImageIndex
+        const GraphicsControlBlock *GCB,
+        GifFileType *GifFile,
+        int ImageIndex,
     )
 
     # internal utility font
@@ -418,37 +421,37 @@ cdef extern from 'gif_lib.h' nogil:
     # extern const unsigned char GifAsciiTable8x8[][GIF_FONT_WIDTH]
 
     void GifDrawText8x8(
-        SavedImage* Image,
+        SavedImage *Image,
         const int x,
         const int y,
-        const char* legend,
-        const int color
+        const char *legend,
+        const int color,
     )
 
     void GifDrawBox(
-        SavedImage* Image,
+        SavedImage *Image,
         const int x,
         const int y,
         const int w,
         const int d,
-        const int color
+        const int color,
     )
 
     void GifDrawRectangle(
-        SavedImage* Image,
+        SavedImage *Image,
         const int x,
         const int y,
         const int w,
         const int d,
-        const int color
+        const int color,
     )
 
     void GifDrawBoxedText8x8(
-        SavedImage* Image,
+        SavedImage *Image,
         const int x,
         const int y,
-        const char* legend,
+        const char *legend,
         const int border,
         const int bg,
-        const int fg
+        const int fg,
     )
