@@ -7,7 +7,7 @@ from libc.stdint cimport uint8_t, uint16_t
 
 cdef extern from 'pcx.h' nogil:
 
-    char* PCX_VERSION
+    char *PCX_VERSION
 
     int PCX_OK
     int PCX_ERROR
@@ -42,40 +42,40 @@ cdef extern from 'pcx.h' nogil:
         uint16_t palette_type
         uint8_t[768] palette
 
-    int pcx_check_ "pcx_check" (
-        const uint8_t* src,
-        const ssize_t srcsize
+    int pcx_check_ "pcx_check"(
+        const uint8_t *src,
+        const ssize_t srcsize,
     )
 
-    int pcx_info_ "pcx_info" (
-        const uint8_t* src,
+    int pcx_info_ "pcx_info"(
+        const uint8_t *src,
         const ssize_t srcsize,
         const ssize_t index,
-        pcx_info_t* info
+        pcx_info_t *info,
     )
 
-    ssize_t pcx_decode_ "pcx_decode" (
-        const uint8_t* src,
+    ssize_t pcx_decode_ "pcx_decode"(
+        const uint8_t *src,
         const ssize_t srcsize,
         const ssize_t index,
-        pcx_info_t* info,
-        uint8_t* dst,
-        const ssize_t dstsize
+        pcx_info_t *info,
+        uint8_t *dst,
+        const ssize_t dstsize,
     )
 
     ssize_t pcx_encode_size(
         const ssize_t width,
         const ssize_t height,
         const ssize_t samples,
-        const ssize_t frames
+        const ssize_t frames,
     )
 
-    ssize_t pcx_encode_ "pcx_encode" (
-        const uint8_t* src,
+    ssize_t pcx_encode_ "pcx_encode"(
+        const uint8_t *src,
         const ssize_t width,
         const ssize_t height,
         const ssize_t samples,
         const ssize_t frames,
-        uint8_t* dst,
-        const ssize_t dstsize
+        uint8_t *dst,
+        const ssize_t dstsize,
     )
