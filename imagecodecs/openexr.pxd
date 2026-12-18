@@ -57,22 +57,30 @@ cdef extern from 'openexr_errors.h' nogil:
 
     ctypedef int32_t exr_result_t
 
-    const char* exr_get_default_error_message(exr_result_t code)
+    const char *exr_get_default_error_message(
+        exr_result_t code,
+    )
 
-    const char* exr_get_error_code_as_string(exr_result_t code)
+    const char *exr_get_error_code_as_string(
+        exr_result_t code,
+    )
 
 
 cdef extern from 'openexr_base.h' nogil:
 
-    ctypedef void* (*exr_memory_allocation_func_t)(size_t bytes)
+    ctypedef void * (*exr_memory_allocation_func_t)(
+        size_t bytes,
+    )
 
-    ctypedef void (*exr_memory_free_func_t)(void* ptr)
+    ctypedef void (*exr_memory_free_func_t)(
+        void *ptr,
+    )
 
     void exr_get_library_version(
-        int* maj,
-        int* min,
-        int* patch,
-        const char** extra
+        int *maj,
+        int *min,
+        int *patch,
+        const char **extra,
     )
 
 
@@ -145,7 +153,7 @@ cdef extern from 'openexr_attr.h' nogil:
     ctypedef struct exr_attr_string_t:
         int32_t length
         int32_t alloc_size
-        const char* str
+        const char *str
 
     ctypedef struct exr_attr_chlist_entry_t:
         exr_attr_string_t name
@@ -158,7 +166,7 @@ cdef extern from 'openexr_attr.h' nogil:
     ctypedef struct exr_attr_chlist_t:
         int num_channels
         int num_alloced
-        const exr_attr_chlist_entry_t* entries
+        const exr_attr_chlist_entry_t *entries
 
 
 cdef extern from 'openexr_context.h' nogil:
@@ -166,49 +174,51 @@ cdef extern from 'openexr_context.h' nogil:
     ctypedef struct _priv_exr_context_t:
         pass
 
-    ctypedef _priv_exr_context_t* exr_context_t
-    ctypedef const _priv_exr_context_t* exr_const_context_t
+    ctypedef _priv_exr_context_t *exr_context_t
+    ctypedef const _priv_exr_context_t *exr_const_context_t
 
+    # fmt: off
     ctypedef exr_result_t (*exr_stream_error_func_ptr_t)(
         exr_const_context_t ctxt,
         exr_result_t code,
-        const char* fmt,
+        const char *fmt,
         ...
     )
+    # fmt: on
 
     ctypedef void (*exr_error_handler_cb_t)(
         exr_const_context_t ctxt,
         exr_result_t code,
-        const char* msg
+        const char *msg,
     )
 
     ctypedef void (*exr_destroy_stream_func_ptr_t)(
         exr_const_context_t ctxt,
-        void* userdata,
-        int failed
+        void *userdata,
+        int failed,
     )
 
     ctypedef int64_t (*exr_query_size_func_ptr_t)(
         exr_const_context_t ctxt,
-        void* userdata
+        void *userdata,
     )
 
     ctypedef int64_t (*exr_read_func_ptr_t)(
         exr_const_context_t ctxt,
-        void* userdata,
-        void* buffer,
+        void *userdata,
+        void *buffer,
         uint64_t sz,
         uint64_t offset,
-        exr_stream_error_func_ptr_t error_cb
+        exr_stream_error_func_ptr_t error_cb,
     )
 
     ctypedef int64_t (*exr_write_func_ptr_t)(
         exr_const_context_t ctxt,
-        void* userdata,
-        const void* buffer,
+        void *userdata,
+        const void *buffer,
         uint64_t sz,
         uint64_t offset,
-        exr_stream_error_func_ptr_t error_cb
+        exr_stream_error_func_ptr_t error_cb,
     )
 
     ctypedef struct exr_context_initializer_t:
@@ -216,7 +226,7 @@ cdef extern from 'openexr_context.h' nogil:
         exr_error_handler_cb_t error_handler_fn
         exr_memory_allocation_func_t alloc_fn
         exr_memory_free_func_t free_fn
-        void* user_data
+        void *user_data
         exr_read_func_ptr_t read_fn
         exr_query_size_func_ptr_t size_fn
         exr_write_func_ptr_t write_fn
@@ -236,68 +246,72 @@ cdef extern from 'openexr_context.h' nogil:
         EXR_INTERMEDIATE_TEMP_FILE
 
     exr_result_t exr_start_read(
-        exr_context_t* ctxt,
-        const char* filename,
-        const exr_context_initializer_t* ctxtdata
+        exr_context_t *ctxt,
+        const char *filename,
+        const exr_context_initializer_t *ctxtdata,
     )
 
     exr_result_t exr_start_write(
-        exr_context_t* ctxt,
-        const char* filename,
+        exr_context_t *ctxt,
+        const char *filename,
         exr_default_write_mode_t default_mode,
-        const exr_context_initializer_t* ctxtdata
+        const exr_context_initializer_t *ctxtdata,
     )
 
-    exr_result_t exr_finish(exr_context_t* ctxt)
+    exr_result_t exr_finish(
+        exr_context_t *ctxt,
+    )
 
     exr_result_t exr_get_file_name(
         exr_const_context_t ctxt,
-        const char** name
+        const char **name,
     )
 
-    exr_result_t exr_write_header(exr_context_t ctxt)
+    exr_result_t exr_write_header(
+        exr_context_t ctxt,
+    )
 
 
 cdef extern from 'openexr_part.h' nogil:
 
     exr_result_t exr_get_count(
         exr_const_context_t ctxt,
-        int* count
+        int *count,
     )
 
     exr_result_t exr_get_name(
         exr_const_context_t ctxt,
         int part_index,
-        const char** out
+        const char **out,
     )
 
     exr_result_t exr_get_storage(
         exr_const_context_t ctxt,
         int part_index,
-        exr_storage_t* out
+        exr_storage_t *out,
     )
 
     exr_result_t exr_add_part(
         exr_context_t ctxt,
-        const char* partname,
+        const char *partname,
         exr_storage_t type,
-        int* new_index
+        int *new_index,
     )
 
     exr_result_t exr_get_tile_descriptor(
         exr_const_context_t ctxt,
         int part_index,
-        uint32_t* xsize,
-        uint32_t* ysize,
-        exr_tile_level_mode_t* level,
-        exr_tile_round_mode_t* round
+        uint32_t *xsize,
+        uint32_t *ysize,
+        exr_tile_level_mode_t *level,
+        exr_tile_round_mode_t *round,
     )
 
     exr_result_t exr_get_tile_levels(
         exr_const_context_t ctxt,
         int part_index,
-        int32_t* levelsx,
-        int32_t* levelsy
+        int32_t *levelsx,
+        int32_t *levelsy,
     )
 
     exr_result_t exr_get_tile_counts(
@@ -305,8 +319,8 @@ cdef extern from 'openexr_part.h' nogil:
         int part_index,
         int levelx,
         int levely,
-        int32_t* countx,
-        int32_t* county
+        int32_t *countx,
+        int32_t *county,
     )
 
     exr_result_t exr_get_tile_sizes(
@@ -314,8 +328,8 @@ cdef extern from 'openexr_part.h' nogil:
         int part_index,
         int levelx,
         int levely,
-        int32_t* tilew,
-        int32_t* tileh
+        int32_t *tilew,
+        int32_t *tileh,
     )
 
     exr_result_t exr_get_level_sizes(
@@ -323,44 +337,44 @@ cdef extern from 'openexr_part.h' nogil:
         int part_index,
         int levelx,
         int levely,
-        int32_t* levw,
-        int32_t* levh
+        int32_t *levw,
+        int32_t *levh,
     )
 
     exr_result_t exr_get_scanlines_per_chunk(
         exr_const_context_t ctxt,
         int part_index,
-        int32_t* out
+        int32_t *out,
     )
 
     exr_result_t exr_get_chunk_count(
         exr_const_context_t ctxt,
         int part_index,
-        int32_t* out
+        int32_t *out,
     )
 
     exr_result_t exr_get_chunk_table(
         exr_const_context_t ctxt,
         int part_index,
-        uint64_t** table,
-        int32_t* count
+        uint64_t **table,
+        int32_t *count,
     )
 
     exr_result_t exr_validate_chunk_table(
         exr_context_t ctxt,
-        int part_index
+        int part_index,
     )
 
     exr_result_t exr_get_chunk_unpacked_size(
         exr_const_context_t ctxt,
         int part_index,
-        uint64_t* out
+        uint64_t *out,
     )
 
     exr_result_t exr_get_zip_compression_level(
         exr_const_context_t ctxt,
         int part_index,
-        int* out
+        int *out,
     )
 
     exr_result_t exr_initialize_required_attr_simple(
@@ -368,122 +382,122 @@ cdef extern from 'openexr_part.h' nogil:
         int part_index,
         int32_t width,
         int32_t height,
-        exr_compression_t ctype
+        exr_compression_t ctype,
     )
 
     exr_result_t exr_get_channels(
         exr_const_context_t ctxt,
         int part_index,
-        const exr_attr_chlist_t** chlist
+        const exr_attr_chlist_t **chlist,
     )
 
     exr_result_t exr_add_channel(
         exr_context_t ctxt,
         int part_index,
-        const char* name,
+        const char *name,
         exr_pixel_type_t ptype,
         exr_perceptual_treatment_t percept,
         int32_t xsamp,
-        int32_t ysamp
+        int32_t ysamp,
     )
 
     exr_result_t exr_get_compression(
         exr_const_context_t ctxt,
         int part_index,
-        exr_compression_t* compression
+        exr_compression_t *compression,
     )
 
     exr_result_t exr_set_compression(
         exr_context_t ctxt,
         int part_index,
-        exr_compression_t ctype
+        exr_compression_t ctype,
     )
 
     exr_result_t exr_get_data_window(
         exr_const_context_t ctxt,
         int part_index,
-        exr_attr_box2i_t* out
+        exr_attr_box2i_t *out,
     )
 
     exr_result_t exr_set_data_window(
         exr_context_t ctxt,
         int part_index,
-        const exr_attr_box2i_t* dw
+        const exr_attr_box2i_t *dw,
     )
 
     exr_result_t exr_get_display_window(
         exr_const_context_t ctxt,
         int part_index,
-        exr_attr_box2i_t* out
+        exr_attr_box2i_t *out,
     )
 
     exr_result_t exr_set_display_window(
         exr_context_t ctxt,
         int part_index,
-        const exr_attr_box2i_t* dw
+        const exr_attr_box2i_t *dw,
     )
 
     exr_result_t exr_set_lineorder(
         exr_context_t ctxt,
         int part_index,
-        exr_lineorder_t lo
+        exr_lineorder_t lo,
     )
 
     exr_result_t exr_set_zip_compression_level(
         exr_context_t ctxt,
         int part_index,
-        int level
+        int level,
     )
 
     exr_result_t exr_set_dwa_compression_level(
         exr_context_t ctxt,
         int part_index,
-        float level
+        float level,
     )
 
     exr_result_t exr_get_lossy_htj2k_quality(
         exr_const_context_t ctxt,
         int part_index,
-        float* level
+        float *level,
     )
 
     exr_result_t exr_set_lossy_htj2k_quality(
         exr_context_t ctxt,
         int part_index,
-        float level
+        float level,
     )
 
     exr_result_t exr_get_zstd_compression_level(
         exr_const_context_t ctxt,
         int part_index,
-        int32_t* level
+        int32_t *level,
     )
 
     exr_result_t exr_set_zstd_compression_level(
         exr_context_t ctxt,
         int part_index,
-        int level
+        int level,
     )
 
     exr_result_t exr_set_name(
         exr_context_t ctxt,
         int part_index,
-        const char* val
+        const char *val,
     )
 
     exr_result_t exr_attr_set_string(
         exr_context_t ctxt,
         int part_index,
-        const char* name,
-        const char* s
+        const char *name,
+        const char *s,
     )
 
     exr_result_t exr_attr_get_string(
         exr_const_context_t ctxt,
         int part_index,
-        const char* name,
-        int32_t* length,
-        const char** out
+        const char *name,
+        int32_t *length,
+        const char **out,
     )
 
 
@@ -499,7 +513,7 @@ cdef extern from 'openexr_coding.h' nogil:
         EXR_TRANSCODE_BUFFER_SAMPLES
 
     ctypedef struct exr_coding_channel_info_t:
-        const char* channel_name
+        const char *channel_name
         int32_t height
         int32_t width
         int32_t x_samples
@@ -511,8 +525,8 @@ cdef extern from 'openexr_coding.h' nogil:
         uint16_t user_data_type
         int32_t user_pixel_stride
         int32_t user_line_stride
-        uint8_t* decode_to_ptr
-        const uint8_t* encode_from_ptr
+        uint8_t *decode_to_ptr
+        const uint8_t *encode_from_ptr
 
 
 cdef extern from 'openexr_chunkio.h' nogil:
@@ -537,7 +551,7 @@ cdef extern from 'openexr_chunkio.h' nogil:
         exr_const_context_t ctxt,
         int part_index,
         int y,
-        exr_chunk_info_t* cinfo
+        exr_chunk_info_t *cinfo,
     )
 
     exr_result_t exr_read_tile_chunk_info(
@@ -547,14 +561,14 @@ cdef extern from 'openexr_chunkio.h' nogil:
         int tiley,
         int levelx,
         int levely,
-        exr_chunk_info_t* cinfo
+        exr_chunk_info_t *cinfo,
     )
 
     exr_result_t exr_write_scanline_chunk_info(
         exr_context_t ctxt,
         int part_index,
         int y,
-        exr_chunk_info_t* cinfo
+        exr_chunk_info_t *cinfo,
     )
 
 
@@ -562,58 +576,58 @@ cdef extern from 'openexr_encode.h' nogil:
 
     ctypedef struct exr_encode_pipeline_t:
         size_t pipe_size
-        exr_coding_channel_info_t* channels
+        exr_coding_channel_info_t *channels
         int16_t channel_count
         uint16_t encode_flags
         int part_index
         exr_const_context_t context
         exr_chunk_info_t chunk
-        void* encoding_user_data
-        void* packed_buffer
+        void *encoding_user_data
+        void *packed_buffer
         uint64_t packed_bytes
         size_t packed_alloc_size
-        int32_t* sample_count_table
+        int32_t *sample_count_table
         size_t sample_count_alloc_size
-        void* packed_sample_count_table
+        void *packed_sample_count_table
         size_t packed_sample_count_bytes
         size_t packed_sample_count_alloc_size
-        void* compressed_buffer
+        void *compressed_buffer
         size_t compressed_bytes
         size_t compressed_alloc_size
-        void* scratch_buffer_1
+        void *scratch_buffer_1
         size_t scratch_alloc_size_1
-        void* scratch_buffer_2
+        void *scratch_buffer_2
         size_t scratch_alloc_size_2
 
     exr_result_t exr_encoding_initialize(
         exr_const_context_t ctxt,
         int part_index,
-        const exr_chunk_info_t* cinfo,
-        exr_encode_pipeline_t* encode_pipe
+        const exr_chunk_info_t *cinfo,
+        exr_encode_pipeline_t *encode_pipe,
     )
 
     exr_result_t exr_encoding_choose_default_routines(
         exr_const_context_t ctxt,
         int part_index,
-        exr_encode_pipeline_t* encode_pipe
+        exr_encode_pipeline_t *encode_pipe,
     )
 
     exr_result_t exr_encoding_update(
         exr_const_context_t ctxt,
         int part_index,
-        const exr_chunk_info_t* cinfo,
-        exr_encode_pipeline_t* encode_pipe
+        const exr_chunk_info_t *cinfo,
+        exr_encode_pipeline_t *encode_pipe,
     )
 
     exr_result_t exr_encoding_run(
         exr_const_context_t ctxt,
         int part_index,
-        exr_encode_pipeline_t* encode_pipe
+        exr_encode_pipeline_t *encode_pipe,
     )
 
     exr_result_t exr_encoding_destroy(
         exr_const_context_t ctxt,
-        exr_encode_pipeline_t* encode_pipe
+        exr_encode_pipeline_t *encode_pipe,
     )
 
 
@@ -621,7 +635,7 @@ cdef extern from 'openexr_decode.h' nogil:
 
     ctypedef struct exr_decode_pipeline_t:
         size_t pipe_size
-        exr_coding_channel_info_t* channels
+        exr_coding_channel_info_t *channels
         int16_t channel_count
         uint16_t decode_flags
         int part_index
@@ -630,39 +644,39 @@ cdef extern from 'openexr_decode.h' nogil:
         int32_t user_line_begin_skip
         int32_t user_line_end_ignore
         uint64_t bytes_decompressed
-        void* decoding_user_data
-        void* packed_buffer
+        void *decoding_user_data
+        void *packed_buffer
         size_t packed_alloc_size
-        void* unpacked_buffer
+        void *unpacked_buffer
         size_t unpacked_alloc_size
 
     exr_result_t exr_decoding_initialize(
         exr_const_context_t ctxt,
         int part_index,
-        const exr_chunk_info_t* cinfo,
-        exr_decode_pipeline_t* decode
+        const exr_chunk_info_t *cinfo,
+        exr_decode_pipeline_t *decode,
     )
 
     exr_result_t exr_decoding_choose_default_routines(
         exr_const_context_t ctxt,
         int part_index,
-        exr_decode_pipeline_t* decode
+        exr_decode_pipeline_t *decode,
     )
 
     exr_result_t exr_decoding_update(
         exr_const_context_t ctxt,
         int part_index,
-        const exr_chunk_info_t* cinfo,
-        exr_decode_pipeline_t* decode
+        const exr_chunk_info_t *cinfo,
+        exr_decode_pipeline_t *decode,
     )
 
     exr_result_t exr_decoding_run(
         exr_const_context_t ctxt,
         int part_index,
-        exr_decode_pipeline_t* decode
+        exr_decode_pipeline_t *decode,
     )
 
     exr_result_t exr_decoding_destroy(
         exr_const_context_t ctxt,
-        exr_decode_pipeline_t* decode
+        exr_decode_pipeline_t *decode,
     )
