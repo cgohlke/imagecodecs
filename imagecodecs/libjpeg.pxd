@@ -17,8 +17,8 @@ cdef extern from 'jpeglib.h' nogil:
     ctypedef char JOCTET
     ctypedef unsigned int JDIMENSION
     ctypedef unsigned short JSAMPLE
-    ctypedef JSAMPLE* JSAMPROW
-    ctypedef JSAMPROW* JSAMPARRAY
+    ctypedef JSAMPLE *JSAMPROW
+    ctypedef JSAMPROW *JSAMPARRAY
 
     ctypedef enum J_COLOR_SPACE:
         JCS_UNKNOWN
@@ -42,23 +42,36 @@ cdef extern from 'jpeglib.h' nogil:
         pass
 
     struct jpeg_destination_mgr:
-        JOCTET* next_output_byte
+        JOCTET *next_output_byte
         size_t free_in_buffer
-        void init_destination(jpeg_compress_struct*) nogil
-        boolean empty_output_buffer(jpeg_compress_struct*) nogil
-        void term_destination(jpeg_compress_struct*) nogil
+        void init_destination(
+            jpeg_compress_struct *,
+        ) nogil
+        boolean empty_output_buffer(
+            jpeg_compress_struct *,
+        ) nogil
+        void term_destination(
+            jpeg_compress_struct *,
+        ) nogil
 
     int JMSG_LENGTH_MAX
 
     struct jpeg_error_mgr:
         int msg_code
-        const char** jpeg_message_table
-        noreturn_t error_exit(jpeg_common_struct*) nogil
-        void output_message(jpeg_common_struct*) nogil
-        void format_message(jpeg_common_struct* cinfo, char* buffer) nogil
+        const char **jpeg_message_table
+        noreturn_t error_exit(
+            jpeg_common_struct *,
+        ) nogil
+        void output_message(
+            jpeg_common_struct *,
+        ) nogil
+        void format_message(
+            jpeg_common_struct *cinfo,
+            char *buffer,
+        ) nogil
 
     struct jpeg_common_struct:
-        jpeg_error_mgr* err
+        jpeg_error_mgr *err
 
     struct jpeg_component_info:
         int component_id
@@ -67,18 +80,18 @@ cdef extern from 'jpeglib.h' nogil:
         int v_samp_factor
 
     struct jpeg_marker_struct:
-        jpeg_marker_struct* next
+        jpeg_marker_struct *next
         unsigned int marker
         unsigned int original_length
         unsigned int data_length
-        JOCTET* data
+        JOCTET *data
 
-    ctypedef jpeg_marker_struct* jpeg_saved_marker_ptr
+    ctypedef jpeg_marker_struct *jpeg_saved_marker_ptr
 
     struct jpeg_decompress_struct:
-        jpeg_error_mgr* err
-        void* client_data
-        jpeg_source_mgr* src
+        jpeg_error_mgr *err
+        void *client_data
+        jpeg_source_mgr *src
         JDIMENSION image_width
         JDIMENSION image_height
         JDIMENSION output_width
@@ -105,15 +118,15 @@ cdef extern from 'jpeglib.h' nogil:
         int data_precision
         double output_gamma
         jpeg_saved_marker_ptr marker_list
-        jpeg_component_info* comp_info
+        jpeg_component_info *comp_info
         boolean progressive_mode
         boolean arith_code
         unsigned int restart_interval
 
     struct jpeg_compress_struct:
-        jpeg_error_mgr* err
-        void* client_data
-        jpeg_destination_mgr* dest
+        jpeg_error_mgr *err
+        void *client_data
+        jpeg_destination_mgr *dest
         JDIMENSION image_width
         JDIMENSION image_height
         int input_components
@@ -126,7 +139,7 @@ cdef extern from 'jpeglib.h' nogil:
         boolean optimize_coding
         JDIMENSION next_scanline
         boolean progressive_mode
-        jpeg_component_info* comp_info
+        jpeg_component_info *comp_info
         # JPEG_LIB_VERSION >= 70
         unsigned int scale_num
         unsigned int scale_denom
@@ -134,88 +147,88 @@ cdef extern from 'jpeglib.h' nogil:
         JDIMENSION jpeg_height
         boolean do_fancy_downsampling
 
-    jpeg_error_mgr* jpeg_std_error(
-        jpeg_error_mgr*
+    jpeg_error_mgr *jpeg_std_error(
+        jpeg_error_mgr *,
     )
 
     void jpeg_create_decompress(
-        jpeg_decompress_struct*
+        jpeg_decompress_struct *,
     )
 
     void jpeg_destroy_decompress(
-        jpeg_decompress_struct*
+        jpeg_decompress_struct *,
     )
 
     int jpeg_read_header(
-        jpeg_decompress_struct*,
-        boolean
+        jpeg_decompress_struct *,
+        boolean,
     )
 
     boolean jpeg_start_decompress(
-        jpeg_decompress_struct*
+        jpeg_decompress_struct *,
     )
 
     boolean jpeg_finish_decompress(
-        jpeg_decompress_struct*
+        jpeg_decompress_struct *,
     )
 
     JDIMENSION jpeg_read_scanlines(
-        jpeg_decompress_struct*,
+        jpeg_decompress_struct *,
         JSAMPARRAY,
-        JDIMENSION
+        JDIMENSION,
     )
 
     void jpeg_mem_src(
-        jpeg_decompress_struct*,
-        unsigned char*,
-        unsigned long
+        jpeg_decompress_struct *,
+        unsigned char *,
+        unsigned long,
     )
 
     void jpeg_mem_dest(
-        jpeg_compress_struct*,
-        unsigned char**,
-        unsigned long*
+        jpeg_compress_struct *,
+        unsigned char **,
+        unsigned long *,
     )
 
     void jpeg_create_compress(
-        jpeg_compress_struct*
+        jpeg_compress_struct *,
     )
 
     void jpeg_destroy_compress(
-        jpeg_compress_struct*
+        jpeg_compress_struct *,
     )
 
     void jpeg_set_defaults(
-        jpeg_compress_struct*
+        jpeg_compress_struct *,
     )
 
     void jpeg_set_quality(
-        jpeg_compress_struct*,
+        jpeg_compress_struct *,
         int,
-        boolean
+        boolean,
     )
 
     void jpeg_start_compress(
-        jpeg_compress_struct*,
-        boolean
+        jpeg_compress_struct *,
+        boolean,
     )
 
     void jpeg_finish_compress(
-        jpeg_compress_struct*
+        jpeg_compress_struct *,
     )
 
     JDIMENSION jpeg_write_scanlines(
-        jpeg_compress_struct*,
+        jpeg_compress_struct *,
         JSAMPARRAY,
-        JDIMENSION
+        JDIMENSION,
     )
 
     void jpeg_set_colorspace(
-        jpeg_compress_struct* cinfo,
-        J_COLOR_SPACE colorspace
+        jpeg_compress_struct *cinfo,
+        J_COLOR_SPACE colorspace,
     )
 
-    ctypedef JSAMPARRAY* JSAMPIMAGE
+    ctypedef JSAMPARRAY *JSAMPIMAGE
 
     ctypedef struct jvirt_sarray_control:
         pass
@@ -223,9 +236,9 @@ cdef extern from 'jpeglib.h' nogil:
     ctypedef struct jvirt_barray_control:
         pass
 
-    ctypedef jvirt_sarray_control* jvirt_sarray_ptr
+    ctypedef jvirt_sarray_control *jvirt_sarray_ptr
 
-    ctypedef jvirt_barray_control* jvirt_barray_ptr
+    ctypedef jvirt_barray_control *jvirt_barray_ptr
 
     int JPEG_SUSPENDED
     int JPEG_HEADER_OK
@@ -242,108 +255,108 @@ cdef extern from 'jpeglib.h' nogil:
     int JPEG_COM
 
     void jpeg_stdio_dest(
-        jpeg_compress_struct* cinfo,
-        FILE* outfile
+        jpeg_compress_struct *cinfo,
+        FILE *outfile,
     )
 
     void jpeg_stdio_src(
-        jpeg_decompress_struct* cinfo,
-        FILE* infile
+        jpeg_decompress_struct *cinfo,
+        FILE *infile,
     )
 
     void jpeg_simple_progression(
-        jpeg_compress_struct* cinfo
+        jpeg_compress_struct *cinfo,
     )
 
     void jpeg_suppress_tables(
-        jpeg_compress_struct* cinfo,
-        boolean suppress
+        jpeg_compress_struct *cinfo,
+        boolean suppress,
     )
 
     void jpeg_write_marker(
-        jpeg_compress_struct* cinfo,
+        jpeg_compress_struct *cinfo,
         int marker,
-        const JOCTET* dataptr,
-        unsigned int datalen
+        const JOCTET *dataptr,
+        unsigned int datalen,
     )
 
     JDIMENSION jpeg_write_raw_data(
-        jpeg_compress_struct* cinfo,
+        jpeg_compress_struct *cinfo,
         JSAMPIMAGE data,
-        JDIMENSION num_lines
+        JDIMENSION num_lines,
     )
 
     void jpeg_calc_jpeg_dimensions(
-        jpeg_compress_struct* cinfo
+        jpeg_compress_struct *cinfo,
     )
 
     JDIMENSION jpeg_read_raw_data(
-        jpeg_decompress_struct* cinfo,
+        jpeg_decompress_struct *cinfo,
         JSAMPIMAGE data,
-        JDIMENSION max_lines
+        JDIMENSION max_lines,
     )
 
     boolean jpeg_has_multiple_scans(
-        jpeg_decompress_struct* cinfo
+        jpeg_decompress_struct *cinfo,
     )
 
     boolean jpeg_start_output(
-        jpeg_decompress_struct* cinfo,
-        int scan_number
+        jpeg_decompress_struct *cinfo,
+        int scan_number,
     )
 
     boolean jpeg_finish_output(
-        jpeg_decompress_struct* cinfo
+        jpeg_decompress_struct *cinfo,
     )
 
     boolean jpeg_input_complete(
-        jpeg_decompress_struct* cinfo
+        jpeg_decompress_struct *cinfo,
     )
 
     void jpeg_new_colormap(
-        jpeg_decompress_struct* cinfo
+        jpeg_decompress_struct *cinfo,
     )
 
     int jpeg_consume_input(
-        jpeg_decompress_struct* cinfo
+        jpeg_decompress_struct *cinfo,
     )
 
     void jpeg_calc_output_dimensions(
-        jpeg_decompress_struct* cinfo
+        jpeg_decompress_struct *cinfo,
     )
 
     void jpeg_save_markers(
-        jpeg_decompress_struct* cinfo,
+        jpeg_decompress_struct *cinfo,
         int marker_code,
-        unsigned int length_limit
+        unsigned int length_limit,
     )
 
-    jvirt_barray_ptr* jpeg_read_coefficients(
-        jpeg_decompress_struct* cinfo
+    jvirt_barray_ptr *jpeg_read_coefficients(
+        jpeg_decompress_struct *cinfo,
     )
 
     void jpeg_write_coefficients(
-        jpeg_compress_struct* cinfo,
-        jvirt_barray_ptr* coef_arrays
+        jpeg_compress_struct *cinfo,
+        jvirt_barray_ptr *coef_arrays,
     )
 
     void jpeg_copy_critical_parameters(
-        jpeg_decompress_struct* srcinfo,
-        jpeg_compress_struct* dstinfo
+        jpeg_decompress_struct *srcinfo,
+        jpeg_compress_struct *dstinfo,
     )
 
     void jpeg_abort_compress(
-        jpeg_compress_struct* cinfo
+        jpeg_compress_struct *cinfo,
     )
 
     void jpeg_abort_decompress(
-        jpeg_decompress_struct* cinfo
+        jpeg_decompress_struct *cinfo,
     )
 
     void jpeg_abort(
-        jpeg_common_struct* cinfo
+        jpeg_common_struct *cinfo,
     )
 
     void jpeg_destroy(
-        jpeg_common_struct* cinfo
+        jpeg_common_struct *cinfo,
     )
