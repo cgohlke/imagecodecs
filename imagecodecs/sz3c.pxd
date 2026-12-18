@@ -3,6 +3,7 @@
 # Cython declarations for the `sz3 3.4.0` library.
 # https://github.com/szcompressor/SZ3
 
+
 cdef extern from 'SZ3c/sz3c.h' nogil:
 
     # error bound mode in SZ2
@@ -31,10 +32,10 @@ cdef extern from 'SZ3c/sz3c.h' nogil:
     int SZ_UINT64
     int SZ_INT64
 
-    unsigned char* SZ_compress_args(
+    unsigned char *SZ_compress_args(
         int dataType,
-        void* data,
-        size_t* outSize,
+        void *data,
+        size_t *outSize,
         int errBoundMode,
         double absErrBound,
         double relBoundRatio,
@@ -43,20 +44,20 @@ cdef extern from 'SZ3c/sz3c.h' nogil:
         size_t r4,
         size_t r3,
         size_t r2,
-        size_t r1
+        size_t r1,
     )
 
-    void* SZ_decompress(
+    void *SZ_decompress(
         int dataType,
-        unsigned char* bytes,
+        unsigned char *bytes,
         size_t byteLength,
         size_t r5,
         size_t r4,
         size_t r3,
         size_t r2,
-        size_t r1
+        size_t r1,
     )
 
     void free_buf(
-        void* p
+        void *p,
     )
