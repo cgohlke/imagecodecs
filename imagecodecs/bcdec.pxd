@@ -3,6 +3,7 @@
 # Cython declarations for the `bcdec 963c5e5` library.
 # https://github.com/iOrange/bcdec
 
+
 cdef extern from 'bcdec.h' nogil:
 
     int BCDEC_VERSION_MAJOR
@@ -16,42 +17,63 @@ cdef extern from 'bcdec.h' nogil:
     int BCDEC_BC6H_BLOCK_SIZE
     int BCDEC_BC7_BLOCK_SIZE
 
-    int BCDEC_BC1_COMPRESSED_SIZE(int w, int h)
-    int BCDEC_BC2_COMPRESSED_SIZE(int w, int h)
-    int BCDEC_BC3_COMPRESSED_SIZE(int w, int h)
-    int BCDEC_BC4_COMPRESSED_SIZE(int w, int h)
-    int BCDEC_BC5_COMPRESSED_SIZE(int w, int h)
-    int BCDEC_BC6H_COMPRESSED_SIZE(int w, int h)
-    int BCDEC_BC7_COMPRESSED_SIZE(int w, int h)
+    int BCDEC_BC1_COMPRESSED_SIZE(
+        int w,
+        int h,
+    )
+    int BCDEC_BC2_COMPRESSED_SIZE(
+        int w,
+        int h,
+    )
+    int BCDEC_BC3_COMPRESSED_SIZE(
+        int w,
+        int h,
+    )
+    int BCDEC_BC4_COMPRESSED_SIZE(
+        int w,
+        int h,
+    )
+    int BCDEC_BC5_COMPRESSED_SIZE(
+        int w,
+        int h,
+    )
+    int BCDEC_BC6H_COMPRESSED_SIZE(
+        int w,
+        int h,
+    )
+    int BCDEC_BC7_COMPRESSED_SIZE(
+        int w,
+        int h,
+    )
 
     void bcdec_bc1(
-        const void* compressedBlock,
-        void* decompressedBlock,
-        int destinationPitch
+        const void *compressedBlock,
+        void *decompressedBlock,
+        int destinationPitch,
     )
 
     void bcdec_bc2(
-        const void* compressedBlock,
-        void* decompressedBlock,
-        int destinationPitch
+        const void *compressedBlock,
+        void *decompressedBlock,
+        int destinationPitch,
     )
 
     void bcdec_bc3(
-        const void* compressedBlock,
-        void* decompressedBlock,
-        int destinationPitch
+        const void *compressedBlock,
+        void *decompressedBlock,
+        int destinationPitch,
     )
 
     void bcdec_bc4(
-        const void* compressedBlock,
-        void* decompressedBlock,
-        int destinationPitch
+        const void *compressedBlock,
+        void *decompressedBlock,
+        int destinationPitch,
     )
 
     void bcdec_bc5(
-        const void* compressedBlock,
-        void* decompressedBlock,
-        int destinationPitch
+        const void *compressedBlock,
+        void *decompressedBlock,
+        int destinationPitch,
     )
 
     # BCDEC_BC4BC5_PRECISE
@@ -85,24 +107,25 @@ cdef extern from 'bcdec.h' nogil:
     # )
 
     void bcdec_bc6h_float(
-        const void* compressedBlock,
-        void* decompressedBlock,
+        const void *compressedBlock,
+        void *decompressedBlock,
         int destinationPitch,
-        int isSigned
+        int isSigned,
     )
 
     void bcdec_bc6h_half(
-        const void* compressedBlock,
-        void* decompressedBlock,
+        const void *compressedBlock,
+        void *decompressedBlock,
         int destinationPitch,
-        int isSigned
+        int isSigned,
     )
 
     void bcdec_bc7(
-        const void* compressedBlock,
-        void* decompressedBlock,
-        int destinationPitch
+        const void *compressedBlock,
+        void *decompressedBlock,
+        int destinationPitch,
     )
+
 
 cdef extern from 'bcdec_dds.h' nogil:
 
