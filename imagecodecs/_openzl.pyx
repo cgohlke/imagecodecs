@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """OpenZL codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,17 +47,25 @@ from openzl cimport *
 
 
 class OPENZL:
-    """OPENZL codec constants."""
+    """OPENZL decode-only bytes-bytes codec for OpenZL frames.
+
+    OpenZL is a format-aware compression framework. Each frame describes how to
+    decode it, so a single decoder handles data compressed with any OpenZL
+    compression graph.
+
+    Implemented using the `openzl`_ library.
+
+    """
 
     available = True
 
 
 class OpenzlError(RuntimeError):
-    """OPENZL codec exceptions."""
+    """OPENZL codec exception."""
 
     def __init__(self, func, err):
         cdef:
-            const char* error = ZL_ErrorCode_toString(<ZL_ErrorCode> err)
+            const char *error = ZL_ErrorCode_toString(<ZL_ErrorCode>err)
 
         msg = f'unknown error {err!r}' if error == NULL else error.decode()
         msg = f'{func} returned {msg!r}'
@@ -61,7 +73,7 @@ class OpenzlError(RuntimeError):
 
 
 def openzl_version():
-    """Return openzl library version string."""
+    """Return openzl library version."""
     return (
         f'openzl '
         f'{ZL_LIBRARY_VERSION_MAJOR}.'
@@ -73,13 +85,13 @@ def openzl_version():
 def openzl_check(const uint8_t[::1] data not None, /):
     """Return whether data is OpenZL encoded or None if unknown."""
     cdef:
-        ZL_FrameInfo* fi
+        ZL_FrameInfo *fi
         ZL_Report ret
 
     if data.shape[0] == 0:
         return False
 
-    fi = ZL_FrameInfo_create(<const void*> data._data, <size_t> data.shape[0])
+    fi = ZL_FrameInfo_create(<const void*>data._data, <size_t>data.shape[0])
     if fi == NULL:
         return False
     try:
@@ -96,7 +108,22 @@ def openzl_encode(
     *,
     out=None,
 ):
-    """Return OpenZL encoded data (not implemented)."""
+    """Return OpenZL encoded data (not implemented).
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level.
+            Not used.
+        out:
+            Optional output buffer.
+
+    Raises:
+        NotImplementedError:
+            Always.
+
+    """
     raise NotImplementedError('openzl_encode')
 
 
@@ -106,7 +133,24 @@ def openzl_decode(
     *,
     out=None,
 ):
-    """Return decoded OpenZL data."""
+    """Return decoded OpenZL data.
+
+    Parameters:
+        data:
+            Data to decode.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place or decompressed size is too large.
+        OpenzlError:
+            Decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -124,14 +168,15 @@ def openzl_decode(
         if dstsize < 0:
             with nogil:
                 res = ZL_getDecompressedSize(
-                    <const void*> src._data, <size_t> srcsize,
+                    <const void*>src._data,
+                    <size_t>srcsize,
                 )
             if ZL_isError(res):
                 raise OpenzlError('ZL_getDecompressedSize', ZL_errorCode(res))
             size = ZL_validResult(res)
-            if size > <size_t> PY_SSIZE_T_MAX:
+            if size > <size_t>PY_SSIZE_T_MAX:
                 raise ValueError(f'decompressed size {size} too large')
-            dstsize = <ssize_t> size
+            dstsize = <ssize_t>size
         out = _create_output(outtype, dstsize)
 
     dst = _inplace_input(out) if outgiven else out
@@ -139,10 +184,10 @@ def openzl_decode(
 
     with nogil:
         res = ZL_decompress(
-            <void*> dst._data,
-            <size_t> dstsize,
-            <const void*> src._data,
-            <size_t> srcsize
+            <void*>dst._data,
+            <size_t>dstsize,
+            <const void*>src._data,
+            <size_t>srcsize,
         )
     if ZL_isError(res):
         raise OpenzlError('ZL_decompress', ZL_errorCode(res))
@@ -150,4 +195,4 @@ def openzl_decode(
     size = ZL_validResult(res)
 
     del dst
-    return _return_output(out, dstsize, <ssize_t> size, outgiven)
+    return _return_output(out, dstsize, <ssize_t>size, outgiven)
