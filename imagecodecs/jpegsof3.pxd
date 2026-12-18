@@ -3,9 +3,10 @@
 # Cython declarations for the `jpegsof3 2026.11.11` library.
 # https://github.com/cgohlke/imagecodecs/tree/master/3rdparty/jpegsof3/
 
+
 cdef extern from 'jpegsof3.h' nogil:
 
-    char* JPEGSOF3_VERSION
+    char *JPEGSOF3_VERSION
 
     int JPEGSOF3_OK
     int JPEGSOF3_INVALID_OUTPUT
@@ -22,12 +23,12 @@ cdef extern from 'jpegsof3.h' nogil:
     int JPEGSOF3_INVALID_POINT_TRANSFORM
 
     int decode_jpegsof3(
-        unsigned char* lRawRA,
+        unsigned char *lRawRA,
         ssize_t lRawSz,
-        unsigned char* lImgRA8,
+        unsigned char *lImgRA8,
         ssize_t lImgSz,
-        int* dimX,
-        int* dimY,
-        int* bits,
-        int* frames
+        int *dimX,
+        int *dimY,
+        int *bits,
+        int *frames,
     )
