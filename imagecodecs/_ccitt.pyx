@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,13 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""Codecs for the imagecodecs package using the ccitt.c library.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-- CCITTRLE (CCITT Modified Huffman RLE, TIFF Compression 2)
-- CCITTFAX3 (CCITT Group 3 Fax, T.4, TIFF Compression 3)
-- CCITTFAX4 (CCITT Group 4 Fax, T.6, TIFF Compression 4)
-
-"""
+"""CCITTRLE, CCITTFAX3, and CCITTFAX4 codecs for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -57,7 +55,7 @@ class CCITT:
 
 
 class CcittError(RuntimeError):
-    """CCITT codec exceptions."""
+    """CCITT codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -75,7 +73,7 @@ class CcittError(RuntimeError):
 
 
 def ccitt_version():
-    """Return ccitt library version string."""
+    """Return ccitt library version."""
     return f'ccitt {CCITT_VERSION.decode()}'
 
 
@@ -86,7 +84,26 @@ def ccitt_check(const uint8_t[::1] data not None, /):
 
 # CCITTRLE ####################################################################
 
-CCITTRLE = CCITT
+
+class CCITTRLE:
+    """CCITTRLE decode-only array-bytes codec for lossless bilevel images.
+
+    CCITTRLE (CCITT modified Huffman run-length encoding) encodes each row
+    independently with one-dimensional modified Huffman codes and pads
+    to a byte boundary, without end-of-line codes, as stored in TIFF
+    Compression 2.
+
+    Implemented using the `ccitt.c`_ library.
+
+    Specified in TIFF 6.0.
+
+    See also :py:class:`CCITTFAX3` and :py:class:`CCITTFAX4`.
+
+    """
+
+    available = True
+
+
 CcittrleError = CcittError
 ccittrle_version = ccitt_version
 ccittrle_check = ccitt_check
@@ -100,7 +117,23 @@ def ccittrle_encode(
     axis=None,
     out=None,
 ):
-    """Return CCITTRLE encoded data."""
+    """Return CCITTRLE encoded data (not implemented).
+
+    Parameters:
+        data:
+            Image to encode.
+        level:
+            Not used.
+        axis:
+            Not used.
+        out:
+            Optional output buffer.
+
+    Raises:
+        NotImplementedError:
+            Always.
+
+    """
     raise NotImplementedError('ccittrle_encode')
 
 
@@ -112,13 +145,58 @@ def ccittrle_decode(
     *,
     out=None,
 ):
-    """Return decoded CCITTRLE data."""
+    """Return decoded CCITTRLE data.
+
+    Parameters:
+        data:
+            Data to decode.
+        height:
+            Number of rows.
+            If ``0``, the number of rows is derived from the output size.
+        width:
+            Number of columns.
+            Required if ``out`` is not provided.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input is ``None``, ``width`` is missing,
+            or output shape mismatches.
+        CcittError:
+            Decoding failed.
+
+    """
     return _ccitt_decode(data, height, width, 0, 2, out)
 
 
 # CCITTFAX3 ###################################################################
 
-CCITTFAX3 = CCITT
+
+class CCITTFAX3:
+    """CCITTFAX3 decode-only array-bytes codec for lossless bilevel images.
+
+
+    CCITTFAX3 (CCITT Group 3 fax) encodes rows one-dimensionally with
+    modified Huffman codes or two-dimensionally with modified READ codes,
+    as stored in TIFF Compression 3.
+    The TIFF T4Options tag selects the coding mode and byte-aligned
+    end-of-line codes.
+
+    Implemented using the `ccitt.c`_ library.
+
+    Specified in ITU-T T.4 and TIFF 6.0.
+
+    See also :py:class:`CCITTFAX4` and :py:class:`CCITTRLE`.
+
+    """
+
+    available = True
+
+
 Ccittfax3Error = CcittError
 ccittfax3_version = ccitt_version
 ccittfax3_check = ccitt_check
@@ -132,7 +210,23 @@ def ccittfax3_encode(
     axis=None,
     out=None,
 ):
-    """Return CCITTFAX3 encoded data."""
+    """Return CCITTFAX3 encoded data (not implemented).
+
+    Parameters:
+        data:
+            Image to encode.
+        level:
+            Not used.
+        axis:
+            Not used.
+        out:
+            Optional output buffer.
+
+    Raises:
+        NotImplementedError:
+            Always.
+
+    """
     raise NotImplementedError('ccittfax3_encode')
 
 
@@ -145,13 +239,57 @@ def ccittfax3_decode(
     int t4options=0,
     out=None,
 ):
-    """Return decoded CCITTFAX3 data."""
+    """Return decoded CCITTFAX3 data.
+
+    Parameters:
+        data:
+            Data to decode.
+        height:
+            Number of rows.
+            If ``0``, the number of rows is derived from the output size.
+        width:
+            Number of columns.
+            Required if ``out`` is not provided.
+        t4options:
+            T.4 options bit field passed to the decoder.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input is ``None``, ``width`` is missing,
+            or output shape mismatches.
+        CcittError:
+            Decoding failed.
+
+    """
     return _ccitt_decode(data, height, width, t4options, 3, out)
 
 
 # CCITTFAX4 ###################################################################
 
-CCITTFAX4 = CCITT
+
+class CCITTFAX4:
+    """CCITTFAX4 decode-only array-bytes codec for lossless bilevel images.
+
+    CCITTFAX4 (CCITT Group 4 fax) encodes all rows two-dimensionally with
+    modified READ codes, without end-of-line codes, as stored in
+    TIFF Compression 4.
+
+    Implemented using the `ccitt.c`_ library.
+
+    Specified in ITU-T T.6 and TIFF 6.0.
+
+    See also :py:class:`CCITTFAX3` and :py:class:`CCITTRLE`.
+
+    """
+
+    available = True
+
+
 Ccittfax4Error = CcittError
 ccittfax4_version = ccitt_version
 ccittfax4_check = ccitt_check
@@ -165,7 +303,23 @@ def ccittfax4_encode(
     axis=None,
     out=None,
 ):
-    """Return CCITTFAX4 encoded data."""
+    """Return CCITTFAX4 encoded data (not implemented).
+
+    Parameters:
+        data:
+            Image to encode.
+        level:
+            Not used.
+        axis:
+            Not used.
+        out:
+            Optional output buffer.
+
+    Raises:
+        NotImplementedError:
+            Always.
+
+    """
     raise NotImplementedError('ccittfax4_encode')
 
 
@@ -177,7 +331,31 @@ def ccittfax4_decode(
     *,
     out=None,
 ):
-    """Return decoded CCITTFAX4 data."""
+    """Return decoded CCITTFAX4 data.
+
+    Parameters:
+        data:
+            Data to decode.
+        height:
+            Number of rows.
+            If ``0``, the number of rows is derived from the output size.
+        width:
+            Number of columns.
+            Required if ``out`` is not provided.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input is ``None``, ``width`` is missing,
+            or output shape mismatches.
+        CcittError:
+            Decoding failed.
+
+    """
     return _ccitt_decode(data, height, width, 0, 4, out)
 
 
@@ -218,15 +396,15 @@ cdef _ccitt_decode(
             with nogil:
                 if compression == 2:
                     dstsize = ccitt_rle_decode_size(
-                        <const uint8_t*> src._data, srcsize, width
+                        <const uint8_t*>src._data, srcsize, width
                     )
                 elif compression == 3:
                     dstsize = ccitt_fax3_decode_size(
-                        <const uint8_t*> src._data, srcsize, width, t4options
+                        <const uint8_t*>src._data, srcsize, width, t4options
                     )
                 else:
                     dstsize = ccitt_fax4_decode_size(
-                        <const uint8_t*> src._data, srcsize, width
+                        <const uint8_t*>src._data, srcsize, width
                     )
             if dstsize < 0:
                 raise CcittError(f'{func}_decode_size', dstsize)
@@ -248,37 +426,35 @@ cdef _ccitt_decode(
         if height <= 0:
             height = out.size // width
         if out.size != height * width:
-            raise ValueError(
-                f'output size {out.size} != {height=} * {width=}'
-            )
+            raise ValueError(f'output size {out.size} != {height=} * {width=}')
         dst = out.reshape((int(height), int(width)))
     dstsize = dst.nbytes
 
     with nogil:
         if compression == 2:
             ret = ccitt_rle_decode(
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
-                <uint8_t*> dst.data,
+                <uint8_t*>dst.data,
                 dstsize,
-                width
+                width,
             )
         elif compression == 3:
             ret = ccitt_fax3_decode(
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
-                <uint8_t*> dst.data,
+                <uint8_t*>dst.data,
                 dstsize,
                 width,
-                t4options
+                t4options,
             )
         else:
             ret = ccitt_fax4_decode(
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
-                <uint8_t*> dst.data,
+                <uint8_t*>dst.data,
                 dstsize,
-                width
+                width,
             )
     if ret < 0:
         raise CcittError(f'{func}_decode', ret)
