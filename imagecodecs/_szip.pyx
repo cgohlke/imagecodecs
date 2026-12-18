@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2023-2026, Christoph Gohlke
+# Copyright (c) 2023-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,12 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""SZIP codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-SZIP is a lossless compression algorithm based on extended-Rice.
-It is used as an optional filter in HDF5.
-
-"""
+"""SZIP codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -48,7 +47,19 @@ from szlib cimport *
 
 
 class SZIP:
-    """SZIP codec constants."""
+    """SZIP lossless bytes-bytes compressor compatible with HDF5 Szip.
+
+    SZIP implements the extended-Rice algorithm of the CCSDS lossless data
+    compression standard. Decoding requires the parameters used for encoding,
+    which can be derived from the HDF5 dataset properties.
+
+    Implemented using the `libaec`_ library.
+
+    Specified in CCSDS 121.0-B-3.
+
+    See also :py:class:`AEC`.
+
+    """
 
     available = True
 
@@ -65,24 +76,28 @@ class SZIP:
 
 
 class SzipError(RuntimeError):
-    """SZIP codec exceptions."""
+    """SZIP codec exception."""
 
     def __init__(self, func, err):
-        msg = repr(err) if isinstance(err, str) else {
-            SZ_OK: 'SZ_OK',
-            SZ_OUTBUFF_FULL: 'SZ_OUTBUFF_FULL',
-            SZ_NO_ENCODER_ERROR: 'SZ_NO_ENCODER_ERROR',
-            SZ_PARAM_ERROR: 'SZ_PARAM_ERROR',
-            SZ_MEM_ERROR: 'SZ_MEM_ERROR',
-            AEC_STREAM_ERROR: 'AEC_STREAM_ERROR',
-            AEC_DATA_ERROR: 'AEC_DATA_ERROR',
-        }.get(err, f'unknown error {err!r}')
+        msg = (
+            repr(err)
+            if isinstance(err, str)
+            else {
+                SZ_OK: 'SZ_OK',
+                SZ_OUTBUFF_FULL: 'SZ_OUTBUFF_FULL',
+                SZ_NO_ENCODER_ERROR: 'SZ_NO_ENCODER_ERROR',
+                SZ_PARAM_ERROR: 'SZ_PARAM_ERROR',
+                SZ_MEM_ERROR: 'SZ_MEM_ERROR',
+                AEC_STREAM_ERROR: 'AEC_STREAM_ERROR',
+                AEC_DATA_ERROR: 'AEC_DATA_ERROR',
+            }.get(err, f'unknown error {err!r}')
+        )
         msg = f'{func} returned {msg}'
         super().__init__(msg)
 
 
 def szip_version():
-    """Return libaec library version string."""
+    """Return libaec library version."""
     return (
         f'libaec {AEC_VERSION_MAJOR}.{AEC_VERSION_MINOR}.{AEC_VERSION_PATCH}'
     )
@@ -104,7 +119,36 @@ def szip_encode(
     header=False,
     out=None,
 ):
-    """Return SZIP encoded data."""
+    """Return SZIP encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        options_mask:
+            Option mask of encoder.
+            See :py:func:`szip_params`.
+        pixels_per_block:
+            Number of pixels per block.
+        bits_per_pixel:
+            Number of bits per pixel.
+        pixels_per_scanline:
+            Number of pixels per scanline.
+        header:
+            Prefix output with 4-byte size of input.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input is 2 GB or larger, invalid parameters,
+            or output is too small.
+        SzipError:
+            Encoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -112,7 +156,7 @@ def szip_encode(
         ssize_t dstsize
         size_t dstlen
         SZ_com_t_s param
-        uint8_t* pdst
+        uint8_t *pdst
         int offset = 4 if header else 0
         int ret
 
@@ -126,9 +170,7 @@ def szip_encode(
 
     if not 0 < param.pixels_per_block <= SZ_MAX_PIXELS_PER_BLOCK:
         raise ValueError(f'invalid pixels_per_block {param.pixels_per_block}')
-    if not (
-        0 < param.bits_per_pixel <= 32 or param.bits_per_pixel == 64
-    ):
+    if not (0 < param.bits_per_pixel <= 32 or param.bits_per_pixel == 64):
         raise ValueError(f'invalid bits_per_pixel {param.bits_per_pixel}')
     if not 0 < param.pixels_per_scanline <= SZ_MAX_PIXELS_PER_SCANLINE:
         raise ValueError(
@@ -153,28 +195,28 @@ def szip_encode(
     if dst.shape[0] < offset:
         raise ValueError('output too small')
     dstsize = dst.shape[0] - offset
-    dstlen = <size_t> dstsize
+    dstlen = <size_t>dstsize
 
     with nogil:
         ret = SZ_BufftoBuffCompress(
-            <void*> &dst[offset],
+            <void*>&dst[offset],
             &dstlen,
-            <const void*> src._data,
-            <size_t> srcsize,
-            &param
+            <const void*>src._data,
+            <size_t>srcsize,
+            &param,
         )
     if ret != SZ_OK:
         raise SzipError('SZ_BufftoBuffCompress', ret)
 
     if header:
-        pdst = <uint8_t*> dst._data
+        pdst = <uint8_t*>dst._data
         pdst[0] = srcsize & 255
         pdst[1] = (srcsize >> 8) & 255
         pdst[2] = (srcsize >> 16) & 255
         pdst[3] = (srcsize >> 24) & 255
 
     del dst
-    return _return_output(out, dstsize+offset, dstlen+offset, outgiven)
+    return _return_output(out, dstsize + offset, dstlen + offset, outgiven)
 
 
 def szip_decode(
@@ -188,7 +230,36 @@ def szip_decode(
     header=False,
     out=None,
 ):
-    """Return decoded SZIP data."""
+    """Return decoded SZIP data.
+
+    Parameters:
+        data:
+            Data to decode.
+        options_mask:
+            Option mask of encoder.
+            See :py:func:`szip_params`.
+        pixels_per_block:
+            Number of pixels per block.
+        bits_per_pixel:
+            Number of bits per pixel.
+        pixels_per_scanline:
+            Number of pixels per scanline.
+        header:
+            Data is prefixed with 4-byte size of decoded data.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place, invalid parameters, data size,
+            or size in header.
+        SzipError:
+            Decoding failed or data is truncated.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -211,9 +282,7 @@ def szip_decode(
 
     if not 0 < param.pixels_per_block <= SZ_MAX_PIXELS_PER_BLOCK:
         raise ValueError(f'invalid pixels_per_block {param.pixels_per_block}')
-    if not (
-        0 < param.bits_per_pixel <= 32 or param.bits_per_pixel == 64
-    ):
+    if not (0 < param.bits_per_pixel <= 32 or param.bits_per_pixel == 64):
         raise ValueError(f'invalid bits_per_pixel {param.bits_per_pixel}')
     if not 0 < param.pixels_per_scanline <= SZ_MAX_PIXELS_PER_SCANLINE:
         raise ValueError(
@@ -226,11 +295,11 @@ def szip_decode(
     out, dstsize, outgiven, outtype = _parse_output(out)
 
     if header and dstsize < 0:
-        dstsize = <ssize_t> (
-            (<uint32_t> src[0])
-            | ((<uint32_t> src[1]) << 8)
-            | ((<uint32_t> src[2]) << 16)
-            | ((<uint32_t> src[3]) << 24)
+        dstsize = <ssize_t>(
+            (<uint32_t>src[0])
+            | ((<uint32_t>src[1]) << 8)
+            | ((<uint32_t>src[2]) << 16)
+            | ((<uint32_t>src[3]) << 24)
         )
         if dstsize < 0 or dstsize >= INT32_MAX:
             raise ValueError(f'invalid size in header {dstsize}')
@@ -244,15 +313,15 @@ def szip_decode(
 
     dst = _inplace_input(out) if outgiven else out
     dstsize = dst.shape[0]
-    dstlen = <size_t> dstsize
+    dstlen = <size_t>dstsize
 
     with nogil:
         ret = SZ_BufftoBuffDecompress(
-            <void*> dst._data,
+            <void*>dst._data,
             &dstlen,
-            <const void*> &src[offset],
-            <size_t> (srcsize - offset),
-            &param
+            <const void*>&src[offset],
+            <size_t>(srcsize - offset),
+            &param,
         )
     if ret != SZ_OK:
         raise SzipError('SZ_BufftoBuffDecompress', ret)
@@ -261,11 +330,11 @@ def szip_decode(
         if dstsize < dstsize_header:
             # buffer too small but SZ_BufftoBuffDecompress passed
             raise SzipError('SZ_BufftoBuffDecompress', SZ_OUTBUFF_FULL)
-        if dstlen < <size_t> dstsize_header:
+        if dstlen < <size_t>dstsize_header:
             raise SzipError('SZ_BufftoBuffDecompress', 'truncated data')
         # dstlen output might be padded up to next scanline
-        dstlen = <size_t> dstsize_header
-    elif estimated and dstsize > 0 and dstlen >= <size_t> dstsize:
+        dstlen = <size_t>dstsize_header
+    elif estimated and dstsize > 0 and dstlen >= <size_t>dstsize:
         # SZ_BufftoBuffDecompress does not report unused input
         raise SzipError(
             'SZ_BufftoBuffDecompress',
@@ -273,7 +342,7 @@ def szip_decode(
         )
 
     del dst
-    return _return_output(out, dstsize, <ssize_t> dstlen, outgiven)
+    return _return_output(out, dstsize, <ssize_t>dstlen, outgiven)
 
 
 def szip_params(
@@ -282,7 +351,26 @@ def szip_params(
     int options_mask=4,
     int pixels_per_block=32,
 ):
-    """Return SZIP parameters for numpy array."""
+    """Return SZIP parameters for NumPy array.
+
+    Parameters:
+        data:
+            Array to be encoded.
+        options_mask:
+            Option mask of encoder.
+        pixels_per_block:
+            Number of pixels per block.
+            Must be even.
+
+    Returns:
+        ``options_mask``, ``pixels_per_block``, ``bits_per_pixel``, and
+        ``pixels_per_scanline`` parameters for :py:func:`szip_encode`.
+
+    Raises:
+        ValueError:
+            Invalid ``pixels_per_block``.
+
+    """
     cdef:
         ssize_t pixels_in_line
         ssize_t pixels_per_scanline
@@ -290,9 +378,8 @@ def szip_params(
         ssize_t bits_per_pixel = data.itemsize * 8
         int ndim = data.ndim
 
-    if (
-        not (2 <= pixels_per_block <= SZ_MAX_PIXELS_PER_BLOCK)
-        or (pixels_per_block % 2)
+    if not (2 <= pixels_per_block <= SZ_MAX_PIXELS_PER_BLOCK) or (
+        pixels_per_block % 2
     ):
         raise ValueError(f'invalid {pixels_per_block=}')
 
@@ -309,7 +396,7 @@ def szip_params(
     if pixels_in_line < pixels_per_block:
         if pixels_in_chunk < pixels_per_block:
             # TODO: raise error?
-            pixels_per_block = <int> max(2, (pixels_in_chunk // 2) * 2)
+            pixels_per_block = <int>max(2, (pixels_in_chunk // 2) * 2)
         pixels_per_scanline = pixels_per_block
     else:
         pixels_per_scanline = pixels_in_line
@@ -326,7 +413,7 @@ def szip_params(
         'bits_per_pixel': bits_per_pixel,
         'pixels_per_scanline': min(
             pixels_per_scanline, pixels_per_block * SZ_MAX_BLOCKS_PER_SCANLINE
-        )
+        ),
     }
 
 
