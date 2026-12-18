@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2018-2026, Christoph Gohlke
+# Copyright (c) 2018-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,13 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""JPEGSOF3 codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-The "JPEG Lossless, Nonhierarchical" format (predictors 1 to 7) is
-described at <http://www.w3.org/Graphics/JPEG/itu-t81.pdf>.
-The format is identified by a Start of Frame (SOF) code 0xC3.
-
-"""
+"""JPEGSOF3 codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -49,47 +47,53 @@ from jpegsof3 cimport *
 
 
 class JPEGSOF3:
-    """JPEGSOF3 codec constants."""
+    """JPEGSOF3 decode-only array-bytes codec for lossless JPEG images.
+
+    It decodes the lossless, nonhierarchical JPEG process, identified
+    by the start of frame marker SOF3 (0xC3), with predictors 1 to 7
+    and 2 to 16 bits per sample, as found in DICOM files.
+
+    Implemented using modified `jpg_0xc3.cpp`_ from the dcm2niix library.
+
+    Specified in ITU-T T.81 and ISO/IEC 10918-1.
+
+    See also :py:class:`JPEG` and :py:class:`LJPEG`.
+
+    """
+
+    # http://www.w3.org/Graphics/JPEG/itu-t81.pdf
 
     available = True
 
 
 class Jpegsof3Error(RuntimeError):
-    """JPEGSOF3 codec exceptions."""
+    """JPEGSOF3 codec exception."""
 
     def __init__(self, err):
         msg = {
-            JPEGSOF3_INVALID_OUTPUT:
-                'output array is too small',
-            JPEGSOF3_INVALID_SIGNATURE:
-                'JPEG signature 0xFFD8FF not found',
-            JPEGSOF3_INVALID_HEADER_TAG:
-                'header tag must begin with 0xFF',
-            JPEGSOF3_SEGMENT_GT_IMAGE:
-                'segment larger than image',
-            JPEGSOF3_INVALID_ITU_T81:
-                'not a lossless (sequential) JPEG image (SoF must be 0xC3)',
-            JPEGSOF3_INVALID_BIT_DEPTH:
-                'data must be 2..16 bit, 1..4 frames',
-            JPEGSOF3_TABLE_CORRUPTED:
-                'Huffman table corrupted',
-            JPEGSOF3_TABLE_SIZE_CORRUPTED:
-                'Huffman size array corrupted',
-            JPEGSOF3_INVALID_RESTART_SEGMENTS:
-                'unsupported Restart Segments',
-            JPEGSOF3_NO_TABLE:
-                'no Huffman tables',
-            JPEGSOF3_INVALID_DIMENSIONS:
-                'image dimensions must be positive',
-            JPEGSOF3_INVALID_POINT_TRANSFORM:
-                'point transform must be less than precision',
+            JPEGSOF3_INVALID_OUTPUT: 'output array is too small',
+            JPEGSOF3_INVALID_SIGNATURE: 'JPEG signature 0xFFD8FF not found',
+            JPEGSOF3_INVALID_HEADER_TAG: 'header tag must begin with 0xFF',
+            JPEGSOF3_SEGMENT_GT_IMAGE: 'segment larger than image',
+            JPEGSOF3_INVALID_ITU_T81: (
+                'not a lossless (sequential) JPEG image (SoF must be 0xC3)'
+            ),
+            JPEGSOF3_INVALID_BIT_DEPTH: 'data must be 2..16 bit, 1..4 frames',
+            JPEGSOF3_TABLE_CORRUPTED: 'Huffman table corrupted',
+            JPEGSOF3_TABLE_SIZE_CORRUPTED: 'Huffman size array corrupted',
+            JPEGSOF3_INVALID_RESTART_SEGMENTS: 'unsupported Restart Segments',
+            JPEGSOF3_NO_TABLE: 'no Huffman tables',
+            JPEGSOF3_INVALID_DIMENSIONS: 'image dimensions must be positive',
+            JPEGSOF3_INVALID_POINT_TRANSFORM: (
+                'point transform must be less than precision'
+            ),
         }.get(err, f'unknown error {err!r}')
         msg = f'decode_jpegsof3 returned {msg!r}'
         super().__init__(msg)
 
 
 def jpegsof3_version():
-    """Return jpegsof3 library version string."""
+    """Return jpegsof3 library version."""
     return 'jpegsof3 ' + JPEGSOF3_VERSION.decode()
 
 
@@ -105,8 +109,25 @@ def jpegsof3_check(const uint8_t[::1] data not None, /):
     return None
 
 
-def jpegsof3_encode(*args, **kwargs):
-    """Return JPEGSOF3 encoded image (not implemented)."""
+def jpegsof3_encode(
+    data,
+    /,
+    *,
+    out=None,
+):
+    """Return JPEGSOF3 encoded image (not implemented).
+
+    Parameters:
+        data:
+            Image to encode.
+        out:
+            Optional output buffer.
+
+    Raises:
+        NotImplementedError:
+            Always.
+
+    """
     raise NotImplementedError('jpegsof3_encode')
 
 
@@ -118,11 +139,27 @@ def jpegsof3_decode(
 ):
     """Return decoded JPEGSOF3 image.
 
-    The input data is copied internally because the decoder modifies the
-    buffer in-place during unpadding. The caller's buffer is not modified.
+    Parameters:
+        data:
+            JPEGSOF3 encoded image.
+        out:
+            Optional output array.
 
-    RGB images are returned as non-contiguous arrays as samples are decoded
-    into separate frames first (RRGGBB).
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        Jpegsof3Error:
+            Decoding failed.
+
+    Notes:
+        The input data is copied internally because the decoder modifies the
+        buffer in-place during unpadding. The caller's buffer is not modified.
+
+        RGB images are returned as non-contiguous arrays as samples are
+        decoded into separate frames first (RRGGBB).
 
     """
     cdef:
@@ -146,14 +183,14 @@ def jpegsof3_decode(
     # so src is unmodified and can be reused for the decode call below
     with nogil:
         ret = decode_jpegsof3(
-            <unsigned char*> src.data,
+            <unsigned char*>src.data,
             srcsize,
             NULL,
             0,
             &dimX,
             &dimY,
             &bits,
-            &frames
+            &frames,
         )
     if ret != JPEGSOF3_OK:
         raise Jpegsof3Error(ret)
@@ -176,14 +213,14 @@ def jpegsof3_decode(
 
     with nogil:
         ret = decode_jpegsof3(
-            <unsigned char*> src.data,
+            <unsigned char*>src.data,
             srcsize,
-            <unsigned char*> dst.data,
+            <unsigned char*>dst.data,
             dstsize,
             &dimX,
             &dimY,
             &bits,
-            &frames
+            &frames,
         )
     if ret != JPEGSOF3_OK:
         raise Jpegsof3Error(ret)
