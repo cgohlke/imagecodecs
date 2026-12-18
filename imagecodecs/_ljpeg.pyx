@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""LJPEG (Lossless JPEG) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""LJPEG codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,13 +47,24 @@ from lj92 cimport *
 
 
 class LJPEG:
-    """LJPEG codec constants."""
+    """LJPEG array-bytes codec for lossless JPEG images, as used in DNG raw.
+
+    LJPEG (lossless JPEG) images have one sample per pixel. Samples can be
+    linearized or delinearized with lookup tables, as in DNG files.
+
+    Implemented using modified `liblj92`_ from the mlrawviewer software.
+
+    Specified in ITU-T T.81 and ISO/IEC 10918-1.
+
+    See also :py:class:`JPEGSOF3` and :py:class:`JPEG`.
+
+    """
 
     available = True
 
 
 class LjpegError(RuntimeError):
-    """LJPEG codec exceptions."""
+    """LJPEG codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -66,7 +81,7 @@ class LjpegError(RuntimeError):
 
 
 def ljpeg_version():
-    """Return liblj92 library version string."""
+    """Return liblj92 library version."""
     return 'liblj92 ' + LJ92_VERSION.decode()
 
 
@@ -85,21 +100,46 @@ def ljpeg_encode(
     delinearize=None,
     out=None,
 ):
-    """Return Lossless JPEG encoded image."""
+    """Return Lossless JPEG encoded image.
+
+    Parameters:
+        data:
+            Image to encode.
+            Must be a 2D or 3D array with one sample per pixel.
+        bitspersample:
+            Number of significant bits per sample.
+            By default, the number of bits of the data type.
+        delinearize:
+            Lookup table to delinearize samples before encoding.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Invalid data shape or dtype, ``bitspersample``, or
+            ``delinearize``.
+            Output is too small.
+        LjpegError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         numpy.ndarray table
         const uint8_t[::1] dst  # must be const to write to bytes
-        const uint16_t* delinearize_table = NULL
+        const uint16_t *delinearize_table = NULL
         ssize_t dstsize
-        uint16_t* srcptr = NULL
-        uint8_t* encoded = NULL
+        uint16_t *srcptr = NULL
+        uint8_t *encoded = NULL
         int encoded_length = 0
         int delinearize_length = 0
         int width = 0
         int height = 0
         int bitdepth = 0
-        int samples = <int> src.shape[2] if src.ndim == 3 else 1
+        int samples = <int>src.shape[2] if src.ndim == 3 else 1
         int ret = LJ92_ERROR_NONE
 
     if not (
@@ -115,9 +155,9 @@ def ljpeg_encode(
     if src.dtype == numpy.uint8:
         src = src.astype(numpy.uint16)
 
-    srcptr = <uint16_t*> src.data
-    height = <int> src.shape[0]
-    width = <int> src.shape[1]
+    srcptr = <uint16_t*>src.data
+    height = <int>src.shape[0]
+    width = <int>src.shape[1]
 
     if bitspersample is None:
         bitdepth = src_dtype.itemsize * 8
@@ -128,14 +168,10 @@ def ljpeg_encode(
 
     if delinearize is not None:
         table = numpy.asarray(delinearize, order='C')
-        if (
-            table.ndim != 1
-            or table.dtype != numpy.uint16
-            or table.size == 0
-        ):
+        if table.ndim != 1 or table.dtype != numpy.uint16 or table.size == 0:
             raise ValueError('invalid delinearize shape or dtype')
-        delinearize_table = <uint16_t*> table.data
-        delinearize_length = <int> min(table.size, 65536)
+        delinearize_table = <uint16_t*>table.data
+        delinearize_length = <int>min(table.size, 65536)
 
     with nogil:
         ret = lj92_encode(
@@ -149,7 +185,7 @@ def ljpeg_encode(
             delinearize_table,
             delinearize_length,
             &encoded,
-            &encoded_length
+            &encoded_length,
         )
     if ret != LJ92_ERROR_NONE:
         if encoded != NULL:
@@ -160,22 +196,20 @@ def ljpeg_encode(
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
             if dstsize < 0:
-                dstsize = <ssize_t> encoded_length
+                dstsize = <ssize_t>encoded_length
             out = _create_output(outtype, dstsize)
 
         dst = out
         dstsize = dst.shape[0]
-        if dstsize < <ssize_t> encoded_length:
-            raise ValueError(
-                f'output too small {dstsize} < {encoded_length}'
-            )
+        if dstsize < <ssize_t>encoded_length:
+            raise ValueError(f'output too small {dstsize} < {encoded_length}')
 
-        memcpy(<void*> dst._data, <const void*> encoded, encoded_length)
+        memcpy(<void*>dst._data, <const void*>encoded, encoded_length)
     finally:
         free(encoded)
 
     del dst
-    return _return_output(out, dstsize, <ssize_t> encoded_length, outgiven)
+    return _return_output(out, dstsize, <ssize_t>encoded_length, outgiven)
 
 
 def ljpeg_decode(
@@ -185,13 +219,35 @@ def ljpeg_decode(
     linearize=None,
     out=None,
 ):
-    """Return decoded Lossless JPEG image."""
+    """Return decoded Lossless JPEG image.
+
+    Parameters:
+        data:
+            Lossless JPEG encoded image.
+        linearize:
+            Lookup table to linearize decoded samples.
+            Must be a 1D uint16 array.
+            By default, samples are not linearized.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data is too large, or ``linearize`` has invalid shape or dtype.
+            Attempt to transform in-place.
+        LjpegError:
+            Decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         numpy.ndarray table
         const uint8_t[::1] src = data
-        uint16_t* target = NULL
-        uint16_t* linearize_table = NULL
+        uint16_t *target = NULL
+        uint16_t *linearize_table = NULL
         ssize_t srcsize = src.shape[0]
         int linearize_length = 0
         int width = 0
@@ -210,24 +266,20 @@ def ljpeg_decode(
 
     if linearize is not None:
         table = numpy.asarray(linearize, order='C')
-        if (
-            table.ndim != 1
-            or table.dtype != numpy.uint16
-            or table.size == 0
-        ):
+        if table.ndim != 1 or table.dtype != numpy.uint16 or table.size == 0:
             raise ValueError('invalid linearize shape or dtype')
-        linearize_table = <uint16_t*> table.data
-        linearize_length = <int> min(table.size, 65536)
+        linearize_table = <uint16_t*>table.data
+        linearize_length = <int>min(table.size, 65536)
 
     with nogil:
         ret = lj92_open(
             &lj,
-            <uint8_t*> src._data,
-            <int> srcsize,
+            <uint8_t*>src._data,
+            <int>srcsize,
             &width,
             &height,
             &bitdepth,
-            &components
+            &components,
         )
     if ret != LJ92_ERROR_NONE:
         raise LjpegError('lj92_open', ret)
@@ -240,7 +292,7 @@ def ljpeg_decode(
 
         uint8_output = bitdepth <= 8 and (
             linearize_table == NULL
-            or table[: (<ssize_t> 1) << bitdepth].max() <= 255
+            or table[: (<ssize_t>1) << bitdepth].max() <= 255
         )
 
         if not uint8_output:
@@ -248,7 +300,7 @@ def ljpeg_decode(
         else:
             dst = numpy.empty(shape, numpy.uint16)
 
-        target = <uint16_t*> dst.data
+        target = <uint16_t*>dst.data
 
         with nogil:
             ret = lj92_decode(
