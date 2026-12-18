@@ -16,110 +16,110 @@ cdef extern from 'webp/decode.h' nogil:
     int WebPGetDecoderVersion()
 
     int WebPGetInfo(
-        const uint8_t* data,
+        const uint8_t *data,
         size_t data_size,
-        int* width,
-        int* height
+        int *width,
+        int *height,
     )
 
-    uint8_t* WebPDecodeRGBA(
-        const uint8_t* data,
+    uint8_t *WebPDecodeRGBA(
+        const uint8_t *data,
         size_t data_size,
-        int* width,
-        int* height
+        int *width,
+        int *height,
     )
 
-    uint8_t* WebPDecodeARGB(
-        const uint8_t* data,
+    uint8_t *WebPDecodeARGB(
+        const uint8_t *data,
         size_t data_size,
-        int* width,
-        int* height
+        int *width,
+        int *height,
     )
 
-    uint8_t* WebPDecodeBGRA(
-        const uint8_t* data,
+    uint8_t *WebPDecodeBGRA(
+        const uint8_t *data,
         size_t data_size,
-        int* width,
-        int* height
+        int *width,
+        int *height,
     )
 
-    uint8_t* WebPDecodeRGB(
-        const uint8_t* data,
+    uint8_t *WebPDecodeRGB(
+        const uint8_t *data,
         size_t data_size,
-        int* width,
-        int* height
+        int *width,
+        int *height,
     )
 
-    uint8_t* WebPDecodeBGR(
-        const uint8_t* data,
+    uint8_t *WebPDecodeBGR(
+        const uint8_t *data,
         size_t data_size,
-        int* width,
-        int* height
+        int *width,
+        int *height,
     )
 
-    uint8_t* WebPDecodeYUV(
-        const uint8_t* data,
+    uint8_t *WebPDecodeYUV(
+        const uint8_t *data,
         size_t data_size,
-        int* width,
-        int* height,
-        uint8_t** u,
-        uint8_t** v,
-        int* stride,
-        int* uv_stride
+        int *width,
+        int *height,
+        uint8_t **u,
+        uint8_t **v,
+        int *stride,
+        int *uv_stride,
     )
 
-    uint8_t* WebPDecodeRGBAInto(
-        const uint8_t* data,
+    uint8_t *WebPDecodeRGBAInto(
+        const uint8_t *data,
         size_t data_size,
-        uint8_t* output_buffer,
+        uint8_t *output_buffer,
         size_t output_buffer_size,
-        int output_stride
+        int output_stride,
     )
 
-    uint8_t* WebPDecodeARGBInto(
-        const uint8_t* data,
+    uint8_t *WebPDecodeARGBInto(
+        const uint8_t *data,
         size_t data_size,
-        uint8_t* output_buffer,
+        uint8_t *output_buffer,
         size_t output_buffer_size,
-        int output_stride
+        int output_stride,
     )
 
-    uint8_t* WebPDecodeBGRAInto(
-        const uint8_t* data,
+    uint8_t *WebPDecodeBGRAInto(
+        const uint8_t *data,
         size_t data_size,
-        uint8_t* output_buffer,
+        uint8_t *output_buffer,
         size_t output_buffer_size,
-        int output_stride
+        int output_stride,
     )
 
-    uint8_t* WebPDecodeRGBInto(
-        const uint8_t* data,
+    uint8_t *WebPDecodeRGBInto(
+        const uint8_t *data,
         size_t data_size,
-        uint8_t* output_buffer,
+        uint8_t *output_buffer,
         size_t output_buffer_size,
-        int output_stride
+        int output_stride,
     )
 
-    uint8_t* WebPDecodeBGRInto(
-        const uint8_t* data,
+    uint8_t *WebPDecodeBGRInto(
+        const uint8_t *data,
         size_t data_size,
-        uint8_t* output_buffer,
+        uint8_t *output_buffer,
         size_t output_buffer_size,
-        int output_stride
+        int output_stride,
     )
 
-    uint8_t* WebPDecodeYUVInto(
-        const uint8_t* data,
+    uint8_t *WebPDecodeYUVInto(
+        const uint8_t *data,
         size_t data_size,
-        uint8_t* luma,
+        uint8_t *luma,
         size_t luma_size,
         int luma_stride,
-        uint8_t* u,
+        uint8_t *u,
         size_t u_size,
         int u_stride,
-        uint8_t* v,
+        uint8_t *v,
         size_t v_size,
-        int v_stride
+        int v_stride,
     )
 
     ctypedef enum WEBP_CSP_MODE:
@@ -139,27 +139,27 @@ cdef extern from 'webp/decode.h' nogil:
         MODE_LAST
 
     int WebPIsPremultipliedMode(
-        WEBP_CSP_MODE mode
+        WEBP_CSP_MODE mode,
     )
 
     int WebPIsAlphaMode(
-        WEBP_CSP_MODE mode
+        WEBP_CSP_MODE mode,
     )
 
     int WebPIsRGBMode(
-        WEBP_CSP_MODE mode
+        WEBP_CSP_MODE mode,
     )
 
     struct WebPRGBABuffer:
-        uint8_t* rgba
+        uint8_t *rgba
         int stride
         size_t size
 
     struct WebPYUVABuffer:
-        uint8_t* y
-        uint8_t* u
-        uint8_t* v
-        uint8_t* a
+        uint8_t *y
+        uint8_t *u
+        uint8_t *v
+        uint8_t *a
         int y_stride
         int u_stride
         int v_stride
@@ -179,19 +179,19 @@ cdef extern from 'webp/decode.h' nogil:
         int is_external_memory
         _WebPDecBufferU u
         uint32_t[4] pad
-        uint8_t* private_memory
+        uint8_t *private_memory
 
     int WebPInitDecBufferInternal(
-        WebPDecBuffer*,
-        int
+        WebPDecBuffer *,
+        int,
     )
 
     int WebPInitDecBuffer(
-        WebPDecBuffer* buffer
+        WebPDecBuffer *buffer,
     )
 
     void WebPFreeDecBuffer(
-        WebPDecBuffer* buffer
+        WebPDecBuffer *buffer,
     )
 
     ctypedef enum VP8StatusCode:
@@ -204,97 +204,98 @@ cdef extern from 'webp/decode.h' nogil:
         VP8_STATUS_USER_ABORT
         VP8_STATUS_NOT_ENOUGH_DATA
 
-    WebPIDecoder* WebPINewDecoder(
-        WebPDecBuffer* output_buffer
+    WebPIDecoder *WebPINewDecoder(
+        WebPDecBuffer *output_buffer,
     )
 
-    WebPIDecoder* WebPINewRGB(
+    WebPIDecoder *WebPINewRGB(
         WEBP_CSP_MODE csp,
-        uint8_t* output_buffer,
+        uint8_t *output_buffer,
         size_t output_buffer_size,
-        int output_stride
+        int output_stride,
     )
 
-    WebPIDecoder* WebPINewYUVA(
-        uint8_t* luma,
+    WebPIDecoder *WebPINewYUVA(
+        uint8_t *luma,
         size_t luma_size,
         int luma_stride,
-        uint8_t* u,
+        uint8_t *u,
         size_t u_size,
         int u_stride,
-        uint8_t* v,
+        uint8_t *v,
         size_t v_size,
         int v_stride,
-        uint8_t* a,
+        uint8_t *a,
         size_t a_size,
-        int a_stride
+        int a_stride,
     )
 
-    WebPIDecoder* WebPINewYUV(
-        uint8_t* luma,
+    WebPIDecoder *WebPINewYUV(
+        uint8_t *luma,
         size_t luma_size,
         int luma_stride,
-        uint8_t* u,
+        uint8_t *u,
         size_t u_size,
         int u_stride,
-        uint8_t* v,
+        uint8_t *v,
         size_t v_size,
-        int v_stride
+        int v_stride,
     )
 
     void WebPIDelete(
-        WebPIDecoder* idec
+        WebPIDecoder *idec,
     )
 
     VP8StatusCode WebPIAppend(
-        WebPIDecoder* idec,
-        const uint8_t* data, size_t data_size
+        WebPIDecoder *idec,
+        const uint8_t *data,
+        size_t data_size,
     )
 
     VP8StatusCode WebPIUpdate(
-        WebPIDecoder* idec,
-        const uint8_t* data,
-        size_t data_size
+        WebPIDecoder *idec,
+        const uint8_t *data,
+        size_t data_size,
     )
 
-    uint8_t* WebPIDecGetRGB(
-        const WebPIDecoder* idec,
-        int* last_y,
-        int* width,
-        int* height,
-        int* stride
+    uint8_t *WebPIDecGetRGB(
+        const WebPIDecoder *idec,
+        int *last_y,
+        int *width,
+        int *height,
+        int *stride,
     )
 
-    uint8_t* WebPIDecGetYUVA(
-        const WebPIDecoder* idec,
-        int* last_y,
-        uint8_t** u,
-        uint8_t** v,
-        uint8_t** a,
-        int* width,
-        int* height,
-        int* stride,
-        int* uv_stride,
-        int* a_stride
+    uint8_t *WebPIDecGetYUVA(
+        const WebPIDecoder *idec,
+        int *last_y,
+        uint8_t **u,
+        uint8_t **v,
+        uint8_t **a,
+        int *width,
+        int *height,
+        int *stride,
+        int *uv_stride,
+        int *a_stride,
     )
 
-    uint8_t* WebPIDecGetYUV(
-        const WebPIDecoder* idec,
-        int* last_y,
-        uint8_t** u,
-        uint8_t** v,
-        int* width,
-        int* height,
-        int* stride,
-        int* uv_stride
+    uint8_t *WebPIDecGetYUV(
+        const WebPIDecoder *idec,
+        int *last_y,
+        uint8_t **u,
+        uint8_t **v,
+        int *width,
+        int *height,
+        int *stride,
+        int *uv_stride,
     )
 
-    const WebPDecBuffer* WebPIDecodedArea(
-        const WebPIDecoder* idec,
-        int* left,
-        int* top,
-        int* width,
-        int* height
+    const WebPDecBuffer *WebPIDecodedArea(
+        const WebPIDecoder *idec,
+        int *left,
+        int *top,
+        int *width,
+        int *height,
     )
 
     struct WebPBitstreamFeatures:
@@ -306,16 +307,16 @@ cdef extern from 'webp/decode.h' nogil:
         uint32_t[5] pad
 
     VP8StatusCode WebPGetFeaturesInternal(
-        const uint8_t*,
+        const uint8_t *,
         size_t,
-        WebPBitstreamFeatures*,
-        int
+        WebPBitstreamFeatures *,
+        int,
     )
 
     VP8StatusCode WebPGetFeatures(
-        const uint8_t* data,
+        const uint8_t *data,
         size_t data_size,
-        WebPBitstreamFeatures* features
+        WebPBitstreamFeatures *features,
     )
 
     struct WebPDecoderOptions:
@@ -338,29 +339,30 @@ cdef extern from 'webp/decode.h' nogil:
         WebPDecoderOptions options
 
     int WebPInitDecoderConfigInternal(
-        WebPDecoderConfig*,
-        int
+        WebPDecoderConfig *,
+        int,
     )
 
     int WebPValidateDecoderConfig(
-        const WebPDecoderConfig* config
+        const WebPDecoderConfig *config,
     )
 
     int WebPInitDecoderConfig(
-        WebPDecoderConfig* config
+        WebPDecoderConfig *config,
     )
 
-    WebPIDecoder* WebPIDecode(
-        const uint8_t* data,
+    WebPIDecoder *WebPIDecode(
+        const uint8_t *data,
         size_t data_size,
-        WebPDecoderConfig* config
+        WebPDecoderConfig *config,
     )
 
     VP8StatusCode WebPDecode(
-        const uint8_t* data,
+        const uint8_t *data,
         size_t data_size,
-        WebPDecoderConfig* config
+        WebPDecoderConfig *config,
     )
+
 
 cdef extern from 'webp/encode.h' nogil:
 
@@ -369,71 +371,71 @@ cdef extern from 'webp/encode.h' nogil:
     int WebPGetEncoderVersion()
 
     size_t WebPEncodeRGB(
-        const uint8_t* rgb,
+        const uint8_t *rgb,
         int width,
         int height,
         int stride,
         float quality_factor,
-        uint8_t** output
+        uint8_t **output,
     )
 
     size_t WebPEncodeBGR(
-        const uint8_t* bgr,
+        const uint8_t *bgr,
         int width,
         int height,
         int stride,
         float quality_factor,
-        uint8_t** output
+        uint8_t **output,
     )
 
     size_t WebPEncodeRGBA(
-        const uint8_t* rgba,
+        const uint8_t *rgba,
         int width,
         int height,
         int stride,
         float quality_factor,
-        uint8_t** output
+        uint8_t **output,
     )
 
     size_t WebPEncodeBGRA(
-        const uint8_t* bgra,
+        const uint8_t *bgra,
         int width,
         int height,
         int stride,
         float quality_factor,
-        uint8_t** output
+        uint8_t **output,
     )
 
     size_t WebPEncodeLosslessRGB(
-        const uint8_t* rgb,
+        const uint8_t *rgb,
         int width,
         int height,
         int stride,
-        uint8_t** output
+        uint8_t **output,
     )
 
     size_t WebPEncodeLosslessBGR(
-        const uint8_t* bgr,
+        const uint8_t *bgr,
         int width,
         int height,
         int stride,
-        uint8_t** output
+        uint8_t **output,
     )
 
     size_t WebPEncodeLosslessRGBA(
-        const uint8_t* rgba,
+        const uint8_t *rgba,
         int width,
         int height,
         int stride,
-        uint8_t** output
+        uint8_t **output,
     )
 
     size_t WebPEncodeLosslessBGRA(
-        const uint8_t* bgra,
+        const uint8_t *bgra,
         int width,
         int height,
         int stride,
-        uint8_t** output
+        uint8_t **output,
     )
 
     ctypedef enum WebPImageHint:
@@ -483,29 +485,29 @@ cdef extern from 'webp/encode.h' nogil:
         WEBP_PRESET_TEXT
 
     int WebPConfigInitInternal(
-        WebPConfig*,
+        WebPConfig *,
         WebPPreset,
         float,
-        int
+        int,
     )
 
     int WebPConfigInit(
-        WebPConfig* config
+        WebPConfig *config,
     )
 
     int WebPConfigPreset(
-        WebPConfig* config,
+        WebPConfig *config,
         WebPPreset preset,
-        float quality
+        float quality,
     )
 
     int WebPConfigLosslessPreset(
-        WebPConfig* config,
-        int level
+        WebPConfig *config,
+        int level,
     )
 
     int WebPValidateConfig(
-        const WebPConfig* config
+        const WebPConfig *config,
     )
 
     struct WebPAuxStats:
@@ -534,34 +536,34 @@ cdef extern from 'webp/encode.h' nogil:
     #     pass
 
     ctypedef int (*WebPWriterFunction)(
-        const uint8_t* data,
+        const uint8_t *data,
         size_t data_size,
-        const WebPPicture* picture
+        const WebPPicture *picture,
     ) nogil
 
     struct WebPMemoryWriter:
-        uint8_t* mem
+        uint8_t *mem
         size_t size
         size_t max_size
         uint32_t[1] pad
 
     void WebPMemoryWriterInit(
-        WebPMemoryWriter* writer
+        WebPMemoryWriter *writer,
     )
 
     void WebPMemoryWriterClear(
-        WebPMemoryWriter* writer
+        WebPMemoryWriter *writer,
     )
 
     int WebPMemoryWrite(
-        const uint8_t* data,
+        const uint8_t *data,
         size_t data_size,
-        const WebPPicture* picture
+        const WebPPicture *picture,
     )
 
     ctypedef int (*WebPProgressHook)(
         int percent,
-        const WebPPicture* picture
+        const WebPPicture *picture,
     ) nogil
 
     ctypedef enum WebPEncCSP:
@@ -591,192 +593,193 @@ cdef extern from 'webp/encode.h' nogil:
         WebPEncCSP colorspace
         int width
         int height
-        uint8_t* y
-        uint8_t* u
-        uint8_t* v
+        uint8_t *y
+        uint8_t *u
+        uint8_t *v
         int y_stride, uv_stride
-        uint8_t* a
+        uint8_t *a
         int a_stride
         uint32_t[2] pad1
-        uint32_t* argb
+        uint32_t *argb
         int argb_stride
         uint32_t[3] pad2
         WebPWriterFunction writer
-        void* custom_ptr
+        void *custom_ptr
         int extra_info_type
-        uint8_t* extra_info
-        WebPAuxStats* stats
+        uint8_t *extra_info
+        WebPAuxStats *stats
         WebPEncodingError error_code
         WebPProgressHook progress_hook
-        void* user_data
+        void *user_data
         uint32_t[3] pad3
-        uint8_t* pad4
-        uint8_t* pad5
+        uint8_t *pad4
+        uint8_t *pad5
         uint32_t[8] pad6
-        void* memory_
-        void* memory_argb_
-        (void*)[2] pad7
+        void *memory_
+        void *memory_argb_
+        (void *)[2] pad7
 
     int WebPPictureInitInternal(
-        WebPPicture*,
-        int
+        WebPPicture *,
+        int,
     )
 
     int WebPPictureInit(
-        WebPPicture* picture
+        WebPPicture *picture,
     )
 
     int WebPPictureAlloc(
-        WebPPicture* picture
+        WebPPicture *picture,
     )
 
     void WebPPictureFree(
-        WebPPicture* picture
+        WebPPicture *picture,
     )
 
     int WebPPictureCopy(
-        const WebPPicture* src,
-        WebPPicture* dst
+        const WebPPicture *src,
+        WebPPicture *dst,
     )
 
     int WebPPlaneDistortion(
-        const uint8_t* src,
+        const uint8_t *src,
         size_t src_stride,
-        const uint8_t* ref,
+        const uint8_t *ref,
         size_t ref_stride,
         int width,
         int height,
         size_t x_step,
         int type,
-        float* distortion,
-        float* result
+        float *distortion,
+        float *result,
     )
 
     int WebPPictureDistortion(
-        const WebPPicture* src,
-        const WebPPicture* ref,
+        const WebPPicture *src,
+        const WebPPicture *ref,
         int metric_type,
-        float[5] result
+        float[5] result,
     )
 
     int WebPPictureCrop(
-        WebPPicture* picture,
-        int left,
-        int top,
-        int width,
-        int height
-    )
-
-    int WebPPictureView(
-        const WebPPicture* src,
+        WebPPicture *picture,
         int left,
         int top,
         int width,
         int height,
-        WebPPicture* dst
+    )
+
+    int WebPPictureView(
+        const WebPPicture *src,
+        int left,
+        int top,
+        int width,
+        int height,
+        WebPPicture *dst,
     )
 
     int WebPPictureIsView(
-        const WebPPicture* picture
+        const WebPPicture *picture,
     )
 
     int WebPPictureRescale(
-        WebPPicture* pic,
+        WebPPicture *pic,
         int width,
-        int height
+        int height,
     )
 
     int WebPPictureImportRGB(
-        WebPPicture* picture,
-        const uint8_t* rgb,
-        int rgb_stride
+        WebPPicture *picture,
+        const uint8_t *rgb,
+        int rgb_stride,
     )
 
     int WebPPictureImportRGBA(
-        WebPPicture* picture,
-        const uint8_t* rgba,
-        int rgba_stride
+        WebPPicture *picture,
+        const uint8_t *rgba,
+        int rgba_stride,
     )
 
     int WebPPictureImportRGBX(
-        WebPPicture* picture,
-        const uint8_t* rgbx,
-        int rgbx_stride
+        WebPPicture *picture,
+        const uint8_t *rgbx,
+        int rgbx_stride,
     )
 
     int WebPPictureImportBGR(
-        WebPPicture* picture,
-        const uint8_t* bgr,
-        int bgr_stride
+        WebPPicture *picture,
+        const uint8_t *bgr,
+        int bgr_stride,
     )
 
     int WebPPictureImportBGRA(
-        WebPPicture* picture,
-        const uint8_t* bgra,
-        int bgra_stride
+        WebPPicture *picture,
+        const uint8_t *bgra,
+        int bgra_stride,
     )
 
     int WebPPictureImportBGRX(
-        WebPPicture* picture,
-        const uint8_t* bgrx,
-        int bgrx_stride
+        WebPPicture *picture,
+        const uint8_t *bgrx,
+        int bgrx_stride,
     )
 
     int WebPPictureARGBToYUVA(
-        WebPPicture* picture,
-        WebPEncCSP
+        WebPPicture *picture,
+        WebPEncCSP,
     )
 
     int WebPPictureARGBToYUVADithered(
-        WebPPicture* picture,
+        WebPPicture *picture,
         WebPEncCSP colorspace,
-        float dithering
+        float dithering,
     )
 
     int WebPPictureSharpARGBToYUVA(
-        WebPPicture* picture
+        WebPPicture *picture,
     )
 
     int WebPPictureSmartARGBToYUVA(
-        WebPPicture* picture
+        WebPPicture *picture,
     )
 
     int WebPPictureYUVAToARGB(
-        WebPPicture* picture
+        WebPPicture *picture,
     )
 
     void WebPCleanupTransparentArea(
-        WebPPicture* picture
+        WebPPicture *picture,
     )
 
     int WebPPictureHasTransparency(
-        const WebPPicture* picture
+        const WebPPicture *picture,
     )
 
     void WebPBlendAlpha(
-        WebPPicture* pic,
-        uint32_t background_rgb
+        WebPPicture *pic,
+        uint32_t background_rgb,
     )
 
     int WebPEncode(
-        const WebPConfig* config,
-        WebPPicture* picture
+        const WebPConfig *config,
+        WebPPicture *picture,
     )
 
     # cdef extern from 'webp/types.h' nogil:
 
-    void* WebPMalloc(
-        size_t size
+    void *WebPMalloc(
+        size_t size,
     )
 
     void WebPFree(
-        void* ptr
+        void *ptr,
     )
+
 
 cdef extern from 'webp/mux_types.h' nogil:
 
     ctypedef struct WebPData:
-        const uint8_t* bytes
+        const uint8_t *bytes
         size_t size
 
     ctypedef enum WebPFeatureFlags:
@@ -796,17 +799,18 @@ cdef extern from 'webp/mux_types.h' nogil:
         WEBP_MUX_NO_BLEND
 
     void WebPDataInit(
-        WebPData* webp_data
+        WebPData *webp_data,
     )
 
     void WebPDataClear(
-        WebPData* webp_data
+        WebPData *webp_data,
     )
 
     int WebPDataCopy(
-        const WebPData* src,
-        WebPData* dst
+        const WebPData *src,
+        WebPData *dst,
     )
+
 
 cdef extern from 'webp/demux.h' nogil:
 
@@ -823,24 +827,24 @@ cdef extern from 'webp/demux.h' nogil:
         WEBP_DEMUX_PARSED_HEADER
         WEBP_DEMUX_DONE
 
-    WebPDemuxer* WebPDemuxInternal(
-        const WebPData*,
+    WebPDemuxer *WebPDemuxInternal(
+        const WebPData *,
         int,
-        WebPDemuxState*,
-        int
+        WebPDemuxState *,
+        int,
     )
 
-    WebPDemuxer* WebPDemux(
-        const WebPData* data
+    WebPDemuxer *WebPDemux(
+        const WebPData *data,
     )
 
-    WebPDemuxer* WebPDemuxPartial(
-        const WebPData* data,
-        WebPDemuxState* state
+    WebPDemuxer *WebPDemuxPartial(
+        const WebPData *data,
+        WebPDemuxState *state,
     )
 
     void WebPDemuxDelete(
-        WebPDemuxer* dmux
+        WebPDemuxer *dmux,
     )
 
     ctypedef enum WebPFormatFeature:
@@ -852,8 +856,8 @@ cdef extern from 'webp/demux.h' nogil:
         WEBP_FF_FRAME_COUNT
 
     uint32_t WebPDemuxGetI(
-        const WebPDemuxer* dmux,
-        WebPFormatFeature feature
+        const WebPDemuxer *dmux,
+        WebPFormatFeature feature,
     )
 
     ctypedef struct WebPIterator:
@@ -870,24 +874,24 @@ cdef extern from 'webp/demux.h' nogil:
         int has_alpha
         WebPMuxAnimBlend blend_method
         uint32_t[2] pad
-        void* private_
+        void *private_
 
     int WebPDemuxGetFrame(
-        const WebPDemuxer* dmux,
+        const WebPDemuxer *dmux,
         int frame_number,
-        WebPIterator* iter
+        WebPIterator *iter,
     )
 
     int WebPDemuxNextFrame(
-        WebPIterator* iter
+        WebPIterator *iter,
     )
 
     int WebPDemuxPrevFrame(
-        WebPIterator* iter
+        WebPIterator *iter,
     )
 
     void WebPDemuxReleaseIterator(
-        WebPIterator* iter
+        WebPIterator *iter,
     )
 
     ctypedef struct WebPChunkIterator:
@@ -895,25 +899,25 @@ cdef extern from 'webp/demux.h' nogil:
         int num_chunks
         WebPData chunk
         uint32_t[6] pad
-        void* private_
+        void *private_
 
     int WebPDemuxGetChunk(
-        const WebPDemuxer* dmux,
+        const WebPDemuxer *dmux,
         const char[4] fourcc,
         int chunk_number,
-        WebPChunkIterator* iter
+        WebPChunkIterator *iter,
     )
 
     int WebPDemuxNextChunk(
-        WebPChunkIterator* iter
+        WebPChunkIterator *iter,
     )
 
     int WebPDemuxPrevChunk(
-        WebPChunkIterator* iter
+        WebPChunkIterator *iter,
     )
 
     void WebPDemuxReleaseChunkIterator(
-        WebPChunkIterator* iter
+        WebPChunkIterator *iter,
     )
 
     ctypedef struct WebPAnimDecoder:
@@ -925,23 +929,23 @@ cdef extern from 'webp/demux.h' nogil:
         uint32_t[7] padding
 
     int WebPAnimDecoderOptionsInitInternal(
-        WebPAnimDecoderOptions*,
-        int
+        WebPAnimDecoderOptions *,
+        int,
     )
 
     int WebPAnimDecoderOptionsInit(
-        WebPAnimDecoderOptions* dec_options
+        WebPAnimDecoderOptions *dec_options,
     )
 
-    WebPAnimDecoder* WebPAnimDecoderNewInternal(
-        const WebPData*,
-        const WebPAnimDecoderOptions*,
-        int
+    WebPAnimDecoder *WebPAnimDecoderNewInternal(
+        const WebPData *,
+        const WebPAnimDecoderOptions *,
+        int,
     )
 
-    WebPAnimDecoder* WebPAnimDecoderNew(
-        const WebPData* webp_data,
-        const WebPAnimDecoderOptions* dec_options
+    WebPAnimDecoder *WebPAnimDecoderNew(
+        const WebPData *webp_data,
+        const WebPAnimDecoderOptions *dec_options,
     )
 
     ctypedef struct WebPAnimInfo:
@@ -953,33 +957,76 @@ cdef extern from 'webp/demux.h' nogil:
         uint32_t[4] pad
 
     int WebPAnimDecoderGetInfo(
-        const WebPAnimDecoder* dec,
-        WebPAnimInfo* info
+        const WebPAnimDecoder *dec,
+        WebPAnimInfo *info,
     )
 
     int WebPAnimDecoderGetNext(
-        WebPAnimDecoder* dec,
-        uint8_t** buf,
-        int* timestamp
+        WebPAnimDecoder *dec,
+        uint8_t **buf,
+        int *timestamp,
     )
 
     int WebPAnimDecoderHasMoreFrames(
-        const WebPAnimDecoder* dec
+        const WebPAnimDecoder *dec,
     )
 
     void WebPAnimDecoderReset(
-        WebPAnimDecoder* dec
+        WebPAnimDecoder *dec,
     )
 
-    const WebPDemuxer* WebPAnimDecoderGetDemuxer(
-        const WebPAnimDecoder* dec
+    const WebPDemuxer *WebPAnimDecoderGetDemuxer(
+        const WebPAnimDecoder *dec,
     )
 
     void WebPAnimDecoderDelete(
-        WebPAnimDecoder* dec
+        WebPAnimDecoder *dec,
     )
 
+
 cdef extern from 'webp/mux.h' nogil:
+
+    ctypedef enum WebPMuxError:
+        WEBP_MUX_OK
+        WEBP_MUX_NOT_FOUND
+        WEBP_MUX_INVALID_ARGUMENT
+        WEBP_MUX_BAD_DATA
+        WEBP_MUX_MEMORY_ERROR
+        WEBP_MUX_NOT_ENOUGH_DATA
+
+    ctypedef struct WebPMux:
+        pass
+
+    int WebPGetMuxVersion()
+
+    WebPMux *WebPMuxNew()
+
+    void WebPMuxDelete(
+        WebPMux *mux,
+    )
+
+    WebPMux *WebPMuxCreate(
+        const WebPData *bitstream,
+        int copy_data,
+    )
+
+    WebPMuxError WebPMuxSetChunk(
+        WebPMux *mux,
+        const char *fourcc,
+        const WebPData *chunk_data,
+        int copy_data,
+    )
+
+    WebPMuxError WebPMuxGetChunk(
+        const WebPMux *mux,
+        const char *fourcc,
+        WebPData *chunk_data,
+    )
+
+    WebPMuxError WebPMuxAssemble(
+        WebPMux *mux,
+        WebPData *assembled_data,
+    )
 
     ctypedef struct WebPMuxAnimParams:
         uint32_t bgcolor
@@ -998,43 +1045,43 @@ cdef extern from 'webp/mux.h' nogil:
         pass
 
     int WebPAnimEncoderOptionsInitInternal(
-        WebPAnimEncoderOptions*,
-        int
+        WebPAnimEncoderOptions *,
+        int,
     )
 
     int WebPAnimEncoderOptionsInit(
-        WebPAnimEncoderOptions* enc_options
+        WebPAnimEncoderOptions *enc_options,
     )
 
-    WebPAnimEncoder* WebPAnimEncoderNewInternal(
+    WebPAnimEncoder *WebPAnimEncoderNewInternal(
         int,
         int,
-        const WebPAnimEncoderOptions*,
-        int
+        const WebPAnimEncoderOptions *,
+        int,
     )
 
-    WebPAnimEncoder* WebPAnimEncoderNew(
+    WebPAnimEncoder *WebPAnimEncoderNew(
         int width,
         int height,
-        const WebPAnimEncoderOptions* enc_options
+        const WebPAnimEncoderOptions *enc_options,
     )
 
     int WebPAnimEncoderAdd(
-        WebPAnimEncoder* enc,
-        WebPPicture* frame,
+        WebPAnimEncoder *enc,
+        WebPPicture *frame,
         int timestamp_ms,
-        const WebPConfig* config
+        const WebPConfig *config,
     )
 
     int WebPAnimEncoderAssemble(
-        WebPAnimEncoder* enc,
-        WebPData* webp_data
+        WebPAnimEncoder *enc,
+        WebPData *webp_data,
     )
 
-    const char* WebPAnimEncoderGetError(
-        WebPAnimEncoder* enc
+    const char *WebPAnimEncoderGetError(
+        WebPAnimEncoder *enc,
     )
 
     void WebPAnimEncoderDelete(
-        WebPAnimEncoder* enc
+        WebPAnimEncoder *enc,
     )
