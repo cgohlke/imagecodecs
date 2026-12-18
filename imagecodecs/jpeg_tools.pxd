@@ -7,7 +7,7 @@ from libc.stdint cimport uint8_t
 
 cdef extern from 'jpeg_tools.h' nogil:
 
-    char* JPEG_TOOLS_VERSION
+    char *JPEG_TOOLS_VERSION
 
     int JPEG_TOOLS_OK
     int JPEG_TOOLS_ERROR
@@ -25,13 +25,13 @@ cdef extern from 'jpeg_tools.h' nogil:
     int JPEG_TOOLS_MSG_LENGTH
 
     ctypedef struct jpeg_tools_input_t:
-        const uint8_t** data
-        const ssize_t* datasize
+        const uint8_t **data
+        const ssize_t *datasize
         ssize_t rows
         ssize_t columns
-        const uint8_t* header
+        const uint8_t *header
         ssize_t headersize
-        const uint8_t* tables
+        const uint8_t *tables
         ssize_t tablessize
         int colorspace
 
@@ -48,15 +48,15 @@ cdef extern from 'jpeg_tools.h' nogil:
         int copy
 
     ssize_t jpeg_tools_merge(
-        const jpeg_tools_input_t* input,
-        uint8_t* dst,
-        const ssize_t dstsize
+        const jpeg_tools_input_t *input,
+        uint8_t *dst,
+        const ssize_t dstsize,
     )
 
     int jpeg_tools_transcode(
-        const jpeg_tools_input_t* input,
-        const jpeg_tools_options_t* options,
-        uint8_t** dst,
-        unsigned long* dstsize,
-        char* msg
+        const jpeg_tools_input_t *input,
+        const jpeg_tools_options_t *options,
+        uint8_t **dst,
+        unsigned long *dstsize,
+        char *msg,
     )
