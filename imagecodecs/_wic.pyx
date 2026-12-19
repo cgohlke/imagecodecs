@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,12 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""WIC (Windows Imaging Component) codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-Provides decode-only access to WIC-supported image formats on Windows
-(BMP, GIF, ICO, JPEG, JPEG XR, PNG, TIFF, DDS, HEIF, and WebP).
-
-"""
+"""WIC codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -56,6 +55,7 @@ def _wic_factory_destroy():
 cdef int32_t _wic_init_hr = wic_factory_init()
 if _wic_init_hr != 0:
     import warnings
+
     warnings.warn(
         f'WIC factory init failed (HRESULT 0x{<uint32_t> _wic_init_hr:08X})',
         RuntimeWarning,
@@ -65,7 +65,18 @@ else:
 
 
 class WIC:
-    """WIC codec constants."""
+    """WIC array-bytes codec for image formats supported by Windows.
+
+    WIC (Windows Imaging Component) is available only on Windows.
+    The supported formats depend on the installed WIC codecs and typically
+    include BMP, GIF, ICO, JPEG, JPEG XR, PNG, TIFF, DDS, HEIF, and WebP
+    for decoding.
+
+    Implemented using the `wic.cpp`_ library.
+
+    See also :py:class:`JPEGXR`.
+
+    """
 
     available = _wic_init_hr == 0
 
@@ -83,13 +94,13 @@ class WIC:
 
 
 class WicError(RuntimeError):
-    """WIC codec exceptions."""
+    """WIC codec exception."""
 
 
 def wic_version():
-    """Return WIC codec version string."""
+    """Return WIC codec version."""
     cdef:
-        const char* version = wic_version_string()
+        const char *version = wic_version_string()
 
     if version == NULL:
         return 'wic n/a'
@@ -106,23 +117,54 @@ def wic_check(const uint8_t[::1] data not None, /):
         return False
 
     with nogil:
-        ret = wic_check_impl(<const uint8_t*> data._data, <size_t> srcsize)
+        ret = wic_check_impl(<const uint8_t*>data._data, <size_t>srcsize)
 
     if ret < 0:
         return None
     return ret > 0
 
 
-def wic_encode(data, /, level=None, *, format=None, out=None):
-    """Return WIC encoded image."""
+def wic_encode(
+    data,
+    /,
+    level=None,
+    *,
+    format=None,
+    out=None,
+):
+    """Return WIC encoded image.
+
+    Parameters:
+        data:
+            Image to encode.
+            A uint8 or uint16 array with 1, 3, or 4 samples in the
+            last dimension.
+        level:
+            Quality from 0 to 100 for formats that support it.
+        format:
+            Image file format to encode to.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data dtype, dimensions, or samples are invalid,
+            quality is out of range, or output is too small.
+        WicError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] outbuf  # must be const to write to bytes
         ssize_t outsize
-        uint8_t* dst = NULL
+        uint8_t *dst = NULL
         size_t dstsize = 0
         uint32_t width, height, components, bpc
-        int32_t fmt = <int32_t> _enum_value(format, WIC.FORMAT, WIC.FORMAT.PNG)
+        int32_t fmt = <int32_t>_enum_value(format, WIC.FORMAT, WIC.FORMAT.PNG)
         int32_t quality = -1
         int32_t hr
 
@@ -137,13 +179,13 @@ def wic_encode(data, /, level=None, *, format=None, out=None):
         )
 
     if src.ndim == 2:
-        height = <uint32_t> src.shape[0]
-        width = <uint32_t> src.shape[1]
+        height = <uint32_t>src.shape[0]
+        width = <uint32_t>src.shape[1]
         components = 1
     elif src.ndim == 3:
-        height = <uint32_t> src.shape[0]
-        width = <uint32_t> src.shape[1]
-        components = <uint32_t> src.shape[2]
+        height = <uint32_t>src.shape[0]
+        width = <uint32_t>src.shape[1]
+        components = <uint32_t>src.shape[2]
     else:
         raise ValueError(f'invalid ndim={src.ndim}, expected 2 or 3')
 
@@ -151,14 +193,14 @@ def wic_encode(data, /, level=None, *, format=None, out=None):
         raise ValueError(f'invalid {components=}, expected 1, 3, or 4')
 
     if level is not None:
-        quality = <int32_t> int(level)
+        quality = <int32_t>int(level)
         if quality < 0 or quality > 100:
             raise ValueError(f'invalid {quality=}')
 
     try:
         with nogil:
             hr = wic_encode_impl(
-                <uint8_t*> src.data,
+                <uint8_t*>src.data,
                 width,
                 height,
                 components,
@@ -174,19 +216,17 @@ def wic_encode(data, /, level=None, *, format=None, out=None):
             )
         out, outsize, outgiven, outtype = _parse_output(out)
         if out is None:
-            if 0 <= outsize < <ssize_t> dstsize:
+            if 0 <= outsize < <ssize_t>dstsize:
                 raise ValueError(f'output too small {outsize} < {dstsize}')
-            out = _create_output(
-                outtype, <ssize_t> dstsize, <const char*> dst
-            )
+            out = _create_output(outtype, <ssize_t>dstsize, <const char*>dst)
         else:
             outbuf = out
             outsize = outbuf.shape[0]
-            if outsize < <ssize_t> dstsize:
+            if outsize < <ssize_t>dstsize:
                 raise ValueError(f'output too small {outsize} < {dstsize}')
-            memcpy(<void*> outbuf._data, <const void*> dst, dstsize)
+            memcpy(<void*>outbuf._data, <const void*>dst, dstsize)
             del outbuf
-            out = _return_output(out, outsize, <ssize_t> dstsize, outgiven)
+            out = _return_output(out, outsize, <ssize_t>dstsize, outgiven)
     finally:
         if dst != NULL:
             wic_encode_free(dst)
@@ -194,8 +234,36 @@ def wic_encode(data, /, level=None, *, format=None, out=None):
     return out
 
 
-def wic_decode(data, /, index=0, *, out=None, bint _info=False):
-    """Return decoded image from WIC-supported format."""
+def wic_decode(
+    data,
+    /,
+    index=0,
+    *,
+    out=None,
+    bint _info=False,
+):
+    """Return decoded image from WIC-supported format.
+
+    Parameters:
+        data:
+            Data to decode.
+        index:
+            Frame index of multi-frame images.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        IndexError:
+            Frame index is out of range.
+        WicError:
+            Decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         ssize_t srcsize = src.shape[0]
@@ -211,12 +279,12 @@ def wic_decode(data, /, index=0, *, out=None, bint _info=False):
 
     if not 0 <= index <= 0xFFFFFFFF:
         raise IndexError(f'frame {index=} out of range')
-    frame_idx = <uint32_t> index
+    frame_idx = <uint32_t>index
 
     with nogil:
         hr = wic_get_info(
-            <const uint8_t*> src._data,
-            <size_t> srcsize,
+            <const uint8_t*>src._data,
+            <size_t>srcsize,
             frame_idx,
             &info,
         )
@@ -257,14 +325,14 @@ def wic_decode(data, /, index=0, *, out=None, bint _info=False):
 
     out = _create_array(out, shape, dtype)
     dst = out
-    dstsize = <size_t> width * components * (bpc // 8) * height
+    dstsize = <size_t>width * components * (bpc // 8) * height
 
     with nogil:
         hr = wic_copy_pixels(
-            <const uint8_t*> src._data,
-            <size_t> srcsize,
+            <const uint8_t*>src._data,
+            <size_t>srcsize,
             frame_idx,
-            <uint8_t*> dst.data,
+            <uint8_t*>dst.data,
             width * components * (bpc // 8),
             dstsize,
         )
@@ -275,6 +343,22 @@ def wic_decode(data, /, index=0, *, out=None, bint _info=False):
     return out
 
 
-def wic_info(data, /, index=0):
-    """Return information about WIC image."""
+def wic_info(
+    data,
+    /,
+    index=0,
+):
+    """Return information about WIC image.
+
+    Parameters:
+        data:
+            Encoded data.
+        index:
+            Frame index of multi-frame images.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``frames``,
+        ``format``, ``pixelformat``, and ``bitspersample``.
+
+    """
     return wic_decode(data, index=index, _info=True)
