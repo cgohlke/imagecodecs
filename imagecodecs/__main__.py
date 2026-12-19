@@ -17,8 +17,26 @@ from tifffile import Timer, askopenfilename, imshow
 from .imagecodecs import imread
 
 
-def main(argv: list[str] | None = None, *, verbose: bool = True) -> int:
-    """Imagecodecs command line usage main function."""
+def main(
+    argv: list[str] | None = None,
+    *,
+    verbose: bool = True,
+) -> int:
+    """Run command line interface.
+
+    ``python -m imagecodecs filename``
+
+    Parameters:
+        argv:
+            Command line arguments including program name.
+            By default, use ``sys.argv``.
+        verbose:
+            Print additional information.
+
+    Returns:
+        Exit status code, ``0`` for success.
+
+    """
     if argv is None:
         argv = sys.argv
 
@@ -30,7 +48,7 @@ def main(argv: list[str] | None = None, *, verbose: bool = True) -> int:
     elif len(argv) == 2:
         filename = argv[1]
     else:
-        print('Usage: imagecodecs filename')
+        print('Usage: python -m imagecodecs filename')
         return -1
 
     message = ''
