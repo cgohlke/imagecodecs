@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2018-2026, Christoph Gohlke
+# Copyright (c) 2018-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """Private, shared functions for imagecodecs extension modules."""
 
 import dataclasses
@@ -61,7 +65,10 @@ numpy.import_array()
 
 # (object, ssize_t, bint, object)
 cdef tuple _parse_output(
-    out, ssize_t outsize=-1, bint outgiven=False, outtype=bytes
+    out,
+    ssize_t outsize=-1,
+    bint outgiven=False,
+    outtype=bytes,
 ):
     """Return out, outsize, outgiven, outtype from output argument."""
     if out is None:
@@ -78,9 +85,13 @@ cdef tuple _parse_output(
     elif isinstance(out, int | numpy.integer):
         # create new bytes output of expected length
         outsize = out
+        if outsize < 0:
+            msg = f'{out=} must not be negative'
+            raise ValueError(msg)
         out = None
     elif isinstance(out, bytes):
-        raise TypeError("'bytes' object does not support item assignment")
+        msg = "'bytes' object does not support item assignment"
+        raise TypeError(msg)
     else:
         # use provided output buffer
         # outsize = len(out)
@@ -89,39 +100,51 @@ cdef tuple _parse_output(
     return out, outsize, outgiven, outtype
 
 
-cdef _create_output(out, ssize_t size, const char* string=NULL):
+cdef _create_output(
+    out,
+    ssize_t size,
+    const char *string=NULL,
+):
     """Return new bytes or bytesarray of length size.
 
-    Copy content of 'string', if provided, to new object.
-    Return NULL on failure.
+    Copy content of ``string``, if provided, to new object.
+    Raise MemoryError on failure.
 
     """
     if out is None or out is bytes or PyBytes_Check(out):
         obj = PyBytes_FromStringAndSize(string, size)
         if obj is None:
-            raise MemoryError('PyBytes_FromStringAndSize failed')
+            msg = 'PyBytes_FromStringAndSize failed'
+            raise MemoryError(msg)
         return obj
     obj = PyByteArray_FromStringAndSize(string, size)
     if obj is None:
-        raise MemoryError('PyByteArray_FromStringAndSize failed')
+        msg = 'PyByteArray_FromStringAndSize failed'
+        raise MemoryError(msg)
     return obj
 
 
-cdef _return_output(out, ssize_t size, ssize_t used, bint outgiven):
-    """Return a memoryview, slice, or copy of 'out' of length 'used'.
+cdef _return_output(
+    out,
+    ssize_t size,
+    ssize_t used,
+    bint outgiven,
+):
+    """Return a memoryview, slice, or copy of out of length used.
 
-    If 'out' was provided by the user:
+    If ``out`` was provided by the user:
 
-    - if 'out' is a numpy array, return a 1D uint8 view of the first
-      'used' bytes of 'out'.
-    - if 'out' is a bytearray and 'used >= size', return 'out' unchanged.
-    - else, return a 1D byte memoryview of the first 'used' bytes of 'out'.
+    - if ``out`` is a NumPy array,
+      return a 1D uint8 view of the first ``used`` bytes of ``out``.
+    - if ``out`` is a bytearray and ``used >= size``,
+      return ``out`` unchanged.
+    - else, return a 1D byte memoryview of the first ``used`` bytes of ``out``.
 
-    Else if 'used >= size', return 'out' unchanged.
+    Else if ``used >= size``, return ``out`` unchanged.
 
-    Else if 'out' is a bytesarray, return 'out' resized to length 'used'.
+    Else if ``out`` is a bytearray, return ``out`` resized to length ``used``.
 
-    Else, 'out' is bytes, return a copy of 'out' of length 'used'.
+    Else, ``out`` is ``bytes``, return a copy of ``out`` of length ``used``.
 
     """
     if outgiven:
@@ -137,8 +160,9 @@ cdef _return_output(out, ssize_t size, ssize_t used, bint outgiven):
         if PyByteArray_Check(out):
             # resize bytearray
             if PyByteArray_Resize(out, used) < 0:
-                raise MemoryError('PyByteArray_Resize failed')
-        else:
+                msg = 'PyByteArray_Resize failed'
+                raise MemoryError(msg)
+        elif PyBytes_Check(out):
             # TODO: avoid copy bytes
             # _PyBytes_Resize is not part of the stable ABI.
             # One could get access to _PyBytes_Resize from the versioned DLL
@@ -148,6 +172,9 @@ cdef _return_output(out, ssize_t size, ssize_t used, bint outgiven):
             # Revisit when PyBytesWriter becomes available in CPython 3.15.
             # In the meantime, users can avoid copy by using bytearray
             out = PyBytes_FromStringAndSize(PyBytes_AsString(out), used)
+        else:
+            msg = f'expected bytes of bytearray, got {type(out)!r}'
+            raise TypeError(msg)
     return out
 
 
@@ -161,11 +188,11 @@ cdef numpy.ndarray _array_input(
 ):
     """Return C-contiguous ndarray from input data.
 
-    If contig is False, return aligned ndarray with strides that are
+    If ``contig`` is ``False``, return aligned ndarray with strides that are
     multiples of itemsize.
     Raise ValueError for invalid inputs, scalar arrays, and optionally empty
     arrays.
-    If native is True (default), return array in native byte order.
+    If ``native`` is ``True`` (default), return array in native byte order.
 
     """
     cdef:
@@ -173,7 +200,8 @@ cdef numpy.ndarray _array_input(
         int i
 
     if out is not None and data is out:
-        raise ValueError('cannot transform in-place')
+        msg = 'cannot transform in-place'
+        raise ValueError(msg)
 
     if native:
         if dtype is None and isinstance(data, numpy.ndarray):
@@ -191,19 +219,23 @@ cdef numpy.ndarray _array_input(
         else:
             src = numpy.asarray(data, dtype=dtype)
     except Exception as exc:
-        raise ValueError('invalid input data') from exc
+        msg = 'invalid input data'
+        raise ValueError(msg) from exc
 
     if native and not src.dtype.isnative:
         src = src.astype(src.dtype.newbyteorder('='))
 
     if src.ndim == 0:
-        raise ValueError('cannot transform 0-dimensional array')
+        msg = 'cannot transform 0-dimensional array'
+        raise ValueError(msg)
 
     if src.dtype.hasobject or src.itemsize == 0:
-        raise ValueError(f'cannot transform {src.dtype=}')
+        msg = f'cannot transform {src.dtype=}'
+        raise ValueError(msg)
 
     if not empty and src.size == 0:
-        raise ValueError('cannot transform empty array')
+        msg = 'cannot transform empty array'
+        raise ValueError(msg)
 
     if not contig:
         if not numpy.PyArray_ISALIGNED(src):
@@ -226,13 +258,14 @@ cdef numpy.ndarray _create_array(
     bint contig=True,
     bint writable=True,
 ):
-    """Return numpy array of shape and dtype from output argument."""
+    """Return NumPy array of shape and dtype from output argument."""
     cdef:
         ssize_t dstsize
 
     dtype = numpy.dtype(dtype)
     if dtype.hasobject or dtype.itemsize == 0:
-        raise ValueError(f'invalid output {dtype=}')
+        msg = f'invalid output {dtype=}'
+        raise ValueError(msg)
 
     if out is None or isinstance(out, int | numpy.integer):
         if zero:
@@ -241,28 +274,28 @@ cdef numpy.ndarray _create_array(
 
     if isinstance(out, numpy.ndarray):
         if out.dtype.hasobject or out.itemsize != dtype.itemsize:
-            raise ValueError(f'invalid {out.dtype=}, {dtype=}')
+            msg = f'invalid {out.dtype=}, {dtype=}'
+            raise ValueError(msg)
         if out.shape != shape:
             # check that shapes match, allowing length-one dimensions.
             # arrays with incompatible strides will fail to reshape
-            if (
-                tuple(int(i) for i in out.shape if i != 1)
-                != tuple(int(i) for i in shape if i != 1)
+            if tuple(int(i) for i in out.shape if i != 1) != tuple(
+                int(i) for i in shape if i != 1
             ):
-                raise ValueError(f'invalid {out.shape=!r}, {shape=!r}')
+                msg = f'invalid {out.shape=!r}, {shape=!r}'
+                raise ValueError(msg)
             out = out.reshape(shape)
         if strides is not None:
             if len(strides) != len(out.strides):
-                raise ValueError(f'{out.strides=!r} do not match {strides=!r}')
+                msg = f'{out.strides=!r} do not match {strides=!r}'
+                raise ValueError(msg)
             for i, j in zip(strides, out.strides):
                 if i is not None and i != j:
-                    raise ValueError(
-                        f'invalid {out.strides=!r}, {strides=!r}'
-                    )
+                    msg = f'invalid {out.strides=!r}, {strides=!r}'
+                    raise ValueError(msg)
         elif contig and not numpy.PyArray_ISCONTIGUOUS(out):
-            raise ValueError(
-                f'output is not contiguous {out.shape=!r}, {out.strides=!r}'
-            )
+            msg = f'output is not contiguous {out.shape=!r}, {out.strides=!r}'
+            raise ValueError(msg)
     else:
         dstsize = 1
         for i in shape:
@@ -270,7 +303,8 @@ cdef numpy.ndarray _create_array(
         out = numpy.frombuffer(out, dtype, dstsize).reshape(shape)
 
     if writable and not out.flags.writeable:
-        raise ValueError('output is not writable')
+        msg = 'output is not writable'
+        raise ValueError(msg)
 
     if zero:
         out.fill(0)
@@ -278,7 +312,9 @@ cdef numpy.ndarray _create_array(
 
 
 cdef const uint8_t[::1] _readable_input(
-    data, out=None, ssize_t* itemsize=NULL
+    data,
+    out=None,
+    ssize_t *itemsize=NULL,
 ):
     """Return readable, contiguous 1D uint8 view of input data.
 
@@ -294,10 +330,12 @@ cdef const uint8_t[::1] _readable_input(
         ssize_t size = 1
 
     if data is None:
-        raise ValueError('input data is None')
+        msg = 'input data is None'
+        raise ValueError(msg)
 
     if out is not None and data is out:
-        raise ValueError('cannot transform in-place')
+        msg = 'cannot transform in-place'
+        raise ValueError(msg)
 
     try:
         src = data
@@ -313,6 +351,9 @@ cdef const uint8_t[::1] _readable_input(
         except Exception:
             # buffer protocol
             view = memoryview(data)
+            if 'O' in view.format:
+                msg = f'invalid buffer format {view.format!r}'
+                raise ValueError(msg)
             size = view.itemsize
             if view.c_contiguous:
                 src = view.cast('B')
@@ -369,7 +410,8 @@ cdef const uint8_t[::1] _inplace_input(data):
 
     # bytes raises BufferError: Object is not writable.
     # if isinstance(data, bytes):
-    #     raise TypeError("'bytes' object does not support item assignment")
+    #     msg = "'bytes' object does not support item assignment"
+    #     raise TypeError(msg)
 
     try:
         writable = data
@@ -377,15 +419,22 @@ cdef const uint8_t[::1] _inplace_input(data):
     except Exception:
         # not writable or not contiguous
         view = memoryview(data)
+        if 'O' in view.format:
+            msg = f'invalid buffer format {view.format!r}'
+            raise ValueError(msg)
         if not view.contiguous:
-            raise ValueError('input data is not writable and contiguous')
+            msg = 'input data is not writable and contiguous'
+            raise ValueError(msg)
         writable = view.cast('B')
         src = writable
 
     return src
 
 
-cdef tuple _squeeze_shape(tuple shape, ssize_t ndim):
+cdef tuple _squeeze_shape(
+    tuple shape,
+    ssize_t ndim,
+):
     """Return shape with leading length-one dimensions removed."""
     cdef:
         ssize_t i = 0
@@ -433,14 +482,14 @@ cdef _enum_or_int(value, enum_class):
 
 
 cdef uint8_t _default_threads(numthreads):
-    """Return default number of threads or value in range [0, 32]."""
+    """Return number of threads in range [0, 32], or 1 if None."""
     if numthreads is None:
         return 1
     if numthreads <= 0:
         return 0
     if numthreads >= 32:
         return 32
-    return <uint8_t> numthreads
+    return <uint8_t>numthreads
 
 
 def _log_warning(msg, *args, **kwargs):
@@ -575,26 +624,26 @@ cdef int _photo_samples(int photometric) noexcept nogil:
 cdef imagecaps_t _photo_cap(int photometric) noexcept nogil:
     """Return capability flag bit for photometric."""
     if photometric == 1:  # GRAY
-        return <imagecaps_t> (1 << 0)
+        return <imagecaps_t>(1 << 0)
     if photometric == 2:  # RGB
-        return <imagecaps_t> (1 << 1)
+        return <imagecaps_t>(1 << 1)
     if photometric == 3:  # PALETTE
-        return <imagecaps_t> (1 << 2)
+        return <imagecaps_t>(1 << 2)
     if photometric == 5:  # CMYK
-        return <imagecaps_t> (1 << 3)
+        return <imagecaps_t>(1 << 3)
     if photometric == 6:  # YCBCR
-        return <imagecaps_t> (1 << 4)
+        return <imagecaps_t>(1 << 4)
     if photometric == 8:  # CIELAB
-        return <imagecaps_t> (1 << 5)
+        return <imagecaps_t>(1 << 5)
     if photometric == 9:  # ICCLAB
-        return <imagecaps_t> (1 << 6)
-    return <imagecaps_t> 0
+        return <imagecaps_t>(1 << 6)
+    return <imagecaps_t>0
 
 
 cdef int _image_layout(
     imagecaps_t caps,
     int ndim,
-    const numpy.npy_intp* shape,
+    const numpy.npy_intp *shape,
     numpy.dtype dtype,
     object photometric,
     object bitspersample,
@@ -602,16 +651,18 @@ cdef int _image_layout(
     object frames,
     object volumetric,
     object extrasample,
-    imagelayout_t* layout,
+    imagelayout_t *layout,
 ) except -1:
     """Resolve imagelayout_t from array shape, dtype, and encoder hints.
 
-    Write resolved fields into *layout. Return 0 on success.
-    caps == 0 disables capability validation (for testing).
+    Write resolved fields into ``*layout``.
+    Return ``0`` on success.
+    ``caps == 0`` disables capability validation (for testing).
 
     Axis order conventions:
-        Contig:  [frames...] [depth] height width [samples]
-        Planar:  [frames...] [samples] [depth] height width
+
+        - Contig: [frames...] [depth] height width [samples]
+        - Planar: [frames...] [samples] [depth] height width
 
     """
     cdef:
@@ -657,9 +708,10 @@ cdef int _image_layout(
         sf = IC_SF_BOOL
         sf_cap = IC_BOOL
     else:
-        raise ValueError(f'unsupported dtype {dtype!r}')
+        msg = f'unsupported dtype {dtype!r}'
+        raise ValueError(msg)
 
-    itemsize_ = <int> dtype.itemsize
+    itemsize_ = <int>dtype.itemsize
     if itemsize_ == 1:
         sz_cap = IC_SZ1
     elif itemsize_ == 2:
@@ -671,7 +723,8 @@ cdef int _image_layout(
     elif itemsize_ == 16:
         sz_cap = IC_SZ16
     else:
-        raise ValueError(f'unsupported dtype itemsize {itemsize_}')
+        msg = f'unsupported dtype itemsize {itemsize_}'
+        raise ValueError(msg)
 
     if (
         itemsize_ > 1
@@ -679,40 +732,45 @@ cdef int _image_layout(
         and not (caps & IC_BE)
         and dtype.byteorder == '>'
     ):
-        raise ValueError('big-endian byte order not supported')
+        msg = 'big-endian byte order not supported'
+        raise ValueError(msg)
 
     # bitspersample hint
     bitspersample_ = itemsize_ * 8
     if bitspersample is not None:
         bitspersample_ = int(bitspersample)
         if bitspersample_ <= 0 or bitspersample_ > itemsize_ * 8:
-            raise ValueError(
+            msg = (
                 f'bitspersample={bitspersample_} out of range '
                 f'[1, {itemsize_ * 8}) for {dtype!r}'
             )
+            raise ValueError(msg)
         if bitspersample_ <= 8 and itemsize_ > 1:
-            raise ValueError(
+            msg = (
                 f'bitspersample={bitspersample_} requires dtype itemsize=1, '
                 f'got {itemsize_}'
             )
+            raise ValueError(msg)
         if bitspersample_ <= 16 and itemsize_ > 2:
-            raise ValueError(
+            msg = (
                 f'bitspersample={bitspersample_} requires dtype itemsize=2, '
                 f'got itemsize={itemsize_}'
             )
+            raise ValueError(msg)
         if bitspersample_ != itemsize_ * 8:
             if caps != 0 and not (caps & IC_BPS):
-                raise ValueError(
+                msg = (
                     f'bitspersample={bitspersample_} differs from dtype '
                     f'({itemsize_ * 8} bits); codec does not accept '
                     f'custom bitspersample'
                 )
+                raise ValueError(msg)
 
     # planar hint
     if planar is None:
         planar_ = False
     elif planar is True or planar is False:
-        planar_ = <bint> planar
+        planar_ = <bint>planar
     else:
         s = str(planar).upper()
         if s == 'SEPARATE':
@@ -720,32 +778,44 @@ cdef int _image_layout(
         elif s == 'CONTIG':
             planar_ = False
         else:
-            raise ValueError(f'{planar=!r} not recognised')
+            msg = f'{planar=!r} not recognised'
+            raise ValueError(msg)
 
     if planar_ and ndim < 3:
-        raise ValueError('planar requires at least 3 dimensions')
+        msg = 'planar requires at least 3 dimensions'
+        raise ValueError(msg)
 
     if planar_ and caps != 0 and not (caps & IC_PLANAR):
-        raise ValueError('planar layout not supported by codec')
+        msg = 'planar layout not supported by codec'
+        raise ValueError(msg)
 
     # volumetric hint
     volumetric_ = volumetric is True
 
     if volumetric_ and ndim < 3:
-        raise ValueError('volumetric requires at least 3 dimensions')
+        msg = 'volumetric requires at least 3 dimensions'
+        raise ValueError(msg)
 
     if volumetric_ and caps != 0 and not (caps & IC_DEPTH):
-        raise ValueError('volumetric/depth not supported by codec')
+        msg = 'volumetric/depth not supported by codec'
+        raise ValueError(msg)
 
     # photometric hint
     if photometric is None:
         photo_hint = IC_PHOTO_UNSPECIFIED
     elif isinstance(photometric, int | numpy.integer):
         photo_hint = photometric
+        # if (
+        #     photo_hint != IC_PHOTO_UNSPECIFIED
+        #     and photo_hint not in _IC_PHOTO_NAMES.values()
+        # ):
+        #     msg = f'{photometric=!r} not recognised'
+        #     raise ValueError(msg)
     else:
         s = str(photometric).upper()
         if s not in _IC_PHOTO_NAMES:
-            raise ValueError(f'{photometric=!r} not recognised')
+            msg = f'{photometric=!r} not recognised'
+            raise ValueError(msg)
         photo_hint = _IC_PHOTO_NAMES[s]
 
     # extrasample hint
@@ -754,22 +824,26 @@ cdef int _image_layout(
     elif isinstance(extrasample, int | numpy.integer):
         extra_type_ = extrasample
         if extra_type_ not in _IC_EXTRA_NAMES.values():
-            raise ValueError(f'{extrasample=!r} not recognised')
+            msg = f'{extrasample=!r} not recognised'
+            raise ValueError(msg)
     else:
         s = str(extrasample).upper()
         if s not in _IC_EXTRA_NAMES:
-            raise ValueError(f'{extrasample=!r} not recognised')
+            msg = f'{extrasample=!r} not recognised'
+            raise ValueError(msg)
         extra_type_ = _IC_EXTRA_NAMES[s]
 
     # shape dispatch
     if ndim == 0:
-        raise ValueError('cannot encode 0-dimensional array')
+        msg = 'cannot encode 0-dimensional array'
+        raise ValueError(msg)
 
     # ndarray shapes are never negative, image_layout() checks tuples
     if caps != 0 and not (caps & IC_EMPTY):
         for i in range(ndim):
             if shape[i] <= 0:
-                raise ValueError('shape has non-positive dimension')
+                msg = 'shape has non-positive dimension'
+                raise ValueError(msg)
 
     if ndim == 1:
         width_ = shape[0]
@@ -833,22 +907,19 @@ cdef int _image_layout(
             has_channels = True
         else:
             # heuristic: trailing dim <= 4 -> likely channel samples
-            has_channels = (shape[ndim - 1] <= 4)
+            has_channels = shape[ndim - 1] <= 4
 
         # unpack dimensions
-        core_axes = (
-            2
-            + (1 if has_channels else 0)
-            + (1 if volumetric_ else 0)
-        )
+        core_axes = 2 + (1 if has_channels else 0) + (1 if volumetric_ else 0)
 
         if ndim < core_axes:
-            raise ValueError(
+            msg = (
                 f'{ndim=} too small for '
                 f'{"volumetric " if volumetric_ else ""}'
                 f'{"planar " if planar_ else ""}'
                 f'image with {"" if has_channels else "no "}channels'
             )
+            raise ValueError(msg)
 
         if has_channels and not planar_:
             # contig: ... [D] H W S
@@ -878,7 +949,8 @@ cdef int _image_layout(
 
         for i in range(ndim - core_axes):
             if shape[i] > 0 and frames_ > PY_SSIZE_T_MAX // shape[i]:
-                raise ValueError('number of frames overflows ssize_t')
+                msg = 'number of frames overflows ssize_t'
+                raise ValueError(msg)
             frames_ *= shape[i]
 
         # infer photometric from sample count
@@ -888,15 +960,12 @@ cdef int _image_layout(
         if photo_hint != IC_PHOTO_UNSPECIFIED:
             photo_ = photo_hint
         elif (
-            (
-                samples_ == 3
-                or samples_ == 4
-                or (samples_ > 4 and extrasample is not None)
-            )
-            and (
-                (sf == IC_SF_UINT and itemsize_ <= 2)
-                or (sf == IC_SF_FLOAT and itemsize_ <= 8)
-            )
+            samples_ == 3
+            or samples_ == 4
+            or (samples_ > 4 and extrasample is not None)
+        ) and (
+            (sf == IC_SF_UINT and itemsize_ <= 2)
+            or (sf == IC_SF_FLOAT and itemsize_ <= 8)
         ):
             photo_ = IC_PHOTO_RGB
         else:
@@ -906,10 +975,11 @@ cdef int _image_layout(
     photo_samples_ = _photo_samples(photo_)
 
     if samples_ < photo_samples_:
-        raise ValueError(
+        msg = (
             f'samples={samples_} less than expected '
             f'{photo_samples_} for photometric {photo_}'
         )
+        raise ValueError(msg)
 
     extra = samples_ - photo_samples_
 
@@ -926,29 +996,23 @@ cdef int _image_layout(
     # validate against caps
     if caps != 0:
         if not (caps & sf_cap):
-            raise ValueError(
-                f'{dtype!r} sample format not supported by codec'
-            )
+            msg = f'{dtype!r} sample format not supported by codec'
+            raise ValueError(msg)
         if not (caps & sz_cap):
-            raise ValueError(
-                f'{dtype!r} item size not supported by codec'
-            )
+            msg = f'{dtype!r} item size not supported by codec'
+            raise ValueError(msg)
         if photo_ != IC_PHOTO_UNSPECIFIED and not (caps & _photo_cap(photo_)):
-            raise ValueError(
-                f'photometric {photo_} not supported by codec'
-            )
+            msg = f'photometric {photo_} not supported by codec'
+            raise ValueError(msg)
         if frames_ > 1 and not (caps & IC_FRAMES):
-            raise ValueError(
-                f'frames={frames_} not supported by codec'
-            )
+            msg = f'frames={frames_} not supported by codec'
+            raise ValueError(msg)
         if extra_index_ and not (caps & IC_ALPHA):
-            raise ValueError(
-                'alpha channel not supported by codec'
-            )
+            msg = 'alpha channel not supported by codec'
+            raise ValueError(msg)
         if extra > 1 and not (caps & IC_EXTRA):
-            raise ValueError(
-                f'{extra} extra samples not supported by codec'
-            )
+            msg = f'{extra} extra samples not supported by codec'
+            raise ValueError(msg)
 
     # write output
     layout.frames = frames_
@@ -962,7 +1026,7 @@ cdef int _image_layout(
     layout.photometric = photo_
     layout.planar = planar_
     layout.extraindex = extra_index_
-    layout.extratype = <uint8_t> extra_type_
+    layout.extratype = <uint8_t>extra_type_
     layout.extracount = extra
 
     return 0
@@ -984,15 +1048,17 @@ def image_layout(
         imagelayout_t layout
         numpy.npy_intp[32] shape_buf
         numpy.dtype dtype_ = numpy.dtype(dtype)
-        int ndim_ = <int> len(shape)
+        int ndim_ = <int>len(shape)
 
     if ndim_ > 32:
-        raise ValueError(f'{ndim_=} exceeds maximum of 32 dimensions')
+        msg = f'{ndim_=} exceeds maximum of 32 dimensions'
+        raise ValueError(msg)
 
     for i in range(ndim_):
         # ndarray shapes are never negative, arbitrary tuples may be
         if shape[i] < 0:
-            raise ValueError('shape has negative dimension')
+            msg = 'shape has negative dimension'
+            raise ValueError(msg)
         shape_buf[i] = shape[i]
 
     _image_layout(
