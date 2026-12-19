@@ -7,6 +7,7 @@ from libc.stdint cimport int8_t, int32_t, uint8_t, uint16_t, uint32_t
 
 ctypedef bint bool
 
+
 cdef extern from 'libjxs.h' nogil:
 
     ctypedef int32_t xs_data_in_t
@@ -199,132 +200,132 @@ cdef extern from 'libjxs.h' nogil:
         int8_t[4] sx  # MAX_NCOMPS
         int8_t[4] sy  # MAX_NCOMPS
         int8_t depth
-        (xs_data_in_t*)[4] comps_array  # MAX_NCOMPS
+        (xs_data_in_t *)[4] comps_array  # MAX_NCOMPS
 
     bool xs_allocate_image(
-        xs_image_t* ptr,
-        const bool set_zero
+        xs_image_t *ptr,
+        const bool set_zero,
     )
 
     void xs_free_image(
-        xs_image_t* ptr
+        xs_image_t *ptr,
     )
 
     ctypedef struct xs_enc_context_t:
         pass
 
-    xs_enc_context_t* xs_enc_init(
-        xs_config_t* xs_config,
-        xs_image_t* image
+    xs_enc_context_t *xs_enc_init(
+        xs_config_t *xs_config,
+        xs_image_t *image,
     )
 
     void xs_enc_close(
-        xs_enc_context_t* ctx
+        xs_enc_context_t *ctx,
     )
 
     bool xs_enc_image(
-        xs_enc_context_t* ctx,
+        xs_enc_context_t *ctx,
         uint32_t frame_num,
-        xs_image_t* image,
-        uint8_t* bitstream_buf,
+        xs_image_t *image,
+        uint8_t *bitstream_buf,
         size_t bitstream_buf_byte_size,
-        size_t* bitstream_byte_size
+        size_t *bitstream_byte_size,
     )
 
     bool xs_enc_preprocess_image(
-        const xs_config_t* xs_config,
-        xs_image_t* image
+        const xs_config_t *xs_config,
+        xs_image_t *image,
     )
 
     ctypedef struct xs_dec_context_t:
         pass
 
     ctypedef void (*xs_fragment_info_cb_t)(
-        void* context,
+        void *context,
         const int f_id,
         const int f_Sbits,
         const int f_Ncg,
-        const int f_padding_bits
+        const int f_padding_bits,
     ) nogil
 
     ctypedef void (*xs_fbc_bpc_info_cb_t)(
-        void* context,
-        int bp_count
+        void *context,
+        int bp_count,
     ) nogil
 
     bool xs_dec_probe(
-        uint8_t* bitstream_buf,
+        uint8_t *bitstream_buf,
         size_t codestream_size,
-        xs_config_t* xs_config,
-        xs_image_t* image
+        xs_config_t *xs_config,
+        xs_image_t *image,
     )
 
-    xs_dec_context_t* xs_dec_init(
-        xs_config_t* xs_config,
-        xs_image_t* image
+    xs_dec_context_t *xs_dec_init(
+        xs_config_t *xs_config,
+        xs_image_t *image,
     )
 
     bool xs_dec_set_fragment_info_cb(
-        xs_dec_context_t* ctx,
+        xs_dec_context_t *ctx,
         xs_fragment_info_cb_t ficb,
-        void* fictx
+        void *fictx,
     )
 
     bool xs_dec_set_fbc_bpc_info_cb(
-        xs_dec_context_t* ctx,
+        xs_dec_context_t *ctx,
         xs_fbc_bpc_info_cb_t fbcb,
-        void* fbctx
+        void *fbctx,
     )
 
     void xs_dec_close(
-        xs_dec_context_t* ctx
+        xs_dec_context_t *ctx,
     )
 
     bool xs_dec_bitstream(
-        xs_dec_context_t* ctx,
+        xs_dec_context_t *ctx,
         uint32_t frame_num,
-        uint8_t* bitstream_buf,
+        uint8_t *bitstream_buf,
         size_t bitstream_buf_byte_size,
-        xs_image_t* image_out
+        xs_image_t *image_out,
     )
 
     bool xs_dec_postprocess_image(
-        const xs_config_t* xs_config,
-        xs_image_t* image_out
+        const xs_config_t *xs_config,
+        xs_image_t *image_out,
     )
 
     bool xs_config_parse_and_init(
-        xs_config_t* cfg,
-        const xs_image_t* im,
-        const char* config_str,
-        const size_t config_str_max_len
+        xs_config_t *cfg,
+        const xs_image_t *im,
+        const char *config_str,
+        const size_t config_str_max_len,
     )
 
     bool xs_config_dump(
-        const xs_config_t* cfg,
-        const xs_image_t* im,
-        char* config_str,
+        const xs_config_t *cfg,
+        const xs_image_t *im,
+        char *config_str,
         size_t config_str_max_len,
-        int details
+        int details,
     )
 
     bool xs_config_validate(
-        const xs_config_t* cfg,
-        const xs_image_t* im
+        const xs_config_t *cfg,
+        const xs_image_t *im,
     )
 
     bool xs_config_retrieve_buffer_model_parameters(
-        const xs_config_t* cfg,
-        xs_buffer_model_parameters_t* bmp
+        const xs_config_t *cfg,
+        xs_buffer_model_parameters_t *bmp,
     )
 
     void xs_config_nlt_extended_auto_thresholds(
-        xs_config_t* cfg,
+        xs_config_t *cfg,
         const uint8_t bpp,
         const xs_data_in_t th1,
-        const xs_data_in_t th2
+        const xs_data_in_t th2,
     )
 
-    char* xs_get_version_str()
+    char *xs_get_version_str()
 
-    int* xs_get_version()
+    int *xs_get_version()
