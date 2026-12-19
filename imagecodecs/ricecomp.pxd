@@ -4,9 +4,10 @@
 # Forked from `cfitsio 3.49`
 # https://heasarc.gsfc.nasa.gov/fitsio/
 
+
 cdef extern from 'ricecomp.h' nogil:
 
-    const char* RCOMP_VERSION
+    const char *RCOMP_VERSION
 
     int RCOMP_OK
     int RCOMP_ERROR_MEMORY
@@ -17,47 +18,47 @@ cdef extern from 'ricecomp.h' nogil:
     int rcomp_int(
         int[] a,
         int nx,
-        unsigned char* c,
+        unsigned char *c,
         int clen,
-        int nblock
+        int nblock,
     )
 
     int rcomp_short(
         short[] a,
         int nx,
-        unsigned char* c,
+        unsigned char *c,
         int clen,
-        int nblock
+        int nblock,
     )
 
     int rcomp_byte(
         signed char[] a,
         int nx,
-        unsigned char* c,
+        unsigned char *c,
         int clen,
-        int nblock
+        int nblock,
     )
 
     int rdecomp_int(
-        unsigned char* c,
+        unsigned char *c,
         int clen,
         unsigned int[] array,
         int nx,
-        int nblock
+        int nblock,
     )
 
     int rdecomp_short(
-        unsigned char* c,
+        unsigned char *c,
         int clen,
         unsigned short[] array,
         int nx,
-        int nblock
+        int nblock,
     )
 
     int rdecomp_byte(
-        unsigned char* c,
+        unsigned char *c,
         int clen,
         unsigned char[] array,
         int nx,
-        int nblock
+        int nblock,
     )
