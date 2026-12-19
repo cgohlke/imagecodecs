@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2022-2026, Christoph Gohlke
+# Copyright (c) 2022-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """LZHAM  codec for the imagecodecs package.
 
 LZHAM stands for Lempel-Ziv Huffman Arithmetic Markov.
@@ -47,7 +51,17 @@ from lzham cimport *
 
 
 class LZHAM:
-    """LZHAM codec constants."""
+    """LZHAM lossless bytes-bytes compressor with high compression ratio and
+    fast decoding.
+
+    LZHAM (Lempel-Ziv Huffman Arithmetic Markov) delivers LZMA-like
+    compression ratios with faster decompression.
+
+    Implemented using the `lzham_codec`_ library.
+
+    See also :py:class:`LZMA`.
+
+    """
 
     available = True
 
@@ -71,11 +85,11 @@ class LZHAM:
 
 
 class LzhamError(RuntimeError):
-    """LZHAM codec exceptions."""
+    """LZHAM codec exception."""
 
     def __init__(self, func, err, details=None):
         cdef:
-            const char* error = lzham_z_error(err)
+            const char *error = lzham_z_error(err)
 
         msg = f'unknown error {err!r}' if error == NULL else error.decode()
         msg = f'{func} returned {msg!r}'
@@ -85,7 +99,7 @@ class LzhamError(RuntimeError):
 
 
 def lzham_version():
-    """Return LZHAM library version string."""
+    """Return LZHAM library version."""
     return 'lzham ' + lzham_z_version().decode()
 
 
@@ -111,7 +125,25 @@ def lzham_encode(
     *,
     out=None,
 ):
-    """Return LZHAM encoded data."""
+    """Return LZHAM encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level.
+            By default, the LZHAM default compression level.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        LzhamError:
+            Encoding failed or the output is too small.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -132,22 +164,22 @@ def lzham_encode(
 
     dst = out
     dstsize = dst.shape[0]
-    dstlen = <lzham_z_ulong> dst.nbytes  # validates overflow
-    srclen = <lzham_z_ulong> src.nbytes  # validates overflow
+    dstlen = <lzham_z_ulong>dst.nbytes  # validates overflow
+    srclen = <lzham_z_ulong>src.nbytes  # validates overflow
 
     with nogil:
         ret = lzham_z_compress2(
-            <unsigned char*> dst._data,
+            <unsigned char*>dst._data,
             &dstlen,
-            <const unsigned char*> src._data,
+            <const unsigned char*>src._data,
             srclen,
-            compresslevel
+            compresslevel,
         )
     if ret != LZHAM_Z_OK:
         raise LzhamError(
             'lzham_z_compress2',
             ret,
-            'output too small' if ret == LZHAM_Z_BUF_ERROR else None
+            'output too small' if ret == LZHAM_Z_BUF_ERROR else None,
         )
 
     del dst
@@ -160,7 +192,24 @@ def lzham_decode(
     *,
     out=None,
 ):
-    """Return decoded LZHAM data."""
+    """Return decoded LZHAM data.
+
+    Parameters:
+        data:
+            LZHAM encoded data.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place or data is not a LZHAM stream.
+        LzhamError:
+            Decoding failed or the output is too small.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -184,21 +233,21 @@ def lzham_decode(
 
     dst = _inplace_input(out) if outgiven else out
     dstsize = dst.shape[0]
-    dstlen = <lzham_z_ulong> dst.nbytes  # validates overflow
-    srclen = <lzham_z_ulong> src.nbytes  # validates overflow
+    dstlen = <lzham_z_ulong>dst.nbytes  # validates overflow
+    srclen = <lzham_z_ulong>src.nbytes  # validates overflow
 
     with nogil:
         ret = lzham_z_uncompress(
-            <unsigned char*> dst._data,
+            <unsigned char*>dst._data,
             &dstlen,
-            <const unsigned char*> src._data,
-            srclen
+            <const unsigned char*>src._data,
+            srclen,
         )
     if ret != LZHAM_Z_OK:
         raise LzhamError(
             'lzham_z_uncompress',
             ret,
-            'output too small' if ret == LZHAM_Z_BUF_ERROR else None
+            'output too small' if ret == LZHAM_Z_BUF_ERROR else None,
         )
 
     del dst
@@ -208,9 +257,9 @@ def lzham_decode(
 cdef _lzham_decode(const uint8_t[::1] src, outtype):
     """Decompress using streaming API."""
     cdef:
-        output_t* output = NULL
+        output_t *output = NULL
         lzham_z_stream stream
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         size_t incsize = _align_size_t(srcsize // 2)
         size_t size, left
         int ret
@@ -218,7 +267,7 @@ cdef _lzham_decode(const uint8_t[::1] src, outtype):
 
     try:
         with nogil:
-            stream.next_in = <unsigned char*> src._data
+            stream.next_in = <unsigned char*>src._data
             stream.avail_in = 0
             stream.zalloc = NULL
             stream.zfree = NULL
@@ -235,9 +284,9 @@ cdef _lzham_decode(const uint8_t[::1] src, outtype):
             if output == NULL:
                 raise MemoryError('output_new failed')
 
-            stream.next_out = <unsigned char*> output.data
+            stream.next_out = <unsigned char*>output.data
             stream.avail_out = 0
-            left = <size_t> output.size
+            left = <size_t>output.size
             size = srcsize
 
             while ret == LZHAM_Z_OK or ret == LZHAM_Z_BUF_ERROR:
@@ -246,28 +295,28 @@ cdef _lzham_decode(const uint8_t[::1] src, outtype):
                     # decode from chunks <= UINT32_MAX
                     if ret == LZHAM_Z_BUF_ERROR:
                         break
-                    if size > <size_t> UINT32_MAX:
-                        stream.avail_in = <unsigned int> UINT32_MAX
+                    if size > <size_t>UINT32_MAX:
+                        stream.avail_in = <unsigned int>UINT32_MAX
                     else:
-                        stream.avail_in = <unsigned int> size
+                        stream.avail_in = <unsigned int>size
                     size -= stream.avail_in
 
                 if stream.avail_out == 0:
                     if left == 0:
                         # resize output buffer
-                        left = max(incsize, <size_t> output.size // 2)
+                        left = max(incsize, <size_t>output.size // 2)
                         if output.size > SIZE_MAX - left:
                             raise MemoryError('output buffer size overflow')
                         if output_resize(output, output.size + left) == 0:
                             raise MemoryError('output_resize failed')
-                        stream.next_out = (
-                            <unsigned char*> output.data + (output.size - left)
+                        stream.next_out = <unsigned char*>output.data + (
+                            output.size - left
                         )
                     # decode to chunks <= UINT32_MAX
-                    if left > <size_t> UINT32_MAX:
-                        stream.avail_out = <unsigned int> UINT32_MAX
+                    if left > <size_t>UINT32_MAX:
+                        stream.avail_out = <unsigned int>UINT32_MAX
                     else:
-                        stream.avail_out = <unsigned int> left
+                        stream.avail_out = <unsigned int>left
                     left -= stream.avail_out
 
                 ret = lzham_z_inflate(&stream, LZHAM_Z_NO_FLUSH)
@@ -276,15 +325,18 @@ cdef _lzham_decode(const uint8_t[::1] src, outtype):
             raise LzhamError(
                 'lzham_z_inflate',
                 ret,
-                'incomplete or truncated stream'
-                if ret == LZHAM_Z_BUF_ERROR else None
+                (
+                    'incomplete or truncated stream'
+                    if ret == LZHAM_Z_BUF_ERROR
+                    else None
+                ),
             )
 
         out = _create_output(
             outtype,
             # stream.total_out might overflow
-            stream.next_out - <unsigned char*> output.data,
-            <const char*> output.data
+            stream.next_out - <unsigned char*>output.data,
+            <const char*>output.data,
         )
 
     finally:
@@ -301,55 +353,65 @@ cdef ssize_t _compress_bound(const ssize_t srcsize) noexcept nogil:
         ssize_t bound = srcsize + (srcsize >> 9) + 128
         lzham_z_ulong lbound
 
-    if <size_t> srcsize <= <size_t> ULONG_MAX:
-        lbound = lzham_z_compressBound(<lzham_z_ulong> srcsize)
-        if lbound >= <lzham_z_ulong> srcsize and <ssize_t> lbound > bound:
-            bound = <ssize_t> lbound
+    if <size_t>srcsize <= <size_t>ULONG_MAX:
+        lbound = lzham_z_compressBound(<lzham_z_ulong>srcsize)
+        if lbound >= <lzham_z_ulong>srcsize and <ssize_t>lbound > bound:
+            bound = <ssize_t>lbound
     return bound
 
 
 # CRC #########################################################################
 
-def lzham_crc32(data, /, value=None):
+
+def lzham_crc32(
+    data,
+    /,
+    value=None,
+):
     """Return cyclic redundancy checksum CRC-32 of data."""
     cdef:
         const uint8_t[::1] src = _readable_input(data)
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         lzham_z_ulong crc = 0 if value is None else value
 
     with nogil:
-        crc = lzham_z_crc32(crc, <const unsigned char*> src._data, srcsize)
+        crc = lzham_z_crc32(crc, <const unsigned char*>src._data, srcsize)
     return int(crc)
 
 
-def lzham_adler32(data, /, value=None):
+def lzham_adler32(
+    data,
+    /,
+    value=None,
+):
     """Return Adler-32 checksum of data."""
     cdef:
         const uint8_t[::1] src = _readable_input(data)
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         lzham_z_ulong adler = 1 if value is None else value
 
     with nogil:
         adler = lzham_z_adler32(
-            adler, <const unsigned char*> src._data, srcsize
+            adler, <const unsigned char*>src._data, srcsize
         )
     return int(adler)
 
 
 # Output Stream ###############################################################
 
+
 ctypedef struct output_t:
-    uint8_t* data
+    uint8_t *data
     size_t size
     size_t pos
     size_t used
     int owner
 
 
-cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
+cdef output_t *output_new(uint8_t *data, size_t size) noexcept nogil:
     """Return new output."""
     cdef:
-        output_t* output = <output_t*> calloc(1, sizeof(output_t))
+        output_t *output = <output_t*>calloc(1, sizeof(output_t))
 
     if output == NULL:
         return NULL
@@ -358,7 +420,7 @@ cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
     output.pos = 0
     if data == NULL:
         output.owner = 1
-        output.data = <uint8_t*> malloc(size)
+        output.data = <uint8_t*>malloc(size)
     else:
         output.owner = 0
         output.data = data
@@ -368,7 +430,7 @@ cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
     return output
 
 
-cdef void output_del(output_t* output) noexcept nogil:
+cdef void output_del(output_t *output) noexcept nogil:
     """Free output."""
     if output != NULL:
         if output.owner != 0:
@@ -376,7 +438,7 @@ cdef void output_del(output_t* output) noexcept nogil:
         free(output)
 
 
-cdef int output_seek(output_t* output, size_t pos) noexcept nogil:
+cdef int output_seek(output_t *output, size_t pos) noexcept nogil:
     """Seek output to position."""
     if output == NULL or pos > output.size:
         return 0
@@ -386,17 +448,17 @@ cdef int output_seek(output_t* output, size_t pos) noexcept nogil:
     return 1
 
 
-cdef int output_resize(output_t* output, size_t newsize) noexcept nogil:
+cdef int output_resize(output_t *output, size_t newsize) noexcept nogil:
     """Resize output."""
     cdef:
-        uint8_t* tmp
+        uint8_t *tmp
 
     if output == NULL or newsize == 0 or output.used > output.size:
         return 0
     if newsize == output.size or output.owner == 0:
         return 1
 
-    tmp = <uint8_t*> realloc(<void*> output.data, newsize)
+    tmp = <uint8_t*>realloc(<void*>output.data, newsize)
     if tmp == NULL:
         return 0
     output.data = tmp
