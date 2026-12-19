@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""PGLZ (PostgreSQL LZ) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""PGLZ codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -47,17 +51,26 @@ cdef cython.pymutex global_lock
 
 
 class PGLZ:
-    """PGLZ codec constants."""
+    """PGLZ  lossless bytes-bytes compressor used by PostgreSQL.
+
+    PGLZ (PostgreSQL LZ) compresses TOAST values with pglz.
+    The data does not store the decoded size, so decoding requires the size
+    of the output or an optional 4-byte size prefix.
+    With the prefix, incompressible data is stored uncompressed.
+
+    Implemented using modified `pg_lzcompress.c`_ from the PostgreSQL library.
+
+    """
 
     available = True
 
 
 class PglzError(RuntimeError):
-    """PGLZ codec exceptions."""
+    """PGLZ codec exception."""
 
 
 def pglz_version():
-    """Return PostgreSQL library version string."""
+    """Return PostgreSQL library version."""
     return f'pg_lzcompress {PG_LZCOMPRESS_VERSION.decode()}'
 
 
@@ -76,17 +89,29 @@ def pglz_encode(
 ):
     """Return PGLZ encoded data.
 
-    Raise PglzError if pglz_compress is unable to significantly compress
-    the data and no header is used. With header, incompressible data are
-    stored uncompressed.
+    Parameters:
+        data:
+            Data to encode.
+        header:
+            Prefix encoded data with 4-byte size of uncompressed data.
+            Incompressible data are stored uncompressed.
+        strategy:
+            Compression strategy.
+            Either ``'default'``, ``'always'``, or a sequence of six integers
+            ``min_input_size``, ``max_input_size``, ``min_comp_rate``,
+            ``first_success_by``, ``match_size_good``, and ``match_size_drop``.
+        out:
+            Optional output buffer.
 
-    Raise ValueError if the output buffer is smaller than len(data) + 4,
-    plus 4 bytes for the header.
+    Returns:
+        Encoded data, or ``out`` if provided.
 
-    strategy:
-        'default', 'always', or a sequence of six integers
-        (min_input_size, max_input_size, min_comp_rate, first_success_by,
-        match_size_good, match_size_drop).
+    Raises:
+        ValueError:
+            Data or output is too large, output is too small,
+            or invalid strategy.
+        PglzError:
+            Data cannot be compressed significantly and no header is used.
 
     """
     cdef:
@@ -95,16 +120,16 @@ def pglz_encode(
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize
         int32 ret
-        uint8_t* pdst
+        uint8_t *pdst
         ssize_t offset = 4 if header else 0
-        PGLZ_Strategy* pglz_strategy = <PGLZ_Strategy*> PGLZ_strategy_default
+        PGLZ_Strategy *pglz_strategy = <PGLZ_Strategy*>PGLZ_strategy_default
         PGLZ_Strategy custom_strategy
 
     if strategy is None:
         pass
     elif isinstance(strategy, str):
         if strategy.lower() == 'always':
-            pglz_strategy = <PGLZ_Strategy*> PGLZ_strategy_always
+            pglz_strategy = <PGLZ_Strategy*>PGLZ_strategy_always
         elif strategy.lower() != 'default':
             raise ValueError(f'invalid {strategy=!r}')
     else:
@@ -144,13 +169,13 @@ def pglz_encode(
         raise ValueError('output too small')
 
     with nogil:
-        pdst = <uint8_t*> dst._data
+        pdst = <uint8_t*>dst._data
         with global_lock:
             ret = pglz_compress(
-                <const char*> src._data,
-                <int32> srcsize,
-                <char*> (pdst + offset),
-                pglz_strategy
+                <const char*>src._data,
+                <int32>srcsize,
+                <char*>(pdst + offset),
+                pglz_strategy,
             )
 
         if offset > 0:
@@ -160,10 +185,8 @@ def pglz_encode(
             pdst[3] = (srcsize >> 24) & 255
             if ret < 0:
                 # store uncompressed
-                memcpy(
-                    <void*> (pdst + offset), <const void*> src._data, srcsize
-                )
-                ret = <int32> srcsize
+                memcpy(<void*>(pdst + offset), <const void*>src._data, srcsize)
+                ret = <int32>srcsize
 
     if ret < 0:
         raise PglzError(
@@ -172,7 +195,7 @@ def pglz_encode(
         )
 
     del dst
-    return _return_output(out, dstsize+offset, ret+offset, outgiven)
+    return _return_output(out, dstsize + offset, ret + offset, outgiven)
 
 
 def pglz_decode(
@@ -185,15 +208,32 @@ def pglz_decode(
 ):
     """Return decoded PGLZ data.
 
-    checkcomplete:
-        Require that the data decode exactly to the output size.
-        By default, True unless `out` is specified.
+    Parameters:
+        data:
+            Data to decode.
+        header:
+            Data is prefixed with the 4-byte size of the decoded data.
+        checkcomplete:
+            Require that data decode exactly to output size.
+            Defaults to ``True`` unless ``out`` is specified.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place, data is too large or too small,
+            or output is too large or too small.
+        PglzError:
+            Data is corrupted or decoding failed.
 
     """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
-        const uint8_t* psrc = &src[0] if src.shape[0] > 0 else NULL
+        const uint8_t *psrc = &src[0] if src.shape[0] > 0 else NULL
         ssize_t dstsize
         ssize_t srcsize = src.shape[0]
         ssize_t rawsize = -1
@@ -215,11 +255,11 @@ def pglz_decode(
     if header:
         if srcsize < offset:
             raise ValueError('invalid data size')
-        rawsize = <ssize_t> (
-            <uint32_t> src[0]
-            | (<uint32_t> src[1] << 8)
-            | (<uint32_t> src[2] << 16)
-            | (<uint32_t> src[3] << 24)
+        rawsize = <ssize_t>(
+            <uint32_t>src[0]
+            | (<uint32_t>src[1] << 8)
+            | (<uint32_t>src[2] << 16)
+            | (<uint32_t>src[3] << 24)
         )
 
     stored = header and srcsize == offset + rawsize
@@ -230,7 +270,7 @@ def pglz_decode(
         else:
             with nogil:
                 decodedsize = pglz_decompressed_size(
-                    <const char*> (psrc + offset), <int32> (srcsize - offset)
+                    <const char*>(psrc + offset), <int32>(srcsize - offset)
                 )
             if decodedsize < 0:
                 raise PglzError('corrupted PGLZ data')
@@ -238,7 +278,7 @@ def pglz_decode(
                 raise PglzError(
                     f'decoded size {decodedsize} != header size {rawsize}'
                 )
-            dstsize = <ssize_t> decodedsize
+            dstsize = <ssize_t>decodedsize
         if dstsize > INT32_MAX:
             raise ValueError('output too large')
 
@@ -256,19 +296,17 @@ def pglz_decode(
             raise ValueError('output too small')
         if rawsize > 0:
             with nogil:
-                memcpy(
-                    <void*> dst._data, <const void*> (psrc + offset), rawsize
-                )
-        ret = <int32> rawsize
+                memcpy(<void*>dst._data, <const void*>(psrc + offset), rawsize)
+        ret = <int32>rawsize
 
     else:
         with nogil:
             ret = pglz_decompress(
-                <const char*> (psrc + offset),
-                <int32> (srcsize - offset),
-                <char*> dst._data,
-                <int32> dstsize,
-                check_complete
+                <const char*>(psrc + offset),
+                <int32>(srcsize - offset),
+                <char*>dst._data,
+                <int32>dstsize,
+                check_complete,
             )
         if ret < 0:
             raise PglzError(
