@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2024-2026, Christoph Gohlke
+# Copyright (c) 2024-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,11 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""PCODEC codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-See Pcodec C API issues: https://github.com/pcodec/pcodec/issues/247
-
-"""
+"""PCODEC codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -47,13 +47,23 @@ from pcodec cimport *
 
 
 class PCODEC:
-    """PCODEC codec constants."""
+    """PCODEC lossless array-bytes codec for numerical arrays.
+
+    Pcodec compresses sequences of integers or floating-point numbers by
+    binning, delta encoding, and entropy coding, which is often more effective
+    than general-purpose compressors on numerical data.
+
+    Implemented using the `pcodec`_ library.
+
+    See also :py:class:`BLOSC2` and :py:class:`ZFP`.
+
+    """
 
     available = True
 
 
 class PcodecError(RuntimeError):
-    """PCODEC codec exceptions."""
+    """PCODEC codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -67,7 +77,7 @@ class PcodecError(RuntimeError):
 
 
 def pcodec_version():
-    """Return pcodec library version string."""
+    """Return pcodec library version."""
     # TODO: use version from header when available
     return 'pcodec 1.1.0'
 
@@ -83,22 +93,45 @@ def pcodec_encode(
     level=None,
     *,
     pagesize=None,
-    out=None
+    out=None,
 ):
-    """Return PCODEC encoded data."""
+    """Return PCODEC encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from 0 to 12.
+            Defaults to ``8``.
+        pagesize:
+            Maximum number of elements per page.
+            By default, the library default page size.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Unsupported data type, invalid pagesize, or invalid data size.
+        PcodecError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t dstsize
         PcoChunkConfig config
         unsigned char pcotype
-        size_t size = <size_t> src.size
+        size_t size = <size_t>src.size
         size_t max_page_n = 0
         size_t bound, pagebound, npages, n_written
         PcoError ret
 
     try:
-        pcotype = PCO_TYPE[(src.dtype.kind, src.dtype.itemsize)]
+        pcotype = PCO_TYPE[src.dtype.kind, src.dtype.itemsize]
     except KeyError:
         raise ValueError(f'{src.dtype=} not supported')
 
@@ -126,7 +159,7 @@ def pcodec_encode(
                 bound = max(bound, npages * pagebound)
             if bound > SIZE_MAX // 2:
                 raise ValueError(f'invalid {src.size=}')
-            dstsize = <ssize_t> bound
+            dstsize = <ssize_t>bound
         out = _create_output(outtype, dstsize)
 
     dst = out
@@ -137,12 +170,12 @@ def pcodec_encode(
 
     with nogil:
         ret = pco_standalone_simple_compress_into(
-            <const void*> src.data,
+            <const void*>src.data,
             size,
             pcotype,
             &config,
-            <void*> dst._data,
-            <size_t> dstsize,
+            <void*>dst._data,
+            <size_t>dstsize,
             &n_written,
         )
 
@@ -150,7 +183,7 @@ def pcodec_encode(
         raise PcodecError('pco_standalone_simple_compress_into', ret)
 
     del dst
-    return _return_output(out, dstsize, <ssize_t> n_written, outgiven)
+    return _return_output(out, dstsize, <ssize_t>n_written, outgiven)
 
 
 def pcodec_decode(
@@ -159,13 +192,37 @@ def pcodec_decode(
     shape=None,
     dtype=None,
     *,
-    out=None
+    out=None,
 ):
-    """Return decoded PCODEC data."""
+    """Return decoded PCODEC data.
+
+    Parameters:
+        data:
+            Data to decode.
+        shape:
+            Shape of the decoded array.
+            Required unless ``out`` is a NumPy array.
+        dtype:
+            Data type of the decoded array.
+            Required unless ``out`` is a NumPy array.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded array, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data is None, attempt to transform in-place, shape or dtype is
+            not specified or not supported, or element count mismatch.
+        PcodecError:
+            Decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
-        size_t src_len = <size_t> src.shape[0]
+        size_t src_len = <size_t>src.shape[0]
         unsigned char pcotype
         size_t n_written
         PcoError ret
@@ -185,7 +242,7 @@ def pcodec_decode(
         raise ValueError('dtype not specified')
 
     try:
-        pcotype = PCO_TYPE[(dtype.kind, dtype.itemsize)]
+        pcotype = PCO_TYPE[dtype.kind, dtype.itemsize]
     except KeyError:
         raise ValueError(f'{dtype=} not supported')
 
@@ -201,18 +258,18 @@ def pcodec_decode(
 
     with nogil:
         ret = pco_standalone_simple_decompress_into(
-            <const void*> src._data,
+            <const void*>src._data,
             src_len,
             pcotype,
-            <void*> dst.data,
-            <size_t> dst.size,
+            <void*>dst.data,
+            <size_t>dst.size,
             &n_written,
         )
 
     if ret != PcoSuccess:
         raise PcodecError('pco_standalone_simple_decompress_into', ret)
 
-    if n_written != <size_t> dst.size:
+    if n_written != <size_t>dst.size:
         raise ValueError(
             f'decompressed element count mismatch: {n_written=} != {dst.size=}'
         )
