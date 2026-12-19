@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2023-2026, Christoph Gohlke
+# Copyright (c) 2023-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""SPERR (SPECK with Error-bounding) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""SPERR codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,7 +47,18 @@ from sperr cimport *
 
 
 class SPERR:
-    """SPERR codec constants."""
+    """SPERR lossy array-bytes codec for 2D and 3D floating-point arrays.
+
+    SPERR (SPECK with Error-bounding) applies a wavelet transform and SPECK
+    coding with outlier correction to meet a target bitrate, peak
+    signal-to-noise ratio, or point-wise error bound.
+    3D arrays can be compressed in independent chunks.
+
+    Implemented using the `SPERR`_ library.
+
+    See also :py:class:`SZ3`, :py:class:`ZFP`, and :py:class:`LERC`.
+
+    """
 
     available = True
 
@@ -56,7 +71,7 @@ class SPERR:
 
 
 class SperrError(RuntimeError):
-    """SPERR codec exceptions."""
+    """SPERR codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -70,7 +85,7 @@ class SperrError(RuntimeError):
 
 
 def sperr_version():
-    """Return SPERR library version string."""
+    """Return SPERR library version."""
     return (
         'sperr '
         f'{SPERR_VERSION_MAJOR}.{SPERR_VERSION_MINOR}.{SPERR_VERSION_PATCH}'
@@ -93,12 +108,43 @@ def sperr_encode(
     numthreads=None,
     out=None,
 ):
-    """Return SPERR encoded data."""
+    """Return SPERR encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+            Must be 2D or 3D float32 or float64.
+        level:
+            Quality level passed to the encoder.
+        mode:
+            Encoding mode.
+        chunks:
+            Chunk shape of 3D data as (z, y, x).
+            Defaults to the data shape.
+        header:
+            Include SPERR header in output.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses half the number of CPUs.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Invalid data dtype, ndim, shape, chunks, or output is too small.
+        SperrError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t dstsize
-        void* dst_ptr = NULL
+        void *dst_ptr = NULL
         size_t dst_len
         size_t dimx, dimy, dimz
         size_t chunk_x, chunk_y, chunk_z
@@ -115,15 +161,15 @@ def sperr_encode(
 
     if src.ndim == 2:
         dimz = 1
-        dimy = <size_t> src.shape[0]
-        dimx = <size_t> src.shape[1]
+        dimy = <size_t>src.shape[0]
+        dimx = <size_t>src.shape[1]
         chunk_x = 0
         chunk_y = 0
         chunk_z = 0
     elif src.ndim == 3:
-        dimz = <size_t> src.shape[0]
-        dimy = <size_t> src.shape[1]
-        dimx = <size_t> src.shape[2]
+        dimz = <size_t>src.shape[0]
+        dimy = <size_t>src.shape[1]
+        dimx = <size_t>src.shape[2]
         if chunks is None:
             chunk_x = dimx
             chunk_y = dimy
@@ -132,17 +178,17 @@ def sperr_encode(
             chunks = tuple(chunks)
             if len(chunks) != 3 or any(i < 0 for i in chunks):
                 raise ValueError(f'invalid {chunks=}')
-            chunk_z = <size_t> chunks[0]
-            chunk_y = <size_t> chunks[1]
-            chunk_x = <size_t> chunks[2]
+            chunk_z = <size_t>chunks[0]
+            chunk_y = <size_t>chunks[1]
+            chunk_x = <size_t>chunks[2]
     else:
         raise ValueError(f'invalid {src.ndim=}')
 
     if (
-        dimx * dimy * dimz > <size_t> UINT32_MAX
-        or dimx > <size_t> INT32_MAX
-        or dimy > <size_t> INT32_MAX
-        or dimz > <size_t> INT32_MAX
+        dimx * dimy * dimz > <size_t>UINT32_MAX
+        or dimx > <size_t>INT32_MAX
+        or dimy > <size_t>INT32_MAX
+        or dimz > <size_t>INT32_MAX
     ):
         raise ValueError(f'invalid {dimx=}, {dimy=}, or {dimz=}')
 
@@ -153,7 +199,7 @@ def sperr_encode(
     with nogil:
         if src.ndim == 2:
             ret = sperr_comp_2d(
-                <const void*> src.data,
+                <const void*>src.data,
                 is_float,
                 dimx,
                 dimy,
@@ -161,13 +207,13 @@ def sperr_encode(
                 level,
                 out_inc_header,
                 &dst_ptr,
-                &dst_len
+                &dst_len,
             )
             if ret != 0 or dst_ptr == NULL:
                 raise SperrError('sperr_comp_2d', ret)
         else:
             ret = sperr_comp_3d(
-                <const void*> src.data,
+                <const void*>src.data,
                 is_float,
                 dimx,
                 dimy,
@@ -179,7 +225,7 @@ def sperr_encode(
                 level,
                 nthreads,
                 &dst_ptr,
-                &dst_len
+                &dst_len,
             )
             if ret != 0 or dst_ptr == NULL:
                 raise SperrError('sperr_comp_3d', ret)
@@ -187,20 +233,20 @@ def sperr_encode(
     try:
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
-            if 0 <= dstsize < <ssize_t> dst_len:
+            if 0 <= dstsize < <ssize_t>dst_len:
                 raise ValueError(
                     f'output buffer too small {dstsize} < {dst_len}'
                 )
-            dstsize = <ssize_t> dst_len
-            out = _create_output(outtype, dstsize, <const char*> dst_ptr)
+            dstsize = <ssize_t>dst_len
+            out = _create_output(outtype, dstsize, <const char*>dst_ptr)
         else:
             dst = out
             dstsize = dst.shape[0]
-            if <size_t> dstsize < dst_len:
+            if <size_t>dstsize < dst_len:
                 raise ValueError(
                     f'output buffer too small {dstsize} < {dst_len}'
                 )
-            memcpy(<void*> dst._data, <const void*> dst_ptr, dst_len)
+            memcpy(<void*>dst._data, <const void*>dst_ptr, dst_len)
             del dst
     finally:
         free(dst_ptr)
@@ -223,13 +269,41 @@ def sperr_decode(
     Either a header (always present for 3D), a ndarray output, or
     shape and dtype are required.
 
+    Parameters:
+        data:
+            Data to decode.
+        shape:
+            Shape of the decoded array.
+            Required if ``header`` is False.
+        dtype:
+            Data type of the decoded array, float32 or float64.
+            Required if ``header`` is False.
+        header:
+            Data includes the SPERR header.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses half the number of CPUs.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded array, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data is None or empty, attempt to transform in-place,
+            invalid shape or dtype, or header is invalid.
+        SperrError:
+            Decoding failed.
+
     """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
-        size_t src_len = <size_t> src.shape[0]
+        size_t src_len = <size_t>src.shape[0]
         size_t dstlen
-        void* dst_ptr = NULL
+        void *dst_ptr = NULL
         size_t dimx = 0
         size_t dimy = 0
         size_t dimz = 1
@@ -249,8 +323,7 @@ def sperr_decode(
 
     if isinstance(out, numpy.ndarray):
         if dtype is not None and (
-            numpy.dtype(dtype).newbyteorder('=')
-            != out.dtype.newbyteorder('=')
+            numpy.dtype(dtype).newbyteorder('=') != out.dtype.newbyteorder('=')
         ):
             raise ValueError(f'invalid {out.dtype=}, {dtype=}')
         dtype = out.dtype
@@ -272,8 +345,8 @@ def sperr_decode(
         if any(i <= 0 for i in squeezed):
             raise ValueError(f'invalid {shape=}')
         if len(squeezed) == 2:
-            dimy = <size_t> squeezed[0]
-            dimx = <size_t> squeezed[1]
+            dimy = <size_t>squeezed[0]
+            dimx = <size_t>squeezed[1]
         elif len(squeezed) == 3:
             # header always present
             out_inc_header = 1
@@ -288,11 +361,11 @@ def sperr_decode(
             )
         is_3d = (src[1] & 0x40) != 0
         sperr_parse_header(
-            <const void*> src._data,
+            <const void*>src._data,
             &dimx,
             &dimy,
             &dimz,
-            &is_float
+            &is_float,
         )
         if dimx == 0 or dimy == 0 or dimz == 0:
             raise ValueError("'sperr_parse_header' returned invalid values")
@@ -302,9 +375,8 @@ def sperr_decode(
             hdrshape = (int(dimy), int(dimx))
         if shape is None:
             shape = hdrshape
-        elif (
-            tuple(i for i in shape if i != 1)
-            != tuple(i for i in hdrshape if i != 1)
+        elif tuple(i for i in shape if i != 1) != tuple(
+            i for i in hdrshape if i != 1
         ):
             raise ValueError(f'{shape=} does not match {hdrshape=}')
         if dtype is None:
@@ -322,32 +394,32 @@ def sperr_decode(
         with nogil:
             if is_3d:
                 ret = sperr_decomp_3d(
-                    <const void*> src._data,
+                    <const void*>src._data,
                     src_len,
                     output_float,
                     nthreads,
                     &dimx,
                     &dimy,
                     &dimz,
-                    &dst_ptr
+                    &dst_ptr,
                 )
                 if ret != 0 or dst_ptr == NULL:
                     raise SperrError('sperr_decomp_3d', ret)
             else:
                 ret = sperr_decomp_2d(
-                    <const void*> &src[10 * out_inc_header],
+                    <const void*>&src[10 * out_inc_header],
                     src_len - 10 * out_inc_header,
                     output_float,
                     dimx,
                     dimy,
-                    &dst_ptr
+                    &dst_ptr,
                 )
                 if ret != 0 or dst_ptr == NULL:
                     raise SperrError('sperr_decomp_2d', ret)
 
             if dstlen != dimx * dimy * dimz * (4 if output_float else 8):
                 raise ValueError(f'invalid output size {dstlen=}')
-            memcpy(<void*> dst.data, <const void*> dst_ptr, dstlen)
+            memcpy(<void*>dst.data, <const void*>dst_ptr, dstlen)
     finally:
         free(dst_ptr)
 
@@ -359,9 +431,19 @@ def sperr_decode(
 
 
 def sperr_info(const uint8_t[::1] data not None, /):
-    """Return information about SPERR encoded data with header."""
+    """Return information about SPERR encoded data with header.
+
+    Parameters:
+        data:
+            Encoded data.
+
+    Returns:
+        Data properties, including ``shape``, ``dtype``, ``chunks``,
+        and ``version``.
+
+    """
     cdef:
-        size_t src_len = <size_t> data.shape[0]
+        size_t src_len = <size_t>data.shape[0]
         size_t dimx = 0
         size_t dimy = 0
         size_t dimz = 1
@@ -373,7 +455,11 @@ def sperr_info(const uint8_t[::1] data not None, /):
         raise ValueError(f'data too short to contain SPERR header {src_len}')
     is_3d = (data[1] & 0x40) != 0
     sperr_parse_header(
-        <const void*> data._data, &dimx, &dimy, &dimz, &is_float
+        <const void*>data._data,
+        &dimx,
+        &dimy,
+        &dimz,
+        &is_float,
     )
     if dimx == 0 or dimy == 0 or dimz == 0:
         raise ValueError("'sperr_parse_header' returned invalid values")
@@ -387,7 +473,7 @@ def sperr_info(const uint8_t[::1] data not None, /):
                 raise ValueError(
                     f'data too short to contain SPERR header {src_len}'
                 )
-            memcpy(<void*> chunk, <const void*> &data[14], 6)
+            memcpy(<void*>chunk, <const void*>&data[14], 6)
             chunks = (chunk[2], chunk[1], chunk[0])
     else:
         shape = (dimy, dimx)
