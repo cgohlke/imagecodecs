@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2022-2026, Christoph Gohlke
+# Copyright (c) 2022-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""RGBE (Red Green Blue Exponent) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""RGBE codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -44,7 +48,19 @@ from rgbe cimport *
 
 
 class RGBE:
-    """RGBE codec constants."""
+    """RGBE  array-bytes codec for Radiance HDR images.
+
+    RGBE (Red Green Blue Exponent) stores each pixel as three 8-bit mantissas
+    with a shared 8-bit exponent, so encoding floating-point data is lossy.
+    Scanlines can be run-length encoded, and the header is optional.
+
+    Implemented using the modified `rgbe.c`_ library.
+
+    Specified in the Radiance file format documentation.
+
+    See also :py:class:`EXR`.
+
+    """
 
     available = True
 
@@ -58,7 +74,7 @@ class RGBE:
 
 
 class RgbeError(RuntimeError):
-    """RGBE codec exceptions."""
+    """RGBE codec exception."""
 
     def __init__(self, func, err=None):
         msg = {
@@ -74,7 +90,7 @@ class RgbeError(RuntimeError):
 
 
 def rgbe_version():
-    """Return RGBE library version string."""
+    """Return RGBE library version."""
     return 'rgbe ' + RGBE_VERSION.decode()
 
 
@@ -91,7 +107,33 @@ def rgbe_encode(
     rle=None,
     out=None,
 ):
-    """Return RGBE encoded image."""
+    """Return RGBE encoded image.
+
+    Parameters:
+        data:
+            Floating point image to encode.
+            The last dimension must have size 3.
+        header:
+            Write RGBE header.
+            Defaults to ``True``.
+        rle:
+            Use run-length encoding.
+            Defaults to ``True``.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Invalid data shape, strides, or dtype, or output is too small.
+        MemoryError:
+            Stream allocation failed.
+        RgbeError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         numpy.ndarray arr
@@ -104,7 +146,7 @@ def rgbe_encode(
         int width = 1
         int height = 1
         int ret = RGBE_RETURN_SUCCESS
-        rgbe_stream_t* stream
+        rgbe_stream_t *stream
         # rgbe_header_info info
 
     if not (
@@ -130,7 +172,7 @@ def rgbe_encode(
             if stream == NULL:
                 raise MemoryError('rgbe_stream_new failed')
             ret = RGBE_WritePixels(
-                stream, <const float*> src.data, <int> (size // 4)
+                stream, <const float*>src.data, <int>(size // 4)
             )
             rgbe_stream_del(stream)
         if ret != RGBE_RETURN_SUCCESS:
@@ -147,25 +189,25 @@ def rgbe_encode(
         dorle = 0
 
     if src.ndim > 1:
-        width = <int> src.shape[src.ndim - 2]
-        height = <int> (src.size // (3 * width))
+        width = <int>src.shape[src.ndim - 2]
+        height = <int>(src.size // (3 * width))
 
     out, dstsize, outgiven, outtype = _parse_output(out)
     if out is None:
         if dstsize < 0:
-            dstsize = <ssize_t> width * height * 4
+            dstsize = <ssize_t>width * height * 4
             if dorle and 8 <= width <= 0x7FFF:
                 # worst case: scanline marker and count byte per 128 bytes
-                dstsize += <ssize_t> height * (4 + 4 * ((width + 127) // 128))
+                dstsize += <ssize_t>height * (4 + 4 * ((width + 127) // 128))
             if dohdr:
                 dstsize += 256
-        elif not dorle and dstsize < <ssize_t> width * height * 4:
+        elif not dorle and dstsize < <ssize_t>width * height * 4:
             raise ValueError('output too small')
         out = _create_output(outtype, dstsize)
     dst = out
     dstsize = dst.shape[0]
 
-    stream = rgbe_stream_new(dstsize, <char*> dst._data)
+    stream = rgbe_stream_new(dstsize, <char*>dst._data)
     if stream == NULL:
         raise MemoryError('rgbe_stream_new failed')
 
@@ -177,13 +219,13 @@ def rgbe_encode(
                     raise RgbeError('RGBE_WriteHeader', ret)
             if dorle:
                 ret = RGBE_WritePixels_RLE(
-                    stream, <const float*> src.data, width, height
+                    stream, <const float*>src.data, width, height
                 )
                 if ret != RGBE_RETURN_SUCCESS:
                     raise RgbeError('RGBE_WritePixels_RLE', ret)
             else:
                 ret = RGBE_WritePixels(
-                    stream, <const float*> src.data, width * height
+                    stream, <const float*>src.data, width * height
                 )
                 if ret != RGBE_RETURN_SUCCESS:
                     raise RgbeError('RGBE_WritePixels', ret)
@@ -206,8 +248,34 @@ def rgbe_decode(
 ):
     """Return decoded RGBE image.
 
-    Pixels are returned in stored scanline order. Use the 'orientation'
-    returned by `rgbe_info` to reorient the image.
+    Parameters:
+        data:
+            Data to decode.
+        header:
+            Data has a header.
+            By default, the header is detected.
+        rle:
+            Data is run-length encoded.
+            By default, the encoding is detected.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place, no header found, input or output
+            is too large, or data does not match output size.
+        MemoryError:
+            Stream allocation failed.
+        RgbeError:
+            Decoding failed.
+
+    Notes:
+        Pixels are returned in stored scanline order.
+        Use the ``'orientation'`` returned by :py:func:`rgbe_info`
+        to reorient the image.
 
     """
     cdef:
@@ -219,7 +287,7 @@ def rgbe_decode(
         int dorle = -1 if rle is None else (1 if rle else 0)
         int width, height
         int ret = RGBE_RETURN_SUCCESS
-        rgbe_stream_t* stream
+        rgbe_stream_t *stream
         rgbe_header_info info
 
     if data is out:
@@ -249,18 +317,18 @@ def rgbe_decode(
             ):
                 raise ValueError('data must be a uint8 RGBE image array')
             out = _create_array(
-                out, (*(<object> arr).shape[:arr.ndim - 1], 3), numpy.float32
+                out, (*(<object>arr).shape[: arr.ndim - 1], 3), numpy.float32
             )
             if out.dtype != numpy.float32:
                 raise ValueError(f'invalid output dtype {out.dtype}')
             size = out.size // 3
             dst = out
 
-            stream = rgbe_stream_new(arr.nbytes, <char*> arr.data)
+            stream = rgbe_stream_new(arr.nbytes, <char*>arr.data)
             if stream == NULL:
                 raise MemoryError('rgbe_stream_new failed')
             with nogil:
-                ret = RGBE_ReadPixels(stream, <float*> dst.data, <int> size)
+                ret = RGBE_ReadPixels(stream, <float*>dst.data, <int>size)
                 rgbe_stream_del(stream)
                 if ret != RGBE_RETURN_SUCCESS:
                     raise RgbeError('RGBE_ReadPixels', ret)
@@ -277,7 +345,7 @@ def rgbe_decode(
     if _info and not header:
         raise ValueError('no rgbe header found')
 
-    stream = rgbe_stream_new(srcsize, <char*> src._data)
+    stream = rgbe_stream_new(srcsize, <char*>src._data)
     if stream == NULL:
         raise MemoryError('rgbe_stream_new failed')
 
@@ -313,15 +381,13 @@ def rgbe_decode(
         elif isinstance(out, numpy.ndarray):
             shape = _squeeze_shape(out.shape, 3)
             if not (
-                len(shape) == 3
-                and shape[2] == 3
-                and out.nbytes <= INT32_MAX
+                len(shape) == 3 and shape[2] == 3 and out.nbytes <= INT32_MAX
             ):
                 raise ValueError(
                     f'no rgbe header found {out.shape=} {out.dtype=}'
                 )
-            height = <int> shape[0]
-            width = <int> shape[1]
+            height = <int>shape[0]
+            width = <int>shape[1]
             dst = _create_array(out, shape, numpy.float32)
         else:
             raise ValueError('no rgbe header found')
@@ -330,25 +396,27 @@ def rgbe_decode(
             raise ValueError(f'invalid output dtype {dst.dtype}')
 
         with nogil:
-            size = <ssize_t> width * <ssize_t> height * 4
+            size = <ssize_t>width * <ssize_t>height * 4
             if dorle == -1:
-                if <ssize_t> (stream.size - stream.pos) == size:
+                if <ssize_t>(stream.size - stream.pos) == size:
                     dorle = 0
                 else:
                     dorle = 1
             elif dorle == 0:
-                if <ssize_t> (stream.size - stream.pos) != size:
+                if <ssize_t>(stream.size - stream.pos) != size:
                     raise ValueError('data size does not match output size')
 
             if dorle != 0:
                 ret = RGBE_ReadPixels_RLE(
-                    stream, <float*> dst.data, width, height
+                    stream, <float*>dst.data, width, height
                 )
                 if ret != RGBE_RETURN_SUCCESS:
                     raise RgbeError('RGBE_ReadPixels_RLE', ret)
             else:
                 ret = RGBE_ReadPixels(
-                    stream, <float*> dst.data, width * height
+                    stream,
+                    <float*>dst.data,
+                    width * height,
                 )
                 if ret != RGBE_RETURN_SUCCESS:
                     raise RgbeError('RGBE_ReadPixels', ret)
@@ -363,16 +431,42 @@ def rgbe_decode(
     return out
 
 
-def rgbe_info(data, /, *, header=None, rle=None):
-    """Return information about RGBE image."""
+def rgbe_info(
+    data,
+    /,
+    *,
+    header=None,
+    rle=None,
+):
+    """Return information about RGBE image.
+
+    Parameters:
+        data:
+            Encoded data.
+        header:
+            Data has a header.
+            By default, the header is detected.
+        rle:
+            Data is run-length encoded.
+            By default, the encoding is detected.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``orientation``,
+        and optional ``programtype``, ``gamma``, and ``exposure``.
+
+    """
     return rgbe_decode(data, header=header, rle=rle, _info=True)
 
 
 cdef bint _rgbe_has_header(const uint8_t[::1] src) noexcept:
     """Return whether data starts with magic or contains FORMAT line."""
-    return _startswith(src, b'#?') or imcd_strsearch(
-        <const char*> src._data,
-        <ssize_t> min(src.shape[0], 8192),
-        'FORMAT=32-bit_rle_',
-        18
-    ) >= 0
+    return (
+        _startswith(src, b'#?')
+        or imcd_strsearch(
+            <const char*>src._data,
+            <ssize_t>min(src.shape[0], 8192),
+            'FORMAT=32-bit_rle_',
+            18,
+        )
+        >= 0
+    )
