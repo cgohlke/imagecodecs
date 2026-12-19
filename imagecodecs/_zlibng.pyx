@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""ZLIBNG (ZLIB next generation) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""ZLIBNG codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,7 +47,19 @@ from zlib_ng cimport *
 
 
 class ZLIBNG:
-    """ZLIBNG codec constants."""
+    """ZLIBNG lossless bytes-bytes compressor producing zlib streams.
+
+    ZLIBNG (ZLIB next generation) is a faster replacement for zlib.
+    Its compressed output may differ from that of zlib but is compatible.
+    The codec also computes Adler-32 and CRC-32 checksums.
+
+    Implemented using the `zlib-ng`_ library.
+
+    Specified in RFC 1950 and RFC 1951.
+
+    See also :py:class:`ZLIB`, :py:class:`DEFLATE`, and :py:class:`ISAL`.
+
+    """
 
     available = True
 
@@ -66,7 +82,7 @@ class ZLIBNG:
 
 
 class ZlibngError(RuntimeError):
-    """ZLIBNG codec exceptions."""
+    """ZLIBNG codec exception."""
 
     def __init__(self, func, err, details=None):
         msg = {
@@ -87,7 +103,7 @@ class ZlibngError(RuntimeError):
 
 
 def zlibng_version():
-    """Return zlibng library version string."""
+    """Return zlibng library version."""
     return f'zlib_ng {ZLIBNG_VERSION.decode()}'
 
 
@@ -118,7 +134,25 @@ def zlibng_encode(
     *,
     out=None,
 ):
-    """Return DEFLATE encoded data."""
+    """Return DEFLATE encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from -1 to 9.
+            Level ``-1`` selects the zlib-ng default compression.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data in ZLIB format, or ``out`` if provided.
+
+    Raises:
+        ZlibngError:
+            Encoding failed or output is too small.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -135,27 +169,27 @@ def zlibng_encode(
     if out is None:
         if dstsize < 0:
             # TODO: use streaming API
-            dstsize = <ssize_t> zng_compressBound(<size_t> srcsize)
+            dstsize = <ssize_t>zng_compressBound(<size_t>srcsize)
         out = _create_output(outtype, dstsize)
 
     dst = out
     dstsize = dst.shape[0]
-    dstlen = <size_t> dstsize
-    srclen = <size_t> srcsize
+    dstlen = <size_t>dstsize
+    srclen = <size_t>srcsize
 
     with nogil:
         ret = zng_compress2(
-            <uint8_t*> dst._data,
+            <uint8_t*>dst._data,
             &dstlen,
-            <const uint8_t*> src._data,
+            <const uint8_t*>src._data,
             srclen,
-            compresslevel
+            compresslevel,
         )
     if ret != Z_OK:
         raise ZlibngError(
             'zng_compress2',
             ret,
-            'output too small' if ret == Z_BUF_ERROR else None
+            'output too small' if ret == Z_BUF_ERROR else None,
         )
 
     del dst
@@ -168,7 +202,24 @@ def zlibng_decode(
     *,
     out=None,
 ):
-    """Return decoded DEFLATE data."""
+    """Return decoded DEFLATE data.
+
+    Parameters:
+        data:
+            Data to decode.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        ZlibngError:
+            Decoding failed or output is too small.
+
+    """
     cdef:
         const uint8_t[::1] src
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -190,33 +241,33 @@ def zlibng_decode(
     src = data
     dst = _inplace_input(out) if outgiven else out
     dstsize = dst.shape[0]
-    dstlen = <size_t> dstsize
-    srclen = <size_t> src.shape[0]
+    dstlen = <size_t>dstsize
+    srclen = <size_t>src.shape[0]
 
     with nogil:
         ret = zng_uncompress2(
-            <uint8_t*> dst._data,
-            &dstlen,
-            <const uint8_t*> src._data,
-            &srclen
+            <uint8_t*>dst._data, &dstlen, <const uint8_t*>src._data, &srclen
         )
     if ret != Z_OK:
         raise ZlibngError(
             'zng_uncompress2',
             ret,
-            'output too small' if ret == Z_BUF_ERROR else None
+            'output too small' if ret == Z_BUF_ERROR else None,
         )
 
     del dst
     return _return_output(out, dstsize, dstlen, outgiven)
 
 
-def _zlibng_decode(const uint8_t[::1] src not None, outtype):
+def _zlibng_decode(
+    const uint8_t[::1] src not None,
+    outtype,
+):
     """Decompress using streaming API."""
     cdef:
-        output_t* output = NULL
+        output_t *output = NULL
         zng_stream stream
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         size_t incsize = _align_size_t(srcsize // 2)
         size_t size, left
         int32_t ret
@@ -224,7 +275,7 @@ def _zlibng_decode(const uint8_t[::1] src not None, outtype):
 
     try:
         with nogil:
-            stream.next_in = <const uint8_t*> src._data
+            stream.next_in = <const uint8_t*>src._data
             stream.avail_in = 0
             stream.zalloc = NULL
             stream.zfree = NULL
@@ -241,9 +292,9 @@ def _zlibng_decode(const uint8_t[::1] src not None, outtype):
             if output == NULL:
                 raise MemoryError('output_new failed')
 
-            stream.next_out = <uint8_t*> output.data
+            stream.next_out = <uint8_t*>output.data
             stream.avail_out = 0
-            left = <size_t> output.size
+            left = <size_t>output.size
             size = srcsize
 
             while ret == Z_OK or ret == Z_BUF_ERROR:
@@ -252,28 +303,28 @@ def _zlibng_decode(const uint8_t[::1] src not None, outtype):
                     # decode from chunks <= UINT32_MAX
                     if ret == Z_BUF_ERROR:
                         break
-                    if size > <size_t> UINT32_MAX:
-                        stream.avail_in = <uint32_t> UINT32_MAX
+                    if size > <size_t>UINT32_MAX:
+                        stream.avail_in = <uint32_t>UINT32_MAX
                     else:
-                        stream.avail_in = <uint32_t> size
+                        stream.avail_in = <uint32_t>size
                     size -= stream.avail_in
 
                 if stream.avail_out == 0:
                     if left == 0:
                         # resize output buffer
-                        left = max(incsize, <size_t> output.size // 2)
+                        left = max(incsize, <size_t>output.size // 2)
                         if output.size > SIZE_MAX - left:
                             raise MemoryError('output buffer size overflow')
                         if output_resize(output, output.size + left) == 0:
                             raise MemoryError('output_resize failed')
-                        stream.next_out = (
-                            <uint8_t*> output.data + (output.size - left)
+                        stream.next_out = <uint8_t*>output.data + (
+                            output.size - left
                         )
                     # decode to chunks <= UINT32_MAX
-                    if left > <size_t> UINT32_MAX:
-                        stream.avail_out = <uint32_t> UINT32_MAX
+                    if left > <size_t>UINT32_MAX:
+                        stream.avail_out = <uint32_t>UINT32_MAX
                     else:
-                        stream.avail_out = <uint32_t> left
+                        stream.avail_out = <uint32_t>left
                     left -= stream.avail_out
 
                 ret = zng_inflate(&stream, Z_NO_FLUSH)
@@ -288,7 +339,7 @@ def _zlibng_decode(const uint8_t[::1] src not None, outtype):
             raise ZlibngError('zng_inflate', ret, details)
 
         out = _create_output(
-            outtype, stream.total_out, <const char*> output.data
+            outtype, stream.total_out, <const char*>output.data
         )
 
     finally:
@@ -301,21 +352,34 @@ def _zlibng_decode(const uint8_t[::1] src not None, outtype):
 
 # CRC #########################################################################
 
+
 def zlibng_crc32(
     data,
     /,
     value=None,
 ):
-    """Return CRC32 checksum of data."""
+    """Return CRC-32 checksum of data.
+
+    Parameters:
+        data:
+            Data to checksum.
+        value:
+            Checksum of preceding data to continue from.
+            Defaults to ``0``.
+
+    Returns:
+        CRC-32 checksum.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data)
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         uint32_t crc = 0 if value is None else value
 
     with nogil:
         # crc = zng_crc32_z(crc, NULL, 0)
-        crc = zng_crc32_z(crc, <const uint8_t*> src._data, srcsize)
-    return int(crc) & 0xffffffff
+        crc = zng_crc32_z(crc, <const uint8_t*>src._data, srcsize)
+    return int(crc) & 0xFFFFFFFF
 
 
 def zlibng_adler32(
@@ -323,32 +387,45 @@ def zlibng_adler32(
     /,
     value=None,
 ):
-    """Return Adler-32 checksum of data."""
+    """Return Adler-32 checksum of data.
+
+    Parameters:
+        data:
+            Data to checksum.
+        value:
+            Checksum of preceding data to continue from.
+            Defaults to ``1``.
+
+    Returns:
+        Adler-32 checksum.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data)
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         uint32_t adler = 1 if value is None else value
 
     with nogil:
         # adler = zng_adler32_z(adler, NULL, 0)
-        adler = zng_adler32_z(adler, <const uint8_t*> src._data, srcsize)
-    return int(adler) & 0xffffffff
+        adler = zng_adler32_z(adler, <const uint8_t*>src._data, srcsize)
+    return int(adler) & 0xFFFFFFFF
 
 
 # Output Stream ###############################################################
 
+
 ctypedef struct output_t:
-    uint8_t* data
+    uint8_t *data
     size_t size
     size_t pos
     size_t used
     int owner
 
 
-cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
+cdef output_t *output_new(uint8_t *data, size_t size) noexcept nogil:
     """Return new output."""
     cdef:
-        output_t* output = <output_t*> calloc(1, sizeof(output_t))
+        output_t *output = <output_t*>calloc(1, sizeof(output_t))
 
     if output == NULL:
         return NULL
@@ -357,7 +434,7 @@ cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
     output.pos = 0
     if data == NULL:
         output.owner = 1
-        output.data = <uint8_t*> malloc(size)
+        output.data = <uint8_t*>malloc(size)
     else:
         output.owner = 0
         output.data = data
@@ -367,7 +444,7 @@ cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
     return output
 
 
-cdef void output_del(output_t* output) noexcept nogil:
+cdef void output_del(output_t *output) noexcept nogil:
     """Free output."""
     if output != NULL:
         if output.owner != 0:
@@ -375,7 +452,7 @@ cdef void output_del(output_t* output) noexcept nogil:
         free(output)
 
 
-cdef int output_seek(output_t* output, size_t pos) noexcept nogil:
+cdef int output_seek(output_t *output, size_t pos) noexcept nogil:
     """Seek output to position."""
     if output == NULL or pos > output.size:
         return 0
@@ -385,17 +462,17 @@ cdef int output_seek(output_t* output, size_t pos) noexcept nogil:
     return 1
 
 
-cdef int output_resize(output_t* output, size_t newsize) noexcept nogil:
+cdef int output_resize(output_t *output, size_t newsize) noexcept nogil:
     """Resize output."""
     cdef:
-        uint8_t* tmp
+        uint8_t *tmp
 
     if output == NULL or newsize == 0 or output.used > output.size:
         return 0
     if newsize == output.size or output.owner == 0:
         return 1
 
-    tmp = <uint8_t*> realloc(<void*> output.data, newsize)
+    tmp = <uint8_t*>realloc(<void*>output.data, newsize)
     if tmp == NULL:
         return 0
     output.data = tmp
