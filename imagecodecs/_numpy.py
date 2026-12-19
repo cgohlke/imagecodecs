@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 
     from numpy.typing import ArrayLike, NDArray
 
+    from .typing import BytesOut
+
 __all__ = [
     'NONE',
     'NUMPY',
@@ -39,7 +41,12 @@ __all__ = [
 
 
 class NONE:
-    """NONE codec constants."""
+    """NONE pass-through codec.
+
+    NONE leaves data unchanged when encoding and decoding.
+    It can be used as a placeholder where a codec is required.
+
+    """
 
     available = True
     """NONE codec is available."""
@@ -50,12 +57,12 @@ class NoneError(RuntimeError):
 
 
 def none_version() -> str:
-    """Return empty version string."""
+    """Return empty version."""
     return ''
 
 
 def none_check(data: Any, /) -> None:
-    """Return None."""
+    """Return None without checking data."""
     return
 
 
@@ -75,7 +82,16 @@ def none_encode(data: Any, *args: Any, **kwargs: Any) -> Any:
 
 
 class NUMPY:
-    """NUMPY codec constants."""
+    """NUMPY lossless array-bytes codec.
+
+    NPY is the native NumPy file format for single arrays.
+    NPZ is a ZIP archive of multiple NPY files, optionally compressed.
+
+    Implemented using the `numpy`_ library.
+
+    Specified in the NumPy Enhancement Proposal 1 (NEP 1).
+
+    """
 
     available = True
     """NUMPY codec is available."""
@@ -86,7 +102,7 @@ class NumpyError(RuntimeError):
 
 
 def numpy_version() -> str:
-    """Return Numpy library version string."""
+    """Return NumPy library version."""
     return f'numpy {numpy.__version__}'
 
 
@@ -101,17 +117,37 @@ def numpy_check(data: Buffer, /) -> bool:
 def numpy_decode(
     data: Buffer,
     /,
-    index: int = 0,
+    index: int | str = 0,
     *,
     out: NDArray[Any] | None = None,
     **kwargs: Any,
 ) -> NDArray[Any]:
-    """Return decoded NPY or NPZ data."""
+    """Return decoded NPY or NPZ data.
+
+    Parameters:
+        data:
+            NPY or NPZ encoded data.
+        index:
+            Position or name of array to return from NPZ file.
+            Ignored for NPY data.
+        out:
+            Not used.
+        **kwargs:
+            Arguments passed to ``numpy.load``.
+
+    Returns:
+        Decoded array.
+
+    Raises:
+        ValueError:
+            Data is not NPY or NPZ encoded.
+
+    """
     with io.BytesIO(data) as fh:
         try:
             result = numpy.load(fh, **kwargs)
         except ValueError as exc:
-            msg = 'not a numpy array'
+            msg = 'not a NumPy array'
             raise ValueError(msg) from exc
         if hasattr(result, 'files'):
             with contextlib.suppress(Exception):
@@ -120,8 +156,25 @@ def numpy_decode(
     return result  # type: ignore[no-any-return]
 
 
-def numpy_info(data: Buffer, /, index: int | str = 0) -> dict[str, Any]:
-    """Return information about NPY or NPZ encoded array."""
+def numpy_info(
+    data: Buffer,
+    /,
+    index: int | str = 0,
+) -> dict[str, Any]:
+    """Return information about NPY or NPZ encoded array.
+
+    Parameters:
+        data:
+            NPY or NPZ encoded data.
+        index:
+            Position or name of array in NPZ file.
+            Ignored for NPY data.
+
+    Returns:
+        Array properties, including ``shape``, ``dtype``, ``version``,
+        and ``npz``.
+
+    """
     import zipfile
 
     from numpy.lib import format as npy
@@ -160,9 +213,23 @@ def numpy_encode(
     /,
     level: int | None = None,
     *,
-    out: int | bytearray | None = None,
+    out: BytesOut | None = None,
 ) -> bytes:
-    """Return NPY or NPZ encoded data."""
+    """Return NPY or NPZ encoded data.
+
+    Parameters:
+        data:
+            Array to encode.
+        level:
+            If non-zero, encode as compressed NPZ.
+            By default, encode as NPY.
+        out:
+            Not used.
+
+    Returns:
+        Encoded data.
+
+    """
     with io.BytesIO() as fh:
         if level:
             numpy.savez_compressed(fh, data)
