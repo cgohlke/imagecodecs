@@ -183,12 +183,12 @@ Example h5py
         (100, 100, 100),
         compression=bitshuffle.h5.H5FILTER,
         compression_opts=(block_size, bitshuffle.h5.H5_COMPRESS_LZ4),
-        dtype='float32',
+        dtype=numpy.float32,
         )
 
     # create some random data
     array = numpy.random.rand(100, 100, 100)
-    array = array.astype('float32')
+    array = array.astype(numpy.float32)
 
     dataset[:] = array
 
