@@ -1,6 +1,6 @@
 # imagecodecs/tests/test_numcodecs.py
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -29,6 +29,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """Unittests for the imagecodecs.numcodecs module."""
 
 from __future__ import annotations
@@ -38,19 +42,29 @@ import io
 
 import numpy
 import pytest
-from conftest import datafiles
+from _helpers import (
+    datapath,
+    image_data,
+    iterations,
+    parallel_threads,
+    parametrize,
+    requires_codec,
+    skip_codec_unavailable,
+    skipif,
+)
 from numpy import array_equal  # faster than assert_array_equal
 from numpy.testing import assert_allclose
 
 imagecodecs = pytest.importorskip('imagecodecs')
-zarr = pytest.importorskip('zarr')
 numcodecs = pytest.importorskip('imagecodecs.numcodecs')
+zarr = pytest.importorskip('zarr')
 
 numcodecs.register_codecs()
 
 
-@pytest.mark.parallel_threads(1)
-@pytest.mark.iterations(1)
+@iterations(1)
+@parallel_threads(1)
+@requires_codec('lzw')
 def test_numcodecs_register(caplog: pytest.LogCaptureFixture) -> None:
     """Test register_codecs function."""
     numcodecs.register_codecs(verbose=False)
@@ -67,7 +81,7 @@ def test_numcodecs_register(caplog: pytest.LogCaptureFixture) -> None:
     )
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('names', 'expected'),
     [
         (['jpeg2k'], [numcodecs.Jpeg2k]),
@@ -86,7 +100,7 @@ def test_numcodecs_register_names(
     assert registered == expected
 
 
-@pytest.mark.parametrize(
+@parametrize(
     'names',
     [['unknown'], ['imagecodecs_unknown'], ['jpeg2k', 'unknown']],
 )
@@ -101,7 +115,7 @@ def test_numcodecs_register_unknown(
     assert registered == []
 
 
-@pytest.mark.skipif(not imagecodecs.LZO.available, reason='LZO missing')
+@skipif(not imagecodecs.LZO.available, reason='LZO missing')
 def test_lzo_numcodecs() -> None:
     """Test LZO decoding with numcodecs."""
     assert (
@@ -112,10 +126,8 @@ def test_lzo_numcodecs() -> None:
     )
 
 
-@pytest.mark.parametrize('dtype', ['uint8', 'float32'])
-@pytest.mark.parametrize(
-    'kind', ['crc32', 'adler32', 'fletcher32', 'lookup3', 'h5crc']
-)
+@parametrize('dtype', ['uint8', 'float32'])
+@parametrize('kind', ['crc32', 'adler32', 'fletcher32', 'lookup3', 'h5crc'])
 def test_checksum_roundtrip(kind: str, dtype: str) -> None:
     """Test numcodecs.Checksum roundtrips."""
     if kind in {'crc32', 'adler32'}:
@@ -140,11 +152,9 @@ def test_checksum_roundtrip(kind: str, dtype: str) -> None:
         codec.decode(encoded)
 
 
-@pytest.mark.skipif(
-    not imagecodecs.QUANTIZE.available, reason='QUANTIZE missing'
-)
-@pytest.mark.parametrize('nsd', [1, 4])
-@pytest.mark.parametrize('dtype', ['f4', 'f8'])
+@skipif(not imagecodecs.QUANTIZE.available, reason='QUANTIZE missing')
+@parametrize('nsd', [1, 4])
+@parametrize('dtype', ['f4', 'f8'])
 def test_quantize_bitround(dtype: str, nsd: int) -> None:
     """Test BitRound quantize against numcodecs."""
     from numcodecs import BitRound
@@ -160,11 +170,9 @@ def test_quantize_bitround(dtype: str, nsd: int) -> None:
     assert array_equal(encoded, encoded2)
 
 
-@pytest.mark.skipif(
-    not imagecodecs.QUANTIZE.available, reason='QUANTIZE missing'
-)
-@pytest.mark.parametrize('nsd', [1, 4])
-@pytest.mark.parametrize('dtype', ['f4', 'f8'])
+@skipif(not imagecodecs.QUANTIZE.available, reason='QUANTIZE missing')
+@parametrize('nsd', [1, 4])
+@parametrize('dtype', ['f4', 'f8'])
 def test_quantize_scale(dtype: str, nsd: int) -> None:
     """Test Scale quantize against numcodecs."""
     from numcodecs import Quantize
@@ -178,9 +186,7 @@ def test_quantize_scale(dtype: str, nsd: int) -> None:
     assert array_equal(encoded, encoded2)
 
 
-@pytest.mark.skipif(
-    not imagecodecs.H5CHECKSUM.available, reason='H5CHECKSUM missing'
-)
+@skipif(not imagecodecs.H5CHECKSUM.available, reason='H5CHECKSUM missing')
 def test_checksum_fletcher32() -> None:
     """Test numcodecs Checksum fletcher32 roundtrip."""
     data = numpy.arange(40, dtype='<i8')
@@ -190,9 +196,7 @@ def test_checksum_fletcher32() -> None:
     assert array_equal(decoded, data)
 
 
-@pytest.mark.skipif(
-    not imagecodecs.H5CHECKSUM.available, reason='H5CHECKSUM missing'
-)
+@skipif(not imagecodecs.H5CHECKSUM.available, reason='H5CHECKSUM missing')
 def test_checksum_lookup3() -> None:
     """Test numcodecs Checksum lookup3 roundtrip."""
     data = b'Four score and seven years ago'
@@ -208,9 +212,7 @@ def test_checksum_lookup3() -> None:
     assert bytes(codec.decode(result)) == data
 
 
-@pytest.mark.skipif(
-    not imagecodecs.DICOMRLE.available, reason='DICOMRLE missing'
-)
+@skipif(not imagecodecs.DICOMRLE.available, reason='DICOMRLE missing')
 def test_dicomrle_numcodecs() -> None:
     """Test DICOMRLE decoding with numcodecs."""
     encoded = (
@@ -231,7 +233,7 @@ def test_dicomrle_numcodecs() -> None:
             [4294967295, 16777216, 65536, 256, 1, 0],
             [1, 16777216, 65536, 256, 1, 4294967294],
         ],
-        dtype='u4',
+        dtype=numpy.uint32,
     )
     decoded = imagecodecs.numcodecs.Dicomrle(dtype='<u4').decode(encoded)
     assert array_equal(
@@ -239,11 +241,11 @@ def test_dicomrle_numcodecs() -> None:
     )
 
 
-@pytest.mark.skipif(not imagecodecs.DDS.available, reason='DDS missing')
+@requires_codec('dds')
 def test_dds_numcodecs() -> None:
     """Test DDS decoding with numcodecs."""
     try:
-        with open(datafiles('bcn/bc1.dds'), 'rb') as fh:
+        with open(datapath('bcn/bc1.dds'), 'rb') as fh:
             encoded = fh.read()
     except FileNotFoundError:
         pytest.skip('bcn/bc1.dds not found')
@@ -252,7 +254,7 @@ def test_dds_numcodecs() -> None:
     assert array_equal(result, expected)
 
 
-@pytest.mark.skipif(not imagecodecs.ZSTD1.available, reason='zstd1 missing')
+@requires_codec('zstd1')
 def test_zstd1_numcodecs() -> None:
     """Test Zstd1 numcodecs codec."""
     data = numpy.arange(256, dtype=numpy.uint16)
@@ -278,7 +280,7 @@ def test_zstd1_numcodecs() -> None:
     assert codec.decode(codec.encode(raw)) == raw
 
 
-@pytest.mark.skipif(not imagecodecs.EER.available, reason='EER missing')
+@requires_codec('eer')
 def test_eer_numcodecs() -> None:
     """Test EER decoding with numcodecs."""
     encoded = b'\x03\x1b\xfc\xb1\x35\xfb'  # from EER specification
@@ -292,11 +294,8 @@ def test_eer_numcodecs() -> None:
     assert result[0, 17]
 
 
-@pytest.mark.skipif(
-    not imagecodecs.CCITTRLE.available or not imagecodecs.TIFF.available,
-    reason='CCITT or TIFF missing',
-)
-@pytest.mark.parametrize('compression', ['ccittrle', 'ccittfax3', 'ccittfax4'])
+@requires_codec('ccittrle', 'tiff')
+@parametrize('compression', ['ccittrle', 'ccittfax3', 'ccittfax4'])
 def test_ccitt_numcodecs(compression: str) -> None:
     """Test CCITT decoding with numcodecs."""
     tifffile = pytest.importorskip('tifffile')
@@ -343,8 +342,8 @@ def test_ccitt_numcodecs(compression: str) -> None:
     assert array_equal(result, data.view('uint8'))
 
 
-@pytest.mark.parametrize('photometric', ['gray', 'rgb', 'stack'])
-@pytest.mark.parametrize(
+@parametrize('photometric', ['gray', 'rgb', 'stack'])
+@parametrize(
     'codec',
     [
         'aec',
@@ -427,30 +426,28 @@ def test_ccitt_numcodecs(compression: str) -> None:
 )
 def test_numcodecs(codec: str, photometric: str) -> None:
     """Test numcodecs through roundtrips."""
-    if not getattr(
-        imagecodecs,
-        {'checksum': 'ZLIB', 'jpeg12': 'JPEG'}.get(codec, codec.upper()),
-    ).available:
-        pytest.skip(f'{codec} not found')
+    skip_codec_unavailable(
+        {'checksum': 'ZLIB', 'jpeg12': 'JPEG'}.get(codec, codec)
+    )
     if codec == 'jpeg12' and imagecodecs.JPEG.legacy:
         pytest.skip('jpeg12 not supported by legacy JPEG')
 
-    data = numpy.load(datafiles('rgb.u1.npy'))
+    data = image_data('rgb', numpy.uint8)
     data = numpy.stack([data, data])
     chunks: tuple[int, ...]
 
     if photometric == 'rgb':
         shape = data.shape
-        chunks = (1, 128, 128, 3)
+        chunks = (1, 16, 16, 3)
         axis = -2
     elif photometric == 'gray':
         data = data[..., 1].copy()
         shape = data.shape
-        chunks = (1, 128, 128)
+        chunks = (1, 16, 16)
         axis = -1
     else:
         # https://github.com/cgohlke/imagecodecs/issues/98
-        data = data[:, :128, :128].copy()
+        data = data[:, :16, :16].copy()
         photometric = 'rgb'
         shape = data.shape
         chunks = (1, *data.shape[1:])
@@ -478,7 +475,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
                 numthreads=2,
             )  # lossless
         case 'b2nd':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.B2nd(
                 level=6,
                 codec='zstd',
@@ -488,7 +485,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
                 numthreads=2,
             )
         case 'bfloat16':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Bfloat16()
         case 'bitorder':
             compressor = numcodecs.Bitorder()
@@ -519,7 +516,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
         case 'brotli':
             compressor = numcodecs.Brotli(level=5, mode=None, lgwin=None)
         case 'byteshuffle':
-            data = data.astype('int16')
+            data = data.astype(numpy.int16)
             compressor = numcodecs.Byteshuffle(
                 shape=chunks, dtype=data.dtype, axis=axis
             )
@@ -540,7 +537,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
                 lossless = False
                 atol = 20.0
             else:
-                data = data.astype('float32') / 255.0
+                data = data.astype(numpy.float32) / 255.0
                 compressor = numcodecs.Cms(
                     profile='linearrgb',
                     outprofile='srgb',
@@ -556,13 +553,13 @@ def test_numcodecs(codec: str, photometric: str) -> None:
                 shape=chunks, dtype=data.dtype, axis=axis
             )
         case 'exr':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Exr(compression='PIZ')
         case 'float24':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Float24()
         case 'floatpred':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Floatpred(
                 shape=chunks, dtype=data.dtype, axis=axis
             )
@@ -571,7 +568,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
         case 'hcomp':
             if photometric == 'rgb':
                 pytest.skip('xfail - HCOMP does not support RGB')
-            data = data.astype('int32')
+            data = data.astype(numpy.int32)
             compressor = numcodecs.Hcomp(shape=chunks)
         case 'heif':
             compressor = numcodecs.Heif(photometric=photometric)
@@ -588,7 +585,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
         case 'jpeg12':
             lossless = False
             atol = 4 << 4
-            data = data.astype('uint16') << 4
+            data = data.astype(numpy.uint16) << 4
             compressor = numcodecs.Jpeg(
                 level=99, bitspersample=12, subsampling='444'
             )
@@ -625,7 +622,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
         case 'ljpeg':
             if photometric == 'rgb':
                 pytest.skip('xfail - LJPEG does not support rgb')
-            data = data.astype('uint16') << 2
+            data = data.astype(numpy.uint16) << 2
             compressor = numcodecs.Ljpeg(bitspersample=10)
         case 'lz4':
             compressor = numcodecs.Lz4(level=10, hc=True, header=True)
@@ -651,7 +648,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
         case 'lzw':
             compressor = numcodecs.Lzw()
         case 'meshopt':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Meshopt(
                 level=3,
                 shape=chunks,
@@ -668,7 +665,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
                 dtype=data.dtype, bitspersample=data.itemsize * 8 - 1
             )
         case 'pcodec':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Pcodec(
                 level=8,
                 shape=chunks[1:],
@@ -677,7 +674,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
         case 'pglz':
             compressor = numcodecs.Pglz(strategy=None)
         case 'pixarlog':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             data /= 255.0
             compressor = numcodecs.Pixarlog(
                 shape=chunks, dtype=data.dtype, level=6
@@ -685,7 +682,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
             lossless = False
             atol = 2e-3
         case 'plio':
-            data = data.astype('int32')
+            data = data.astype(numpy.int32)
             compressor = numcodecs.Plio(shape=chunks, dtype=data.dtype)
         case 'pcx':
             compressor = numcodecs.Pcx()
@@ -696,14 +693,14 @@ def test_numcodecs(codec: str, photometric: str) -> None:
                 pytest.skip('xfail - QOI does not support grayscale')
             compressor = numcodecs.Qoi()
         case 'quantize':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Quantize(mode='bitgroom', nsd=6)
             lossless = False
             atol = 1.0
         case 'rgbe':
             if photometric != 'rgb':
                 pytest.skip('xfail - RGBE does not support grayscale')
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             # lossless = False
             compressor = numcodecs.Rgbe(
                 shape=chunks[-3:], header=False, rle=True
@@ -713,7 +710,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
         case 'snappy':
             compressor = numcodecs.Snappy()
         case 'sperr':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Sperr(
                 level=100.0,
                 mode='psnr',
@@ -726,7 +723,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
         case 'spng':
             compressor = numcodecs.Spng()
         case 'sz3':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             atol = 1e-3
             compressor = numcodecs.Sz3(
                 mode='abs',
@@ -749,18 +746,18 @@ def test_numcodecs(codec: str, photometric: str) -> None:
                     f'xfail - ULTRAHDR does not support {photometric=}'
                 )
             # ultrahdr_encode requires RGBA float16
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             data /= data.max()
             data = numpy.concatenate(
                 [data, numpy.ones_like(data[..., :1])], axis=-1
-            ).astype('float16')
+            ).astype(numpy.float16)
             shape = data.shape
             chunks = (*chunks[:-1], 4)
             compressor = numcodecs.Ultrahdr()
             lossless = False
             atol = 0.2
         case 'wavpack':
-            data = data.astype('int16')
+            data = data.astype(numpy.int16)
             compressor = numcodecs.Wavpack(
                 level=2, channels=photometric == 'rgb'
             )
@@ -775,7 +772,7 @@ def test_numcodecs(codec: str, photometric: str) -> None:
                 shape=chunks, dtype=data.dtype, axis=axis
             )
         case 'zfp':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             compressor = numcodecs.Zfp(
                 shape=chunks, dtype=data.dtype, header=False
             )
