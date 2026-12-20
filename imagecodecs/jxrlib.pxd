@@ -26,7 +26,7 @@ cdef extern from 'windowsmediaphoto.h' nogil:
     ctypedef unsigned int U32
     ctypedef void Void
 
-    ctypedef void* CTXSTRCODEC
+    ctypedef void *CTXSTRCODEC
 
     ctypedef enum ERR_CODE:
         ICERR_OK
@@ -148,37 +148,37 @@ cdef extern from 'windowsmediaphoto.h' nogil:
     ERR WMP_errIncorrectCodecSubVersion
 
     ctypedef ERR (*WMPStream_CloseFunction)(
-        WMPStream**
+        WMPStream **,
     ) nogil
 
     ctypedef ERR (*WMPStream_ReadFunction)(
-        WMPStream*,
-        void* pv,
-        size_t c
+        WMPStream *,
+        void *pv,
+        size_t c,
     ) nogil
 
     ctypedef ERR (*WMPStream_WriteFunction)(
-        WMPStream*,
-        const void* pv,
-        size_t c
+        WMPStream *,
+        const void *pv,
+        size_t c,
     ) nogil
 
     ctypedef ERR (*WMPStream_SetPosFunction)(
-        WMPStream*,
-        size_t offPos
+        WMPStream *,
+        size_t offPos,
     ) nogil
 
     ctypedef ERR (*WMPStream_GetPosFunction)(
-        WMPStream*,
-        size_t* poffPos
+        WMPStream *,
+        size_t *poffPos,
     ) nogil
 
     ctypedef Bool (*WMPStream_EOSFunction)(
-        WMPStream*
+        WMPStream *,
     ) nogil
 
     cdef struct WMPStream_buf:
-        U8* pbBuf
+        U8 *pbBuf
         size_t cbBuf
         size_t cbCur
         size_t cbBufCount
@@ -198,23 +198,23 @@ cdef extern from 'windowsmediaphoto.h' nogil:
         WMPStream_EOSFunction EOS
 
     ERR CreateWS_File(
-        WMPStream** ppWS,
-        const char* szFilename,
-        const char* szMode
+        WMPStream **ppWS,
+        const char *szFilename,
+        const char *szMode,
     )
 
     ERR CloseWS_File(
-        WMPStream** ppWS
+        WMPStream **ppWS,
     )
 
     ERR CreateWS_Memory(
-        WMPStream** ppWS,
-        void* pv,
-        size_t cb
+        WMPStream **ppWS,
+        void *pv,
+        size_t cb,
     )
 
     ERR CloseWS_Memory(
-        WMPStream** ppWS
+        WMPStream **ppWS,
     )
 
     ctypedef struct CWMImageInfo:
@@ -231,7 +231,7 @@ cdef extern from 'windowsmediaphoto.h' nogil:
         size_t cROIWidth
         size_t cROITopY
         size_t cROIHeight
-        Bool   bSkipFlexbits
+        Bool bSkipFlexbits
         size_t cThumbnailWidth
         size_t cThumbnailHeight
         ORIENTATION oOrientation
@@ -258,12 +258,12 @@ cdef extern from 'windowsmediaphoto.h' nogil:
         U8 uAlphaMode
         SUBBAND sbSubband
         U8 uiTrimFlexBits
-        WMPStream* pWStream
+        WMPStream *pWStream
         size_t cbStream
-        U32  cNumOfSliceMinus1V
-        U32* uiTileX  # [MAX_TILES]
-        U32  cNumOfSliceMinus1H
-        U32* uiTileY  # [MAX_TILES]
+        U32 cNumOfSliceMinus1V
+        U32 *uiTileX  # [MAX_TILES]
+        U32 cNumOfSliceMinus1H
+        U32 *uiTileY  # [MAX_TILES]
         U8 nLenMantissaOrShift
         I8 nExpBias
         Bool bBlackWhite
@@ -274,7 +274,7 @@ cdef extern from 'windowsmediaphoto.h' nogil:
         Bool fMeasurePerf
 
     ctypedef struct CWMImageBufferInfo:
-        void* pv
+        void *pv
         size_t cLine
         size_t cbStride
         # ifdef REENTRANT_MODE
@@ -283,44 +283,44 @@ cdef extern from 'windowsmediaphoto.h' nogil:
         size_t cLinesDecoded
 
     Int ImageStrEncInit(
-        CWMImageInfo* pII,
-        CWMIStrCodecParam* pSCP,
-        CTXSTRCODEC* pctxSC
+        CWMImageInfo *pII,
+        CWMIStrCodecParam *pSCP,
+        CTXSTRCODEC *pctxSC,
     )
 
     Int ImageStrEncEncode(
         CTXSTRCODEC ctxSC,
-        const CWMImageBufferInfo* pBI
+        const CWMImageBufferInfo *pBI,
     )
 
     Int ImageStrEncTerm(
-        CTXSTRCODEC ctxSC
+        CTXSTRCODEC ctxSC,
     )
 
     Int ImageStrDecGetInfo(
-        CWMImageInfo* pII,
-        CWMIStrCodecParam* pSCP
+        CWMImageInfo *pII,
+        CWMIStrCodecParam *pSCP,
     )
 
     Int ImageStrDecInit(
-        CWMImageInfo* pII,
-        CWMIStrCodecParam* pSCP,
-        CTXSTRCODEC* pctxSC
+        CWMImageInfo *pII,
+        CWMIStrCodecParam *pSCP,
+        CTXSTRCODEC *pctxSC,
     )
 
     Int ImageStrDecDecode(
         CTXSTRCODEC ctxSC,
-        const CWMImageBufferInfo* pBI,
+        const CWMImageBufferInfo *pBI,
         # size_t* pcDecodedLines  # ifdef REENTRANT_MODE
     )
 
     Int ImageStrDecTerm(
-        CTXSTRCODEC ctxSC
+        CTXSTRCODEC ctxSC,
     )
 
     Int WMPhotoValidate(
-        CWMImageInfo* pII,
-        CWMIStrCodecParam* pSCP
+        CWMImageInfo *pII,
+        CWMIStrCodecParam *pSCP,
     )
 
     ctypedef struct CWMTranscodingParam:
@@ -335,9 +335,9 @@ cdef extern from 'windowsmediaphoto.h' nogil:
         Bool bIgnoreOverlap
 
     Int WMPhotoTranscode(
-        WMPStream* pStreamDec,
-        WMPStream* pStreamEnc,
-        CWMTranscodingParam* pParam
+        WMPStream *pStreamDec,
+        WMPStream *pStreamEnc,
+        CWMTranscodingParam *pParam,
     )
 
     ctypedef struct CWMDetilingParam:
@@ -347,15 +347,16 @@ cdef extern from 'windowsmediaphoto.h' nogil:
         OVERLAP olOverlap
         BITDEPTH_BITS bdBitdepth
         U32 cNumOfSliceMinus1V
-        U32* uiTileX  # [MAX_TILES]
+        U32 *uiTileX  # [MAX_TILES]
         U32 cNumOfSliceMinus1H
-        U32* uiTileY  # [MAX_TILES]
-        void* pImage
+        U32 *uiTileY  # [MAX_TILES]
+        void *pImage
         size_t cbStride
 
     Int WMPhotoDetile(
-        CWMDetilingParam* pParam
+        CWMDetilingParam *pParam,
     )
+
 
 cdef extern from 'guiddef.h' nogil:
 
@@ -363,9 +364,10 @@ cdef extern from 'guiddef.h' nogil:
         pass
 
     int IsEqualGUID(
-        GUID*,
-        GUID*
+        GUID *,
+        GUID *,
     )
+
 
 cdef extern from 'JXRMeta.h' nogil:
 
@@ -435,9 +437,9 @@ cdef extern from 'JXRMeta.h' nogil:
         U8 bVal
         U16 uiVal
         U32 ulVal
-        char* pszVal
-        U16* pwszVal
-        U8* pbVal
+        char *pszVal
+        U16 *pwszVal
+        U8 *pbVal
 
     ctypedef struct DPKPROPVARIANT:
         DPKVARTYPE vt
@@ -488,6 +490,7 @@ cdef extern from 'JXRMeta.h' nogil:
         U32 uPhotoshopMetadataByteCount
         U32 uDescMetadataOffset
         U32 uDescMetadataByteCount
+
 
 cdef extern from 'JXRGlue.h' nogil:
 
@@ -612,7 +615,7 @@ cdef extern from 'JXRGlue.h' nogil:
     int LOOKUP_FORWARD
     int LOOKUP_BACKWARD_TIF
 
-    U32* IFDEntryTypeSizes
+    U32 *IFDEntryTypeSizes
     U32 SizeofIFDEntry
 
     PKIID IID_PKImageScanEncode
@@ -643,7 +646,7 @@ cdef extern from 'JXRGlue.h' nogil:
     # PKPixelInfo
 
     ctypedef struct PKPixelInfo:
-        PKPixelFormatGUID* pGUIDPixFmt
+        PKPixelFormatGUID *pGUIDPixFmt
         size_t cChannel
         COLORFORMAT cfColorFormat
         BITDEPTH_BITS bdBitDepth
@@ -655,83 +658,83 @@ cdef extern from 'JXRGlue.h' nogil:
         U32 uSampleFormat
 
     ERR GetImageEncodeIID(
-        const char* szExt,
-        const PKIID** ppIID
+        const char *szExt,
+        const PKIID **ppIID,
     )
 
     ERR GetImageDecodeIID(
-        const char* szExt,
-        const PKIID** ppIID
+        const char *szExt,
+        const PKIID **ppIID,
     )
 
     ERR PixelFormatLookup(
-        PKPixelInfo* pPI,
-        U8 uLookupType
+        PKPixelInfo *pPI,
+        U8 uLookupType,
     )
 
-    PKPixelFormatGUID* GetPixelFormatFromHash(
-        const U8 uPFHash
+    PKPixelFormatGUID *GetPixelFormatFromHash(
+        const U8 uPFHash,
     )
 
     # PKImageDecode
 
     ctypedef ERR (*PKImageDecode_InitializeFunction)(
-        PKImageDecode*,
-        WMPStream* pStream
+        PKImageDecode *,
+        WMPStream *pStream,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_GetPixelFormatFunction)(
-        PKImageDecode*,
-        PKPixelFormatGUID*
+        PKImageDecode *,
+        PKPixelFormatGUID *,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_GetSizeFunction)(
-        PKImageDecode*,
-        I32*,
-        I32*
+        PKImageDecode *,
+        I32 *,
+        I32 *,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_GetResolutionFunction)(
-        PKImageDecode*,
-        Float*,
-        Float*
+        PKImageDecode *,
+        Float *,
+        Float *,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_GetColorContextFunction)(
-        PKImageDecode* pID,
-        U8* pbColorContext,
-        U32* pcbColorContext
+        PKImageDecode *pID,
+        U8 *pbColorContext,
+        U32 *pcbColorContext,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_GetDescriptiveMetadataFunction)(
-        PKImageDecode* pIE,
-        DESCRIPTIVEMETADATA* pDescMetadata
+        PKImageDecode *pIE,
+        DESCRIPTIVEMETADATA *pDescMetadata,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_GetRawStreamFunction)(
-        PKImageDecode*,
-        WMPStream**
+        PKImageDecode *,
+        WMPStream **,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_CopyFunction)(
-        PKImageDecode*,
-        const PKRect*,
-        U8*,
-        U32
+        PKImageDecode *,
+        const PKRect *,
+        U8 *,
+        U32,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_GetFrameCountFunction)(
-        PKImageDecode*,
-        U32*
+        PKImageDecode *,
+        U32 *,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_SelectFrameFunction)(
-        PKImageDecode*,
-        U32
+        PKImageDecode *,
+        U32,
     ) nogil
 
     ctypedef ERR (*PKImageDecode_ReleaseFunction)(
-        PKImageDecode**
+        PKImageDecode **,
     ) nogil
 
     ctypedef struct PKImageDecode_WMP:
@@ -770,7 +773,7 @@ cdef extern from 'JXRGlue.h' nogil:
         PKImageDecode_GetFrameCountFunction GetFrameCount
         PKImageDecode_SelectFrameFunction SelectFrame
         PKImageDecode_ReleaseFunction Release
-        WMPStream* pStream
+        WMPStream *pStream
         Bool fStreamOwner
         size_t offStart
         PKPixelFormatGUID guidPixFormat
@@ -783,157 +786,157 @@ cdef extern from 'JXRGlue.h' nogil:
         PKImageDecode_WMP WMP
 
     ERR PKImageDecode_Create_WMP(
-        PKImageDecode** ppID
+        PKImageDecode **ppID,
     )
 
     ERR PKImageDecode_Initialize(
-        PKImageDecode* pID,
-        WMPStream* pStream
+        PKImageDecode *pID,
+        WMPStream *pStream,
     )
 
     ERR PKImageDecode_GetPixelFormat(
-        PKImageDecode* pID,
-        PKPixelFormatGUID* pPF
+        PKImageDecode *pID,
+        PKPixelFormatGUID *pPF,
     )
 
     ERR PKImageDecode_GetSize(
-        PKImageDecode* pID,
-        I32* piWidth,
-        I32* piHeight
+        PKImageDecode *pID,
+        I32 *piWidth,
+        I32 *piHeight,
     )
 
     ERR PKImageDecode_GetResolution(
-        PKImageDecode* pID,
-        Float* pfrX,
-        Float* pfrY
+        PKImageDecode *pID,
+        Float *pfrX,
+        Float *pfrY,
     )
 
     ERR PKImageDecode_GetColorContext(
-        PKImageDecode* pID,
-        U8* pbColorContext,
-        U32* pcbColorContext
+        PKImageDecode *pID,
+        U8 *pbColorContext,
+        U32 *pcbColorContext,
     )
 
     ERR PKImageDecode_GetDescriptiveMetadata(
-        PKImageDecode* pID,
-        DESCRIPTIVEMETADATA* pDescMetadata
+        PKImageDecode *pID,
+        DESCRIPTIVEMETADATA *pDescMetadata,
     )
 
     ERR PKImageDecode_Copy(
-        PKImageDecode* pID,
-        const PKRect* pRect,
-        U8* pb,
-        U32 cbStride
+        PKImageDecode *pID,
+        const PKRect *pRect,
+        U8 *pb,
+        U32 cbStride,
     )
 
     ERR PKImageDecode_GetFrameCount(
-        PKImageDecode* pID,
-        U32* puCount
+        PKImageDecode *pID,
+        U32 *puCount,
     )
 
     ERR PKImageDecode_SelectFrame(
-        PKImageDecode* pID,
-        U32 uFrame
+        PKImageDecode *pID,
+        U32 uFrame,
     )
 
     ERR PKCodecFactory_CreateDecoderFromFile(
-        const char* szFilename,
-        PKImageDecode** ppDecoder
+        const char *szFilename,
+        PKImageDecode **ppDecoder,
     )
 
     ERR PKImageDecode_Create(
-        PKImageDecode** ppID
+        PKImageDecode **ppID,
     )
 
     ERR PKImageDecode_Release(
-        PKImageDecode** ppID
+        PKImageDecode **ppID,
     )
 
     # PKImageEncode
 
     ctypedef ERR (*PKImageEncode_InitializeFunction)(
-        PKImageEncode*,
-        WMPStream*,
-        void*,
-        size_t
+        PKImageEncode *,
+        WMPStream *,
+        void *,
+        size_t,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_TerminateFunction)(
-        PKImageEncode*
+        PKImageEncode *,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_SetPixelFormatFunction)(
-        PKImageEncode*,
-        PKPixelFormatGUID
+        PKImageEncode *,
+        PKPixelFormatGUID,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_SetSizeFunction)(
-        PKImageEncode*,
+        PKImageEncode *,
         I32,
-        I32
+        I32,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_SetResolutionFunction)(
-        PKImageEncode*,
+        PKImageEncode *,
         Float,
-        Float
+        Float,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_SetColorContextFunction)(
-        PKImageEncode* pIE,
-        const U8* pbColorContext,
-        U32 cbColorContext
+        PKImageEncode *pIE,
+        const U8 *pbColorContext,
+        U32 cbColorContext,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_SetDescriptiveMetadataFunction)(
-        PKImageEncode* pIE,
-        const DESCRIPTIVEMETADATA* pDescMetadata
+        PKImageEncode *pIE,
+        const DESCRIPTIVEMETADATA *pDescMetadata,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_WritePixelsFunction)(
-        PKImageEncode*,
+        PKImageEncode *,
         U32,
-        U8*,
-        U32
+        U8 *,
+        U32,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_WriteSourceFunction)(
-        PKImageEncode*,
-        PKFormatConverter*,
-        PKRect*
+        PKImageEncode *,
+        PKFormatConverter *,
+        PKRect *,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_WritePixelsBandedBeginFunction)(
-        PKImageEncode* pEncoder,
-        WMPStream* pPlanarAlphaTempFile
+        PKImageEncode *pEncoder,
+        WMPStream *pPlanarAlphaTempFile,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_WritePixelsBandedFunction)(
-        PKImageEncode* pEncoder,
+        PKImageEncode *pEncoder,
         U32 cLines,
-        U8* pbPixels,
+        U8 *pbPixels,
         U32 cbStride,
-        Bool fLastCall
+        Bool fLastCall,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_WritePixelsBandedEndFunction)(
-        PKImageEncode* pEncoder
+        PKImageEncode *pEncoder,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_TranscodeFunction)(
-        PKImageEncode*,
-        PKImageDecode*,
-        CWMTranscodingParam*
+        PKImageEncode *,
+        PKImageDecode *,
+        CWMTranscodingParam *,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_CreateNewFrameFunction)(
-        PKImageEncode*,
-        void*,
-        size_t
+        PKImageEncode *,
+        void *,
+        size_t,
     ) nogil
 
     ctypedef ERR (*PKImageEncode_ReleaseFunction)(
-        PKImageEncode**
+        PKImageEncode **,
     ) nogil
 
     ctypedef enum BANDEDENCSTATE:
@@ -958,7 +961,7 @@ cdef extern from 'JXRGlue.h' nogil:
         Long nCbAlpha
         ORIENTATION oOrientation
         BANDEDENCSTATE eBandedEncState
-        WMPStream* pPATempFile
+        WMPStream *pPATempFile
 
     ctypedef struct PKImageEncode:
         PKImageEncode_InitializeFunction Initialize
@@ -976,7 +979,7 @@ cdef extern from 'JXRGlue.h' nogil:
         PKImageEncode_TranscodeFunction Transcode
         PKImageEncode_CreateNewFrameFunction CreateNewFrame
         PKImageEncode_ReleaseFunction Release
-        WMPStream* pStream
+        WMPStream *pStream
         size_t offStart
         PKPixelFormatGUID guidPixFormat
         U32 uWidth
@@ -988,125 +991,125 @@ cdef extern from 'JXRGlue.h' nogil:
         Bool fHeaderDone
         size_t offPixel
         size_t cbPixel
-        U8* pbColorContext
+        U8 *pbColorContext
         U32 cbColorContext
-        U8* pbEXIFMetadata
+        U8 *pbEXIFMetadata
         U32 cbEXIFMetadataByteCount
-        U8* pbGPSInfoMetadata
+        U8 *pbGPSInfoMetadata
         U32 cbGPSInfoMetadataByteCount
-        U8* pbIPTCNAAMetadata
+        U8 *pbIPTCNAAMetadata
         U32 cbIPTCNAAMetadataByteCount
-        U8* pbXMPMetadata
+        U8 *pbXMPMetadata
         U32 cbXMPMetadataByteCount
-        U8* pbPhotoshopMetadata
+        U8 *pbPhotoshopMetadata
         U32 cbPhotoshopMetadataByteCount
         DESCRIPTIVEMETADATA sDescMetadata
         Bool bWMP
         PKImageEncode_WMP WMP
 
     ERR PKImageEncode_Create_WMP(
-        PKImageEncode** ppIE
+        PKImageEncode **ppIE,
     )
 
     ERR PKImageEncode_Initialize(
-        PKImageEncode* pIE,
-        WMPStream* pStream,
-        void* pvParam,
-        size_t cbParam
+        PKImageEncode *pIE,
+        WMPStream *pStream,
+        void *pvParam,
+        size_t cbParam,
     )
 
     ERR PKImageEncode_Terminate(
-        PKImageEncode* pIE
+        PKImageEncode *pIE,
     )
 
     ERR PKImageEncode_SetPixelFormat(
-        PKImageEncode* pIE,
-        PKPixelFormatGUID enPixelFormat
+        PKImageEncode *pIE,
+        PKPixelFormatGUID enPixelFormat,
     )
 
     ERR PKImageEncode_SetSize(
-        PKImageEncode* pIE,
+        PKImageEncode *pIE,
         I32 iWidth,
-        I32 iHeight
+        I32 iHeight,
     )
 
     ERR PKImageEncode_SetResolution(
-        PKImageEncode* pIE,
+        PKImageEncode *pIE,
         Float rX,
-        Float rY
+        Float rY,
     )
 
     ERR PKImageEncode_SetColorContext(
-        PKImageEncode* pIE,
-        const U8* pbColorContext,
-        U32 cbColorContext
+        PKImageEncode *pIE,
+        const U8 *pbColorContext,
+        U32 cbColorContext,
     )
 
     ERR PKImageEncode_SetDescriptiveMetadata(
-        PKImageEncode* pIE,
-        const DESCRIPTIVEMETADATA* pDescMetadata
+        PKImageEncode *pIE,
+        const DESCRIPTIVEMETADATA *pDescMetadata,
     )
 
     ERR PKImageEncode_WritePixels(
-        PKImageEncode* pIE,
+        PKImageEncode *pIE,
         U32 cLine,
-        U8* pbPixel,
-        U32 cbStride
+        U8 *pbPixel,
+        U32 cbStride,
     )
 
     ERR PKImageEncode_CreateNewFrame(
-        PKImageEncode* pIE,
-        void* pvParam,
-        size_t cbParam
+        PKImageEncode *pIE,
+        void *pvParam,
+        size_t cbParam,
     )
 
     ERR PKImageEncode_Release(
-        PKImageEncode** ppIE
+        PKImageEncode **ppIE,
     )
 
     ERR PKImageEncode_SetXMPMetadata_WMP(
-        PKImageEncode* pIE,
-        const U8* pbXMPMetadata,
-        U32 cbXMPMetadata
+        PKImageEncode *pIE,
+        const U8 *pbXMPMetadata,
+        U32 cbXMPMetadata,
     )
 
     ERR PKImageEncode_SetEXIFMetadata_WMP(
-        PKImageEncode* pIE,
-        const U8* pbEXIFMetadata,
-        U32 cbEXIFMetadata
+        PKImageEncode *pIE,
+        const U8 *pbEXIFMetadata,
+        U32 cbEXIFMetadata,
     )
 
     ERR PKImageEncode_SetGPSInfoMetadata_WMP(
-        PKImageEncode* pIE,
-        const U8* pbGPSInfoMetadata,
-        U32 cbGPSInfoMetadata
+        PKImageEncode *pIE,
+        const U8 *pbGPSInfoMetadata,
+        U32 cbGPSInfoMetadata,
     )
 
     ERR PKImageEncode_SetIPTCNAAMetadata_WMP(
-        PKImageEncode* pIE,
-        const U8* pbIPTCNAAMetadata,
-        U32 cbIPTCNAAMetadata
+        PKImageEncode *pIE,
+        const U8 *pbIPTCNAAMetadata,
+        U32 cbIPTCNAAMetadata,
     )
 
     ERR PKImageEncode_SetPhotoshopMetadata_WMP(
-        PKImageEncode* pIE,
-        const U8* pbPhotoshopMetadata,
-        U32 cbPhotoshopMetadata
+        PKImageEncode *pIE,
+        const U8 *pbPhotoshopMetadata,
+        U32 cbPhotoshopMetadata,
     )
 
     ERR PKImageEncode_Create(
-        PKImageEncode** ppIE
+        PKImageEncode **ppIE,
     )
 
     void FreeDescMetadata(
-        DPKPROPVARIANT* pvar
+        DPKPROPVARIANT *pvar,
     )
 
     # PKStream
 
     ctypedef ERR (*PKStream_InitializeFromFilenameFunction)(
-        const char*,
-        ULong
+        const char *,
+        ULong,
     ) nogil
 
     ctypedef ERR (*PKStream_ReleaseFunction)() nogil
@@ -1114,26 +1117,26 @@ cdef extern from 'JXRGlue.h' nogil:
     ctypedef struct PKStream:
         PKStream_InitializeFromFilenameFunction InitializeFromFilename
         PKStream_ReleaseFunction Release
-        FILE* fp
+        FILE *fp
 
     # PKFactory
 
     ctypedef ERR (*PKFactory_CreateCodecFunction)(
-        const PKIID*,
-        void**
+        const PKIID *,
+        void **,
     ) nogil
 
     ctypedef ERR (*PKFactory_CreateFormatConverterFunction)(
-        PKFormatConverter**
+        PKFormatConverter **,
     ) nogil
 
     ctypedef ERR (*PKFactory_ReleaseFunction)(
-        PKCodecFactory**
+        PKCodecFactory **,
     ) nogil
 
     ctypedef ERR (*PKFactory_CreateDecoderFromFileFunction)(
-        const char*,
-        PKImageDecode**
+        const char *,
+        PKImageDecode **,
     ) nogil
 
     ctypedef struct PKFactory:
@@ -1143,11 +1146,11 @@ cdef extern from 'JXRGlue.h' nogil:
         PKFactory_ReleaseFunction Release
 
     ERR PKCreateFactory_CreateStream(
-        PKStream** ppStream
+        PKStream **ppStream,
     )
 
     ERR PKCreateFactory_Release(
-        PKFactory** ppFactory
+        PKFactory **ppFactory,
     )
 
     # extern ERR PKCreateFactory(
@@ -1158,21 +1161,21 @@ cdef extern from 'JXRGlue.h' nogil:
     # PKCodecFactory
 
     ctypedef ERR (*PKCodecFactory_CreateCodecFunction)(
-        const PKIID*,
-        void**
+        const PKIID *,
+        void **,
     ) nogil
 
     ctypedef ERR (*PKCodecFactory_CreateDecoderFromFileFunction)(
-        const char*,
-        PKImageDecode**
+        const char *,
+        PKImageDecode **,
     ) nogil
 
     ctypedef ERR (*PKCodecFactory_CreateFormatConverterFunction)(
-        PKFormatConverter**
+        PKFormatConverter **,
     ) nogil
 
     ctypedef ERR (*PKCodecFactory_ReleaseFunction)(
-        PKCodecFactory**
+        PKCodecFactory **,
     ) nogil
 
     ctypedef struct PKCodecFactory:
@@ -1187,68 +1190,68 @@ cdef extern from 'JXRGlue.h' nogil:
     # )
 
     ERR PKCreateCodecFactory_Release(
-        PKCodecFactory**
+        PKCodecFactory **,
     )
 
     ERR PKCodecFactory_CreateCodec(
-        const PKIID* iid,
-        void** ppv
+        const PKIID *iid,
+        void **ppv,
     )
 
     # PKFormatConverter
 
     ctypedef ERR (*PKFormatConverter_InitializeFunction)(
-        PKFormatConverter*,
-        PKImageDecode*,
-        char* pExt,
-        PKPixelFormatGUID
+        PKFormatConverter *,
+        PKImageDecode *,
+        char *pExt,
+        PKPixelFormatGUID,
     ) nogil
 
     ctypedef ERR (*PKFormatConverter_InitializeConvertFunction)(
-        PKFormatConverter* pFC,
+        PKFormatConverter *pFC,
         const PKPixelFormatGUID enPFFrom,
-        char* pExt,
-        PKPixelFormatGUID enPFTTo
+        char *pExt,
+        PKPixelFormatGUID enPFTTo,
     ) nogil
 
     ctypedef ERR (*PKFormatConverter_GetPixelFormatFunction)(
-        PKFormatConverter*,
-        PKPixelFormatGUID*
+        PKFormatConverter *,
+        PKPixelFormatGUID *,
     ) nogil
 
     ctypedef ERR (*PKFormatConverter_GetSourcePixelFormatFunction)(
-        PKFormatConverter*,
-        PKPixelFormatGUID*
+        PKFormatConverter *,
+        PKPixelFormatGUID *,
     ) nogil
 
     ctypedef ERR (*PKFormatConverter_GetSizeFunction)(
-        PKFormatConverter*,
-        I32*,
-        I32*
+        PKFormatConverter *,
+        I32 *,
+        I32 *,
     ) nogil
 
     ctypedef ERR (*PKFormatConverter_GetResolutionFunction)(
-        PKFormatConverter*,
-        Float*,
-        Float*
+        PKFormatConverter *,
+        Float *,
+        Float *,
     ) nogil
 
     ctypedef ERR (*PKFormatConverter_CopyFunction)(
-        PKFormatConverter*,
-        const PKRect*,
-        U8*,
-        U32
+        PKFormatConverter *,
+        const PKRect *,
+        U8 *,
+        U32,
     ) nogil
 
     ctypedef ERR (*PKFormatConverter_ConvertFunction)(
-        PKFormatConverter*,
-        const PKRect*,
-        U8*,
-        U32
+        PKFormatConverter *,
+        const PKRect *,
+        U8 *,
+        U32,
     ) nogil
 
     ctypedef ERR (*PKFormatConverter_ReleaseFunction)(
-        PKFormatConverter**
+        PKFormatConverter **,
     ) nogil
 
     ctypedef struct PKFormatConverter:
@@ -1261,103 +1264,102 @@ cdef extern from 'JXRGlue.h' nogil:
         PKFormatConverter_CopyFunction Copy
         PKFormatConverter_ConvertFunction Convert
         PKFormatConverter_ReleaseFunction Release
-        PKImageDecode* pDecoder
+        PKImageDecode *pDecoder
         PKPixelFormatGUID enPixelFormat
 
     ERR PKImageEncode_Transcode(
-        PKImageEncode* pIE,
-        PKFormatConverter* pFC,
-        PKRect* pRect
+        PKImageEncode *pIE,
+        PKFormatConverter *pFC,
+        PKRect *pRect,
     )
 
     ERR PKImageEncode_WriteSource(
-        PKImageEncode* pIE,
-        PKFormatConverter* pFC,
-        PKRect* pRect
+        PKImageEncode *pIE,
+        PKFormatConverter *pFC,
+        PKRect *pRect,
     )
 
     ERR PKFormatConverter_Initialize(
-        PKFormatConverter* pFC,
-        PKImageDecode* pID,
-        char* pExt,
-        PKPixelFormatGUID enPF
+        PKFormatConverter *pFC,
+        PKImageDecode *pID,
+        char *pExt,
+        PKPixelFormatGUID enPF,
     )
 
     ERR PKFormatConverter_InitializeConvert(
-        PKFormatConverter* pFC,
+        PKFormatConverter *pFC,
         const PKPixelFormatGUID enPFFrom,
-        char* pExt,
-        PKPixelFormatGUID enPFTo
+        char *pExt,
+        PKPixelFormatGUID enPFTo,
     )
 
     ERR PKFormatConverter_GetPixelFormat(
-        PKFormatConverter* pFC,
-        PKPixelFormatGUID* pPF
+        PKFormatConverter *pFC,
+        PKPixelFormatGUID *pPF,
     )
 
     ERR PKFormatConverter_GetSourcePixelFormat(
-        PKFormatConverter* pFC,
-        PKPixelFormatGUID* pPF
+        PKFormatConverter *pFC,
+        PKPixelFormatGUID *pPF,
     )
 
     ERR PKFormatConverter_GetSize(
-        PKFormatConverter* pFC,
-        I32* piWidth,
-        I32* piHeight
+        PKFormatConverter *pFC,
+        I32 *piWidth,
+        I32 *piHeight,
     )
 
     ERR PKFormatConverter_GetResolution(
-        PKFormatConverter* pFC,
-        Float* pfrX,
-        Float* pfrY
+        PKFormatConverter *pFC,
+        Float *pfrX,
+        Float *pfrY,
     )
 
     ERR PKFormatConverter_Copy(
-        PKFormatConverter* pFC,
-        const PKRect* pRect,
-        U8* pb,
-        U32 cbStride
+        PKFormatConverter *pFC,
+        const PKRect *pRect,
+        U8 *pb,
+        U32 cbStride,
     )
 
     ERR PKFormatConverter_Convert(
-        PKFormatConverter* pFC,
-        const PKRect*
-        pRect,
-        U8* pb,
-        U32 cbStride
+        PKFormatConverter *pFC,
+        const PKRect *pRect,
+        U8 *pb,
+        U32 cbStride,
     )
 
     ERR PKFormatConverter_EnumConversions(
-        const PKPixelFormatGUID* pguidSourcePF,
+        const PKPixelFormatGUID *pguidSourcePF,
         const U32 iIndex,
-        const PKPixelFormatGUID** ppguidTargetPF
+        const PKPixelFormatGUID **ppguidTargetPF,
     )
 
     ERR PKCodecFactory_CreateFormatConverter(
-        PKFormatConverter** ppFConverter
+        PKFormatConverter **ppFConverter,
     )
 
     ERR PKFormatConverter_Release(
-        PKFormatConverter** ppFC
+        PKFormatConverter **ppFC,
     )
 
     # Memory
 
     ERR PKAlloc(
-        void** ppv,
-        size_t cb
+        void **ppv,
+        size_t cb,
     )
 
     ERR PKFree(
-        void** ppv
+        void **ppv,
     )
 
     ERR PKAllocAligned(
-        void** ppv,
+        void **ppv,
         size_t cb,
-        size_t iAlign
+        size_t iAlign,
     )
 
     ERR PKFreeAligned(
-        void** ppv
+        void **ppv,
     )
