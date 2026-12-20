@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""MOZJPEG (Mozilla JPEG Encoder) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""MOZJPEG codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -45,7 +49,19 @@ from mozjpeg cimport *
 
 
 class MOZJPEG:
-    """MOZJPEG codec constants."""
+    """MOZJPEG array-bytes codec for lossy JPEG images.
+
+    MOZJPEG (Mozilla JPEG Encoder) reduces file sizes with trellis
+    quantization and progressive scan optimization. The output is compatible
+    with other JPEG decoders.
+
+    Implemented using the `mozjpeg`_ library.
+
+    Specified in ITU-T T.81 and ISO/IEC 10918-1.
+
+    See also :py:class:`JPEG` and :py:class:`JPEGLI`.
+
+    """
 
     available = True
 
@@ -73,15 +89,17 @@ class MOZJPEG:
 
 
 class MozjpegError(RuntimeError):
-    """MOZJPEG codec exceptions."""
+    """MOZJPEG codec exception."""
 
 
 def mozjpeg_version():
-    """Return mozjpeg library version string."""
+    """Return mozjpeg library version."""
     ver = LIBJPEG_TURBO_VERSION_NUMBER
     return 'mozjpeg {}.{}.{}/{:.1f}'.format(
-        ver // 1000000, ver % 1000000 // 1000, ver % 1000,
-        JPEG_LIB_VERSION / 10.0
+        ver // 1000000,
+        ver % 1000000 // 1000,
+        ver % 1000,
+        JPEG_LIB_VERSION / 10.0,
     )
 
 
@@ -108,8 +126,50 @@ def mozjpeg_encode(
 ):
     """Return JPEG encoded image.
 
-    If the encoded image does not fit into a provided `out` buffer, a new
-    bytes object is returned and the content of `out` is undefined.
+    If the encoded image does not fit into a provided ``out`` buffer, a new
+    bytes object is returned and the content of ``out`` is undefined.
+
+    Parameters:
+        data:
+            Image to encode.
+        level:
+            Quality of lossy compression in range 0 to 100.
+            Defaults to ``95``.
+        colorspace:
+            Color space of ``data``.
+            By default, derived from the data shape.
+        outcolorspace:
+            Color space of encoded JPEG components.
+            By default, derived from the input colorspace.
+        subsampling:
+            Chroma subsampling.
+            By default, libjpeg default is used.
+        optimize:
+            Optimize entropy coding.
+        smoothing:
+            Smoothing factor in range 0 to 100.
+            Disabled by default.
+        notrellis:
+            Disable trellis quantization.
+        quanttable:
+            Quantization table index from 0 to 5.
+        progressive:
+            Encode as progressive JPEG.
+            Defaults to ``True``.
+        iccprofile:
+            ICC color profile to embed in JPEG.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Invalid data shape or dtype, colorspace, subsampling,
+            or iccprofile, or output is too small.
+        MozjpegError:
+            Encoding failed.
 
     """
     cdef:
@@ -123,8 +183,8 @@ def mozjpeg_encode(
         J_COLOR_SPACE in_color_space = JCS_UNKNOWN
         J_COLOR_SPACE jpeg_color_space = JCS_UNKNOWN
         unsigned long outsize = 0
-        unsigned char* outbuffer = NULL
-        unsigned char* dstbuffer = NULL
+        unsigned char *outbuffer = NULL
+        unsigned char *dstbuffer = NULL
         char[200] msg  # JMSG_LENGTH_MAX
         int h_samp_factor = 0
         int v_samp_factor = 0
@@ -151,20 +211,25 @@ def mozjpeg_encode(
         &layout,
     )
 
-    if not (
-        layout.height > 0
-        and src.strides[src.ndim - 1] == src.itemsize
-        and (src.ndim == 2 or src.strides[1] == layout.samples * src.itemsize)
-    ):
-        raise ValueError('invalid data shape, strides, or dtype')
+    if layout.height <= 0:
+        raise ValueError('invalid data shape or dtype')
 
-    rowstride = src.strides[0]
+    if not (
+        src.strides[src.ndim - 1] == src.itemsize
+        and (
+            src.ndim == 2
+            or src.strides[src.ndim - 2] == layout.samples * src.itemsize
+        )
+    ):
+        src = numpy.ascontiguousarray(src)
+
+    rowstride = src.strides[0 if src.ndim == 2 else src.ndim - 3]
 
     if colorspace is not None:
         in_color_space = _jcs_colorspace(colorspace, True)
         if not (
             _JCS_COLORSPACE_SAMPLES[in_color_space]
-            & (1 << <int> layout.samples)
+            & (1 << <int>layout.samples)
         ):
             raise ValueError('invalid data shape')
     elif layout.samples == 1:
@@ -218,9 +283,9 @@ def mozjpeg_encode(
 
     if iccprofile is not None:
         icc_ = iccprofile
-        if <size_t> icc_.shape[0] > UINT32_MAX:
+        if <size_t>icc_.shape[0] > UINT32_MAX:
             raise ValueError('iccprofile too large')
-        iccsize = <unsigned int> icc_.shape[0]
+        iccsize = <unsigned int>icc_.shape[0]
 
     out, dstsize, outgiven, outtype = _parse_output(out)
 
@@ -230,8 +295,8 @@ def mozjpeg_encode(
     if out is not None:
         dst = out
         dstsize = dst.shape[0]
-        outsize = <unsigned long> dst.nbytes  # validates overflow
-        outbuffer = <unsigned char*> dst._data
+        outsize = <unsigned long>dst.nbytes  # validates overflow
+        outbuffer = <unsigned char*>dst._data
         dstbuffer = outbuffer
 
     with nogil:
@@ -243,7 +308,7 @@ def mozjpeg_encode(
         if setjmp(err.setjmp_buffer):
             # msg = err.pub.jpeg_message_table[err.pub.msg_code]
             msg[0] = b'\x00'
-            err.pub.format_message(<jpeg_common_struct*> &cinfo, &msg[0])
+            err.pub.format_message(<jpeg_common_struct*>&cinfo, &msg[0])
             if cinfo.dest != NULL:
                 # set outbuffer to the buffer currently used by jpeg_mem_dest
                 cinfo.dest.term_destination(&cinfo)
@@ -254,9 +319,9 @@ def mozjpeg_encode(
 
         jpeg_create_compress(&cinfo)
 
-        cinfo.image_height = <JDIMENSION> layout.height
-        cinfo.image_width = <JDIMENSION> layout.width
-        cinfo.input_components = <int> layout.samples
+        cinfo.image_height = <JDIMENSION>layout.height
+        cinfo.image_width = <JDIMENSION>layout.width
+        cinfo.input_components = <int>layout.samples
 
         if in_color_space != JCS_UNKNOWN:
             cinfo.in_color_space = in_color_space
@@ -278,7 +343,7 @@ def mozjpeg_encode(
         if smoothing_factor >= 0:
             cinfo.smoothing_factor = smoothing_factor
         if optimize_coding >= 0:
-            cinfo.optimize_coding = <boolean> optimize_coding
+            cinfo.optimize_coding = <boolean>optimize_coding
         if h_samp_factor != 0:
             cinfo.comp_info[0].h_samp_factor = h_samp_factor
             cinfo.comp_info[0].v_samp_factor = v_samp_factor
@@ -298,26 +363,24 @@ def mozjpeg_encode(
         jpeg_start_compress(&cinfo, 1)
 
         if iccsize > 0:
-            jpeg_write_icc_profile(
-                &cinfo, <const JOCTET*> icc_._data, iccsize
-            )
+            jpeg_write_icc_profile(&cinfo, <const JOCTET*>icc_._data, iccsize)
 
         while cinfo.next_scanline < cinfo.image_height:
-            rowpointer8 = <JSAMPROW> (
-                <char*> src.data + cinfo.next_scanline * rowstride
+            rowpointer8 = <JSAMPROW>(
+                <char*>src.data + cinfo.next_scanline * rowstride
             )
             jpeg_write_scanlines(&cinfo, &rowpointer8, 1)
 
         jpeg_finish_compress(&cinfo)
         jpeg_destroy_compress(&cinfo)
 
-    if out is None or outbuffer != <unsigned char*> dst._data:
+    if out is None or outbuffer != <unsigned char*>dst._data:
         # outbuffer was allocated in jpeg_mem_dest
         try:
             if out is not None and not outgiven:
                 raise ValueError(f'output too small {dstsize} < {outsize}')
             out = _create_output(
-                outtype, <ssize_t> outsize, <const char*> outbuffer
+                outtype, <ssize_t>outsize, <const char*>outbuffer
             )
         finally:
             free(outbuffer)
@@ -332,14 +395,14 @@ ctypedef struct my_error_mgr:
     jmp_buf setjmp_buffer
 
 
-cdef void my_error_exit(jpeg_common_struct* cinfo) noexcept nogil:
+cdef void my_error_exit(jpeg_common_struct *cinfo) noexcept nogil:
     cdef:
-        my_error_mgr* error = <my_error_mgr*> deref(cinfo).err
+        my_error_mgr *error = <my_error_mgr*>deref(cinfo).err
 
     longjmp(deref(error).setjmp_buffer, 1)
 
 
-cdef void my_output_message(jpeg_common_struct* cinfo) noexcept nogil:
+cdef void my_output_message(jpeg_common_struct *cinfo) noexcept nogil:
     pass
 
 
