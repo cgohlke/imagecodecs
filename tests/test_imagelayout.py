@@ -1,6 +1,6 @@
 # imagecodecs/tests/test_image_layout.py
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -29,6 +29,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """Unittests for the imagecodecs._shared.image_layout function."""
 
 from __future__ import annotations
@@ -43,6 +47,8 @@ if TYPE_CHECKING:
     from numpy.typing import DTypeLike
 
 pytest.importorskip('imagecodecs._shared')
+
+from _helpers import parametrize
 
 from imagecodecs._shared import (
     IC,
@@ -240,7 +246,7 @@ def test_image_layout_3d_ambiguous_no_frames_cap() -> None:
     assert r.frames == 1
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('shape', 'extracount', 'extratype'),
     [
         ((48, 64, 2), 1, ExtraSample.UNASSALPHA),
@@ -383,7 +389,7 @@ def test_image_layout_volumetric_ndim_too_small() -> None:
         image_layout((48, 64), numpy.uint8, volumetric=True)
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('dtype', 'expected_sf'),
     [
         (numpy.uint8, SampleFormat.UINT),
@@ -407,7 +413,7 @@ def test_image_layout_sampleformat(
     assert r.sampleformat == expected_sf
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('dtype', 'expected_isz'),
     [
         (numpy.uint8, 1),
@@ -471,7 +477,7 @@ def test_image_layout_bps_no_caps() -> None:
     assert r.bitspersample == 12
 
 
-@pytest.mark.parametrize('bps', [0, -1, -8, 17, 32])
+@parametrize('bps', [0, -1, -8, 17, 32])
 def test_image_layout_bps_out_of_range(bps: int) -> None:
     """Test bitspersample outside 1..itemsize*8 raises."""
     with pytest.raises(ValueError, match='out of range'):
@@ -487,7 +493,7 @@ def test_image_layout_bps_dtype_mismatch() -> None:
         image_layout((64, 64), dtype=numpy.uint32, bitspersample=16)
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('name', 'expected'),
     [
         ('gray', Photometric.GRAY),
@@ -508,7 +514,7 @@ def test_image_layout_photometric_string(
     assert r.photometric == expected
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('name', 'expected'),
     [
         ('cmyk', Photometric.CMYK),
@@ -537,14 +543,14 @@ def test_image_layout_photometric_invalid() -> None:
         image_layout((64, 64, 3), numpy.uint8, photometric='INVALID')
 
 
-@pytest.mark.parametrize('val', [True, 'SEPARATE', 'separate'])
+@parametrize('val', [True, 'SEPARATE', 'separate'])
 def test_image_layout_planar_true_strings(*, val: str | bool) -> None:
     """Test planar=True from boolean or 'SEPARATE' string."""
     r = image_layout((3, 48, 64), numpy.uint8, planar=val)
     assert r.planar is True
 
 
-@pytest.mark.parametrize('val', [False, 'CONTIG', 'contig'])
+@parametrize('val', [False, 'CONTIG', 'contig'])
 def test_image_layout_planar_false_strings(*, val: str | bool) -> None:
     """Test planar=False from boolean or 'CONTIG' string."""
     r = image_layout((48, 64, 3), numpy.uint8, planar=val)
@@ -557,7 +563,7 @@ def test_image_layout_planar_invalid() -> None:
         image_layout((3, 48, 64), numpy.uint8, planar='INVALID')
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('val', 'expected'),
     [
         ('associated', ExtraSample.ASSOCALPHA),
