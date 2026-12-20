@@ -45,12 +45,13 @@ Modifications applied by Christoph Gohlke:
 - Validate SOF3, DHT, and restart markers, image dimensions, buffer sizes.
 - Validate encoder input and build Huffman table from delinearized values.
 - Support point transform.
+- Read markers as libjpeg: SOI first, skip fill bytes and garbage.
+- Refuse frames other than SOF3, duplicate SOF and SOI, and early EOI.
 
 */
 
 #include <limits.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -109,16 +110,24 @@ find(
     ljp *self)
 {
     int ix = self->ix;
-    uint8_t *data = self->data;
-    while (ix < (self->datalen - 1) && data[ix] != 0xFF) {
-        ix += 1;
+    const uint8_t *data = self->data;
+    while (1) {
+        while (ix < self->datalen && data[ix] != 0xFF) {
+            ix++;
+        }
+        while (ix < self->datalen && data[ix] == 0xFF) {
+            ix++;
+        }
+        if (ix >= self->datalen) {
+            return -1;
+        }
+        if (data[ix] != 0x00) {
+            break;
+        }
+        ix++;  // FF 00 is garbage, not a marker
     }
-    ix += 2;
-    if (ix >= self->datalen) {
-        return -1;
-    }
-    self->ix = ix;
-    return data[ix - 1];
+    self->ix = ix + 1;
+    return data[ix];
 }
 
 // swap endian
@@ -192,6 +201,7 @@ parseHuff(
         rv++;
     }
     self->num_huff_idx++;
+    self->ix += hufflen;
 
     return LJ92_ERROR_NONE;
 }
@@ -324,7 +334,7 @@ nextdiff(
     int component_idx,
     int *errcode)
 {
-    if (component_idx >= self->num_huff_idx) {
+    if (component_idx < 0 || component_idx >= self->num_huff_idx) {
         if (errcode) {
             (*errcode) = LJ92_ERROR_CORRUPT;
         }
@@ -750,13 +760,34 @@ parseImage(
     ljp *self)
 {
     int ret = LJ92_ERROR_NONE;
+    int have_sof = 0;
     while (1) {
         int nextMarker = find(self);
         if (nextMarker == 0xc4) {
             ret = parseHuff(self);
         }
         else if (nextMarker == 0xc3) {
+            if (have_sof) {
+                ret = LJ92_ERROR_CORRUPT;
+                break;
+            }
+            have_sof = 1;
             ret = parseSof3(self);
+        }
+        else if (
+            nextMarker >= 0xc0 && nextMarker <= 0xcf &&
+            nextMarker != 0xc8 && nextMarker != 0xcc)
+        {
+            ret = LJ92_ERROR_UNSUPPORTED;
+            break;
+        }
+        else if (nextMarker == 0x01 || (nextMarker & 0xf8) == 0xd0) {
+            // TEM and RSTn have no length
+            continue;
+        }
+        else if (nextMarker == 0xd8) {
+            ret = LJ92_ERROR_CORRUPT;
+            break;
         }
         else if (nextMarker == 0xdd) {
             ret = parseRestart(self);
@@ -766,7 +797,8 @@ parseImage(
             ret = parseBlock(self);
         }
         else if (nextMarker == 0xd9) {
-            // End of image
+            // End of Image before scan
+            ret = LJ92_ERROR_CORRUPT;
             break;
         }
         else if (nextMarker == 0xda) {
@@ -792,10 +824,11 @@ static int
 findSoI(
     ljp *self)
 {
-    if (find(self) == 0xd8) {
-        return parseImage(self);
+    if (self->datalen < 2 || self->data[0] != 0xFF || self->data[1] != 0xD8) {
+        return LJ92_ERROR_CORRUPT;
     }
-    return LJ92_ERROR_CORRUPT;
+    self->ix = 2;
+    return parseImage(self);
 }
 
 static void
