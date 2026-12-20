@@ -1,6 +1,6 @@
 # imagecodecs/_imagecodecs.py
 
-# Copyright (c) 2008-2026, Christoph Gohlke
+# Copyright (c) 2008-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -28,6 +28,10 @@
 # CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
+
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
 """Python implementations of image codecs.
 
@@ -344,7 +348,7 @@ def delta_encode(
         raise NotImplementedError(msg)
 
     if not isinstance(data, numpy.ndarray):
-        data = numpy.frombuffer(data, dtype='u1')
+        data = numpy.frombuffer(data, dtype=numpy.uint8)
         diff = numpy.diff(data, axis=0)
         return numpy.insert(diff, 0, data[0]).tobytes()
 
@@ -385,8 +389,8 @@ def delta_decode(
     if not isinstance(out, numpy.ndarray) or not out.flags.writeable:
         out = None
     if not isinstance(data, numpy.ndarray):
-        data = numpy.frombuffer(data, dtype='u1')
-        return numpy.cumsum(data, axis=0, dtype='u1', out=out).tobytes()
+        data = numpy.frombuffer(data, numpy.uint8)
+        return numpy.cumsum(data, axis=0, dtype=numpy.uint8, out=out).tobytes()
     out = numpy.cumsum(data, axis=axis, dtype=data.dtype, out=out)
     if data.dtype.isnative:
         return out
@@ -408,7 +412,7 @@ def xor_encode(
 
     """
     if not isinstance(data, numpy.ndarray):
-        data = numpy.frombuffer(data, dtype='u1')
+        data = numpy.frombuffer(data, dtype=numpy.uint8)
         xor = numpy.bitwise_xor(data[1:], data[:-1])
         return numpy.insert(xor, 0, data[0]).tobytes()
 
@@ -465,7 +469,7 @@ def floatpred_decode(
     dist: int = 1,
     out: NDArray[Any] | None = None,
 ) -> NDArray[Any]:
-    """Decode floating point horizontal differencing.
+    """Decode Floating Point horizontal differencing.
 
     The TIFF predictor type 3 reorders the bytes of the image values and
     applies horizontal byte differencing to improve compression of floating
@@ -473,7 +477,8 @@ def floatpred_decode(
 
     Parameters:
         data:
-            The image to be decoded. The dtype must be a floating point.
+            Data to be decoded.
+            The dtype must be a floating point.
             The shape must include the number of contiguous samples per pixel
             even if 1.
 
@@ -496,8 +501,8 @@ def floatpred_decode(
         sys.byteorder == 'little' and data.dtype.byteorder == '='
     )
     # undo horizontal byte differencing
-    data = data.view('uint8').reshape((*shape[:-2], -1, *shape[-1:]))
-    numpy.cumsum(data, axis=-2, dtype='uint8', out=data)
+    data = data.view(numpy.uint8).reshape((*shape[:-2], -1, *shape[-1:]))
+    numpy.cumsum(data, axis=-2, dtype=numpy.uint8, out=data)
     # reorder bytes
     if littleendian:
         data = data.reshape((*shape[:-2], -1, *shape[-2:]))
@@ -529,24 +534,26 @@ def bitorder_decode(
     out: NDArray[Any] | BytesOut | None = None,
     _bitorder: list[Any] = [],
 ) -> NDArray[Any] | BytesResult:
-    r"""Reverse bits in each byte of byte string or numpy array.
+    r"""Reverse bits in each byte of byte string or NumPy array.
 
     Decode data where pixels with lower column values are stored in the
     lower-order bits of the bytes (TIFF FillOrder is LSB2MSB).
 
     Parameters:
         data:
-            Data to be bit reversed. If byte string, a new bit-reversed byte
-            string is returned. Numpy arrays are bit-reversed in-place.
+            Data to be bit reversed.
+            If a byte string, a new bit-reversed byte string is returned.
+            NumPy arrays are returned as bit-reversed copies, or reversed
+            in-place if ``out`` is provided.
 
     Examples:
         >>> bitorder_decode(b'\x01\x64')
         b'\x80&'
-        >>> data = numpy.array([1, 666], dtype='uint16')
+        >>> data = numpy.array([1, 666], dtype=numpy.uint16)
         >>> bitorder_decode(data)
         array([  128, 16473], dtype=uint16)
         >>> data
-        array([  128, 16473], dtype=uint16)
+        array([  1, 666], dtype=uint16)
 
     """
     if not _bitorder:
@@ -565,15 +572,18 @@ def bitorder_decode(
             b'\x17\x97W\xd77\xb7w\xf7\x0f\x8fO\xcf/\xafo\xef\x1f\x9f_'
             b'\xdf?\xbf\x7f\xff'
         )
-        _bitorder.append(numpy.frombuffer(_bitorder[0], dtype='uint8'))
+        _bitorder.append(numpy.frombuffer(_bitorder[0], dtype=numpy.uint8))
     if not isinstance(data, numpy.ndarray):
         return bytes(data).translate(_bitorder[0])
+    if out is None:
+        data = data.copy()
     try:
-        view = data.view('uint8')
-        return numpy.take(_bitorder[1], view, out=view)
+        view = data.view(numpy.uint8)
+        numpy.take(_bitorder[1], view, out=view)
     except ValueError as exc:
         msg = 'slices of arrays not supported'
         raise NotImplementedError(msg) from exc
+    return data
 
 
 bitorder_encode = bitorder_decode
@@ -585,16 +595,17 @@ def packbits_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    r"""Decompress PackBits encoded byte string.
+    r"""Decode PackBits encoded byte string.
 
-    >>> packbits_decode(b'\x80\x80')  # NOP
-    b''
-    >>> packbits_decode(b'\x02123')
-    b'123'
-    >>> packbits_decode(
-    ...     b'\xfe\xaa\x02\x80\x00\x2a\xfd\xaa\x03\x80\x00\x2a\x22\xf7\xaa'
-    ... )[:-4]
-    b'\xaa\xaa\xaa\x80\x00*\xaa\xaa\xaa\xaa\x80\x00*"\xaa\xaa\xaa\xaa\xaa\xaa'
+    Examples:
+        >>> packbits_decode(b'\x80\x80')  # NOP
+        b''
+        >>> packbits_decode(b'\x02123')
+        b'123'
+        >>> packbits_decode(
+        ...     b'\xfe\xaa\x02\x80\x00\x2a\xfd\xaa\x03\x80\x00\x2a\x22\xf7\xaa'
+        ... )[:-5]
+        b'\xaa\xaa\xaa\x80\x00*\xaa\xaa\xaa\xaa\x80\x00*"\xaa\xaa\xaa\xaa\xaa'
 
     """
     encoded = bytes(encoded)
@@ -625,7 +636,7 @@ def lzw_decode(
     buffersize: int = 0,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    r"""Decompress LZW (Lempel-Ziv-Welch) encoded TIFF strip (byte string).
+    r"""Decode LZW (Lempel-Ziv-Welch) encoded TIFF strip (byte string).
 
     The strip must begin with a CLEAR code and end with an EOI code.
 
@@ -633,11 +644,12 @@ def lzw_decode(
     and is not compatible with old style LZW compressed files like
     quad-lzw.tif.
 
-    >>> lzw_decode(
-    ...     b'\x80\x1c\xcc\'\x91\x01\xa0\xc2m6\x99NB\x03\xc9\xbe\x0b'
-    ...     b'\x07\x84\xc2\xcd\xa68|"\x14 3\xc3\xa0\xd1c\x94\x02\x02'
-    ... )
-    b'say hammer yo hammer mc hammer go hammer'
+    Examples:
+        >>> lzw_decode(
+        ...     b'\x80\x1c\xcc\'\x91\x01\xa0\xc2m6\x99NB\x03\xc9\xbe\x0b'
+        ...     b'\x07\x84\xc2\xcd\xa68|"\x14 3\xc3\xa0\xd1c\x94\x02\x02'
+        ... )
+        b'say hammer yo hammer mc hammer go hammer'
 
     """
     encoded = bytes(encoded)
@@ -726,19 +738,19 @@ def packints_decode(
     runlen: int = 0,
     out: NDArray[Any] | None = None,
 ) -> NDArray[Any]:
-    """Decompress byte string to array of integers of any bit size <= 32.
+    """Decode byte string to array of integers of any bit size <= 32.
 
     This Python implementation is slow and only handles itemsizes 1, 2, 4, 8,
     16, 32, and 64.
 
     Parameters:
-        data : byte str
+        data:
             Data to decompress.
-        dtype : numpy.dtype or str
-            A numpy boolean or integer type.
-        bitspersample : int
+        dtype:
+            A NumPy boolean or integer type.
+        bitspersample:
             Number of bits per integer.
-        runlen : int
+        runlen:
             Number of consecutive integers, after which to start at next byte.
 
     Examples:
@@ -809,7 +821,7 @@ def bitshuffle_encode(
     blocksize: int = 0,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> NDArray[Any] | BytesResult:
-    """Bitshuffle."""
+    """Encode bitshuffle."""
     if isinstance(data, numpy.ndarray):
         return bitshuffle.bitshuffle(data, blocksize)
     if itemsize is None:
@@ -828,7 +840,7 @@ def bitshuffle_decode(
     blocksize: int = 0,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> NDArray[Any] | BytesResult:
-    """Bitunshuffle."""
+    """Decode bitshuffle."""
     if isinstance(data, numpy.ndarray):
         return bitshuffle.bitunshuffle(data, blocksize)
     if itemsize is None:
@@ -845,7 +857,7 @@ def zlib_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress Zlib."""
+    """Encode Zlib."""
     return zlib.compress(data, 6 if level is None else level)
 
 
@@ -855,7 +867,7 @@ def zlib_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress Zlib."""
+    """Decode Zlib."""
     return zlib.decompress(data)
 
 
@@ -867,7 +879,7 @@ def deflate_encode(
     raw: bool = False,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress Deflate/Zlib."""
+    """Encode Deflate/Zlib."""
     if raw:
         raise NotImplementedError
     return zlib.compress(data, 6 if level is None else level)
@@ -880,7 +892,7 @@ def deflate_decode(
     raw: bool = False,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress deflate/Zlib."""
+    """Decode Deflate/Zlib."""
     if raw:
         raise NotImplementedError
     return zlib.decompress(data)
@@ -893,7 +905,7 @@ def gzip_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress GZIP."""
+    """Encode GZIP."""
     level = 6 if level is None else level
     return gzip.compress(data, level)  # type: ignore[arg-type]
 
@@ -904,7 +916,7 @@ def gzip_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress GZIP."""
+    """Decode GZIP."""
     return gzip.decompress(data)
 
 
@@ -915,7 +927,7 @@ def bz2_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress BZ2."""
+    """Encode BZ2."""
     return bz2.compress(data, 9 if level is None else level)
 
 
@@ -925,7 +937,7 @@ def bz2_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress BZ2."""
+    """Decode BZ2."""
     return bz2.decompress(data)
 
 
@@ -942,7 +954,7 @@ def blosc_encode(
     shuffle: int | None = None,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress Blosc."""
+    """Encode Blosc."""
     if shuffle is None:
         shuffle = blosc.SHUFFLE
     if level is None:
@@ -963,7 +975,7 @@ def blosc_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress Blosc."""
+    """Decode Blosc."""
     return blosc.decompress(data)
 
 
@@ -974,7 +986,7 @@ def lzma_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress LZMA."""
+    """Encode LZMA."""
     return lzma.compress(data)
 
 
@@ -984,7 +996,7 @@ def lzma_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress LZMA."""
+    """Decode LZMA."""
     return lzma.decompress(data)
 
 
@@ -996,7 +1008,7 @@ def zstd_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress ZStandard."""
+    """Encode ZStandard."""
     return zstd.compress(data, level)
 
 
@@ -1007,7 +1019,7 @@ def zstd_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress ZStandard."""
+    """Decode ZStandard."""
     return zstd.decompress(data)
 
 
@@ -1021,7 +1033,7 @@ def brotli_encode(
     lgwin: int | None = 22,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress Brotli."""
+    """Encode Brotli."""
     return brotli.compress(
         data,
         quality=11 if level is None else level,
@@ -1037,7 +1049,7 @@ def brotli_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress Brotli."""
+    """Decode Brotli."""
     return brotli.decompress(data)
 
 
@@ -1049,7 +1061,7 @@ def snappy_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress Snappy."""
+    """Encode Snappy."""
     return snappy.compress(data)
 
 
@@ -1060,7 +1072,7 @@ def snappy_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress Snappy."""
+    """Decode Snappy."""
     return snappy.decompress(data)
 
 
@@ -1072,7 +1084,7 @@ def zopfli_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress Zopfli."""
+    """Encode Zopfli."""
     c = zopfli.ZopfliCompressor(zopfli.ZOPFLI_FORMAT_ZLIB)
     return c.compress(data) + c.flush()
 
@@ -1084,7 +1096,7 @@ def zopfli_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress Zopfli."""
+    """Decode Zopfli."""
     d = zopfli.ZopfliDecompressor(zopfli.ZOPFLI_FORMAT_ZLIB)
     return d.decompress(data) + d.flush()
 
@@ -1098,7 +1110,7 @@ def lzf_encode(
     header: bool = False,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress LZF."""
+    """Encode LZF."""
     return lzf.compress(data)
 
 
@@ -1110,7 +1122,7 @@ def lzf_decode(
     header: bool = False,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress LZF."""
+    """Decode LZF."""
     return lzf.decompress(data)
 
 
@@ -1122,7 +1134,7 @@ def lzfse_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress LZFSE."""
+    """Encode LZFSE."""
     return lzfse.compress(data)
 
 
@@ -1133,7 +1145,7 @@ def lzfse_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress LZFSE."""
+    """Decode LZFSE."""
     return lzfse.decompress(data)
 
 
@@ -1145,7 +1157,7 @@ def lzham_encode(
     *,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress LZHAM."""
+    """Encode LZHAM."""
     return lzham.compress(data)
 
 
@@ -1156,7 +1168,7 @@ def lzham_decode(
     *,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress LZHAM."""
+    """Decode LZHAM."""
     return lzham.decompress(data)
 
 
@@ -1171,7 +1183,7 @@ def zfp_encode(
     header: bool = True,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress ZFP."""
+    """Encode ZFP."""
     del execution
     kwargs: dict[str, Any] = {'write_header': header}
     match mode:
@@ -1198,7 +1210,7 @@ def zfp_decode(
     dtype: DTypeLike | None = None,
     out: NDArray[Any] | None = None,
 ) -> NDArray[Any]:
-    """Decompress ZFP."""
+    """Decode ZFP."""
     return zfp.decompress_numpy(data)
 
 
@@ -1211,7 +1223,7 @@ def bitshuffle_lz4_encode(
     blocksize: int = 0,
     out: BytesOut | None = None,
 ) -> NDArray[Any]:
-    """Compress LZ4 with Bitshuffle."""
+    """Encode LZ4 with Bitshuffle."""
     return bitshuffle.compress_lz4(data, blocksize)
 
 
@@ -1225,7 +1237,7 @@ def bitshuffle_lz4_decode(
     blocksize: int = 0,
     out: NDArray[Any] | None = None,
 ) -> NDArray[Any]:
-    """Decompress LZ4 with Bitshuffle."""
+    """Decode LZ4 with Bitshuffle."""
     return bitshuffle.decompress_lz4(data, shape, dtype, blocksize)
 
 
@@ -1238,7 +1250,7 @@ def lz4_encode(
     header: bool = False,
     out: BytesOut | None = None,
 ) -> BytesResult:
-    """Compress LZ4."""
+    """Encode LZ4."""
     return lz4.block.compress(data, store_size=header)
 
 
@@ -1250,7 +1262,7 @@ def lz4_decode(
     header: bool = False,
     out: NDArray[Any] | BytesOut | None = None,
 ) -> BytesResult:
-    """Decompress LZ4."""
+    """Decode LZ4."""
     if header:
         return lz4.block.decompress(data)
     if isinstance(out, int | numpy.integer):
