@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""JPEGLI (improved JPEG encoder and decoder) codec for imagecodecs."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""JPEGLI codec for imagecodecs."""
 
 include '_shared.pxi'
 
@@ -45,7 +49,19 @@ from libc.setjmp cimport jmp_buf, longjmp, setjmp
 
 
 class JPEGLI:
-    """JPEGLI codec constants."""
+    """JPEGLI array-bytes codec for lossy JPEG images.
+
+    JPEGLI uses adaptive quantization and higher internal precision to produce
+    smaller files at the same perceived quality.
+    The output is compatible with other JPEG decoders.
+
+    Implemented using the `jpegli`_ library.
+
+    Specified in ITU-T T.81 and ISO/IEC 10918-1.
+
+    See also :py:class:`JPEG` and :py:class:`MOZJPEG`.
+
+    """
 
     available = True
 
@@ -71,11 +87,11 @@ class JPEGLI:
 
 
 class JpegliError(RuntimeError):
-    """JPEGLI codec exceptions."""
+    """JPEGLI codec exception."""
 
 
 def jpegli_version():
-    """Return jpegli library version string."""
+    """Return jpegli library version."""
     # jpegli does not define a version macro
     return 'jpegli 0.12.0/{:.1f}'.format(JPEG_LIB_VERSION / 10.0)
 
@@ -104,32 +120,34 @@ def jpegli_encode(
 ):
     """Return JPEG encoded image.
 
-    Data type of `data` must be uint8, uint16, or float32 in range [0, 1].
-    The encoded image is always 8-bit JPEG. Full-range uint16 or float32
-    data avoid rounding to 8-bit before the floating-point DCT.
-
     Parameters:
         data:
             Image to encode.
         level:
-            Quality in range [0, 100]. Defaults to 90.
+            Quality in range [0, 100].
+            Defaults to ``90``.
         distance:
-            Butteraugli distance. Overrides `level` if specified.
+            Butteraugli distance.
+            Overrides ``level`` if specified.
         colorspace:
-            Color space of `data`.
+            Color space of ``data``.
         outcolorspace:
             Color space of JPEG image.
         subsampling:
-            Chroma subsampling: '444', '422', '420', '411', or '440'.
+            Chroma subsampling.
+            For example, ``'444'``, ``'422'``, ``'420'``, ``'411'``,
+            or ``'440'``.
         optimize:
             Optimize entropy encoding.
         smoothing:
             Input smoothing factor in range [0, 100].
         progressive:
-            Progressive level. True is 2, False is 0 (sequential).
-            Defaults to 0.
+            Progressive level.
+            ``True`` is 2, ``False`` is 0 (sequential).
+            Defaults to ``0``.
         adaptive:
-            Use adaptive quantization. Defaults to True.
+            Use adaptive quantization.
+            Defaults to ``True``.
         standardtables:
             Use standard quantization tables from Annex K of JPEG standard.
         iccprofile:
@@ -137,8 +155,24 @@ def jpegli_encode(
         out:
             Optional output buffer.
 
-    If the encoded image does not fit into a provided `out` buffer, a new
-    bytes object is returned and the content of `out` is undefined.
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data shape or dtype, ``subsampling``, ``progressive``, or ICC
+            profile is invalid, or the output size is too small.
+        JpegliError:
+            Encoding failed.
+
+    Notes:
+        Data type of ``data`` must be uint8, uint16, or float32
+        in range [0, 1].
+        The encoded image is always 8-bit JPEG.
+        Full-range uint16 or float32 data avoid rounding to 8-bit before
+        the floating-point DCT.
+        If the encoded image does not fit into a provided ``out`` buffer, a
+        new bytes object is returned and the content of ``out`` is undefined.
 
     """
     cdef:
@@ -158,8 +192,8 @@ def jpegli_encode(
         JpegliDataType data_type
         JpegliEndianness endianness = JPEGLI_NATIVE_ENDIAN
         unsigned long outsize = 0
-        unsigned char* outbuffer = NULL
-        unsigned char* dstbuffer = NULL
+        unsigned char *outbuffer = NULL
+        unsigned char *dstbuffer = NULL
         char[200] msg  # JMSG_LENGTH_MAX
         int h_samp_factor = 0
         int v_samp_factor = 0
@@ -208,20 +242,25 @@ def jpegli_encode(
     if src.dtype.byteorder == '>':
         endianness = JPEGLI_BIG_ENDIAN
 
-    if not (
-        layout.height > 0
-        and src.strides[src.ndim - 1] == src.itemsize
-        and (src.ndim == 2 or src.strides[1] == layout.samples * src.itemsize)
-    ):
-        raise ValueError('invalid data shape, strides, or dtype')
+    if layout.height <= 0:
+        raise ValueError('invalid data shape or dtype')
 
-    rowstride = src.strides[0]
+    if not (
+        src.strides[src.ndim - 1] == src.itemsize
+        and (
+            src.ndim == 2
+            or src.strides[src.ndim - 2] == layout.samples * src.itemsize
+        )
+    ):
+        src = numpy.ascontiguousarray(src)
+
+    rowstride = src.strides[0 if src.ndim == 2 else src.ndim - 3]
 
     if colorspace is not None:
         in_color_space = _jcs_colorspace(colorspace, True)
         if not (
             _JCS_COLORSPACE_SAMPLES[in_color_space]
-            & (1 << <int> layout.samples)
+            & (1 << <int>layout.samples)
         ):
             raise ValueError('invalid data shape')
     elif layout.samples == 1:
@@ -278,9 +317,9 @@ def jpegli_encode(
 
     if iccprofile is not None:
         icc_ = iccprofile
-        if <size_t> icc_.shape[0] > UINT32_MAX:
+        if <size_t>icc_.shape[0] > UINT32_MAX:
             raise ValueError('iccprofile too large')
-        iccsize = <unsigned int> icc_.shape[0]
+        iccsize = <unsigned int>icc_.shape[0]
 
     out, dstsize, outgiven, outtype = _parse_output(out)
 
@@ -290,8 +329,8 @@ def jpegli_encode(
     if out is not None:
         dst = out
         dstsize = dst.shape[0]
-        outsize = <unsigned long> dst.nbytes  # validates overflow
-        outbuffer = <unsigned char*> dst._data
+        outsize = <unsigned long>dst.nbytes  # validates overflow
+        outbuffer = <unsigned char*>dst._data
         dstbuffer = outbuffer
 
     with nogil:
@@ -302,7 +341,7 @@ def jpegli_encode(
 
         if setjmp(err.setjmp_buffer):
             msg[0] = b'\x00'
-            err.pub.format_message(<jpeg_common_struct*> &cinfo, &msg[0])
+            err.pub.format_message(<jpeg_common_struct*>&cinfo, &msg[0])
             if cinfo.dest != NULL:
                 # set outbuffer to the buffer currently used by jpegli_mem_dest
                 cinfo.dest.term_destination(&cinfo)
@@ -313,9 +352,9 @@ def jpegli_encode(
 
         jpegli_create_compress(&cinfo)
 
-        cinfo.image_height = <JDIMENSION> layout.height
-        cinfo.image_width = <JDIMENSION> layout.width
-        cinfo.input_components = <int> layout.samples
+        cinfo.image_height = <JDIMENSION>layout.height
+        cinfo.image_width = <JDIMENSION>layout.width
+        cinfo.input_components = <int>layout.samples
 
         if in_color_space != JCS_UNKNOWN:
             cinfo.in_color_space = in_color_space
@@ -336,12 +375,12 @@ def jpegli_encode(
         if smoothing_factor >= 0:
             cinfo.smoothing_factor = smoothing_factor
         if optimize_coding >= 0:
-            cinfo.optimize_coding = <boolean> optimize_coding
+            cinfo.optimize_coding = <boolean>optimize_coding
         if progressive_level >= 0:
             jpegli_set_progressive_level(&cinfo, progressive_level)
         if adaptive_quantization >= 0:
             jpegli_enable_adaptive_quantization(
-                &cinfo, <boolean> adaptive_quantization
+                &cinfo, <boolean>adaptive_quantization
             )
         if h_samp_factor != 0:
             cinfo.comp_info[0].h_samp_factor = h_samp_factor
@@ -358,25 +397,25 @@ def jpegli_encode(
 
         if iccsize > 0:
             jpegli_write_icc_profile(
-                &cinfo, <const JOCTET*> icc_._data, iccsize
+                &cinfo, <const JOCTET*>icc_._data, iccsize
             )
 
         while cinfo.next_scanline < cinfo.image_height:
-            rowpointer = <JSAMPROW> (
-                <char*> src.data + cinfo.next_scanline * rowstride
+            rowpointer = <JSAMPROW>(
+                <char*>src.data + cinfo.next_scanline * rowstride
             )
             jpegli_write_scanlines(&cinfo, &rowpointer, 1)
 
         jpegli_finish_compress(&cinfo)
         jpegli_destroy_compress(&cinfo)
 
-    if out is None or outbuffer != <unsigned char*> dst._data:
+    if out is None or outbuffer != <unsigned char*>dst._data:
         # outbuffer was allocated in jpegli_mem_dest
         try:
             if out is not None and not outgiven:
                 raise ValueError(f'output too small {dstsize} < {outsize}')
             out = _create_output(
-                outtype, <ssize_t> outsize, <const char*> outbuffer
+                outtype, <ssize_t>outsize, <const char*>outbuffer
             )
         finally:
             free(outbuffer)
@@ -407,7 +446,7 @@ def jpegli_decode(
         tables:
             JPEG tables-only stream, for example, from TIFF JPEGTables tag.
         header:
-            JPEG header to prepend to `data`.
+            JPEG header to prepend to ``data``.
         colorspace:
             Color space of JPEG image.
         outcolorspace:
@@ -422,6 +461,16 @@ def jpegli_decode(
             uint16 and float32 retain more precision than 8-bit samples.
         out:
             Optional output array.
+
+    Returns:
+        Decoded image as uint8, uint16, or float32 array of
+        shape (height, width) or (height, width, samples).
+
+    Raises:
+        ValueError:
+            Parameters are invalid, or attempt to transform in-place.
+        JpegliError:
+            Decoding failed.
 
     """
     cdef:
@@ -450,12 +499,12 @@ def jpegli_decode(
         data = b''.join((header, data, b'\xff\xd9'))
 
     src = data
-    srcsize = <size_t> src.shape[0]
+    srcsize = <size_t>src.shape[0]
 
     if srcsize > ULONG_MAX:
         raise ValueError(f'{srcsize=} > {ULONG_MAX}')
 
-    dtype = numpy.dtype('uint8' if dtype is None else dtype)
+    dtype = numpy.dtype(numpy.uint8 if dtype is None else dtype)
     if dtype.kind == 'u' and dtype.itemsize == 1:
         data_type = JPEGLI_TYPE_UINT8
     elif dtype.kind == 'u' and dtype.itemsize == 2:
@@ -482,7 +531,7 @@ def jpegli_decode(
 
     if tables is not None:
         tables_ = tables
-        tablesize = <unsigned long> tables_.shape[0]
+        tablesize = <unsigned long>tables_.shape[0]
         if tables_.shape[0] > INT32_MAX:
             raise ValueError(f'table size > {INT32_MAX}')
 
@@ -500,7 +549,7 @@ def jpegli_decode(
         err.pub.output_message = my_output_message
         if setjmp(err.setjmp_buffer):
             msg[0] = b'\x00'
-            err.pub.format_message(<jpeg_common_struct*> &cinfo, &msg[0])
+            err.pub.format_message(<jpeg_common_struct*>&cinfo, &msg[0])
             jpegli_destroy_decompress(&cinfo)
             raise JpegliError(msg.decode())
 
@@ -508,12 +557,12 @@ def jpegli_decode(
 
         if tablesize > 0:
             jpegli_mem_src(
-                &cinfo, <const unsigned char*> tables_._data, tablesize
+                &cinfo, <const unsigned char*>tables_._data, tablesize
             )
             jpegli_read_header(&cinfo, 0)  # == JPEG_HEADER_TABLES_ONLY
 
         jpegli_mem_src(
-            &cinfo, <const unsigned char*> src._data, <unsigned long> srcsize
+            &cinfo, <const unsigned char*>src._data, <unsigned long>srcsize
         )
         jpegli_read_header(&cinfo, 1)
 
@@ -535,7 +584,7 @@ def jpegli_decode(
                 shape = (
                     cinfo.output_height,
                     cinfo.output_width,
-                    cinfo.output_components
+                    cinfo.output_components,
                 )
             else:
                 shape = cinfo.output_height, cinfo.output_width
@@ -547,7 +596,7 @@ def jpegli_decode(
             dst = out
             rowstride = dst.strides[0]
 
-        rowpointer = <JSAMPROW> dst.data
+        rowpointer = <JSAMPROW>dst.data
         while cinfo.output_scanline < cinfo.output_height:
             jpegli_read_scanlines(&cinfo, &rowpointer, 1)
             rowpointer += rowstride
@@ -577,44 +626,48 @@ def jpegli_transcode(
         data:
             JPEG-encoded input.
         optimize:
-            Enable optimized entropy coding when True.
+            Optimize entropy coding.
         progressive:
-            Progressive level. True is 2, False is 0 (sequential).
-            Defaults to 0.
+            Progressive level.
+            ``True`` is 2, ``False`` is 0 (sequential).
+            Defaults to ``0``.
         copy:
-            Markers to copy: 'all', 'comments', 'icc', or 'none'.
-            Defaults to 'all'.
+            Markers to copy:
+            ``'all'``, ``'comments'``, ``'icc'``, or ``'none'``.
+            Defaults to ``'all'``.
         restart:
-            Set restart interval in rows when greater than zero.
+            Restart interval in rows.
+            Only used if greater than zero.
         grayscale:
             Convert three-component YCbCr image to grayscale by
-            discarding chroma data. This changes image content.
+            discarding chroma data.
+            This changes image content.
         out:
             Optional output buffer.
 
     Returns:
-        Transcoded JPEG image as bytes or in `out`.
+        Transcoded JPEG image, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If `copy` is not a supported marker policy or input is too large.
+            ``copy`` is not a supported marker policy or input is too large.
         JpegliError:
-            If the input cannot be decoded or encoding fails.
+            The input cannot be decoded or encoding failed.
 
     """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         ssize_t dstsize
         my_error_mgr err
         jpeg_decompress_struct srcinfo
         jpeg_compress_struct dstinfo
         jpeg_saved_marker_ptr marker
-        jvirt_barray_ptr* src_coef_arrays = NULL
+        jvirt_barray_ptr *src_coef_arrays = NULL
         unsigned long outsize = 0
-        unsigned char* outbuffer = NULL
-        unsigned char* dstbuffer = NULL
+        unsigned char *outbuffer = NULL
+        unsigned char *dstbuffer = NULL
         char[200] msg  # JMSG_LENGTH_MAX
         int m, sv_quant_tbl_no
         int optimize_coding = (
@@ -656,8 +709,8 @@ def jpegli_transcode(
     if out is not None:
         dst = out
         dstsize = dst.shape[0]
-        outsize = <unsigned long> dst.nbytes
-        outbuffer = <unsigned char*> dst._data
+        outsize = <unsigned long>dst.nbytes
+        outbuffer = <unsigned char*>dst._data
         dstbuffer = outbuffer
 
     with nogil:
@@ -673,7 +726,7 @@ def jpegli_transcode(
 
         if setjmp(err.setjmp_buffer):
             msg[0] = b'\x00'
-            err.pub.format_message(<jpeg_common_struct*> &srcinfo, &msg[0])
+            err.pub.format_message(<jpeg_common_struct*>&srcinfo, &msg[0])
             if dstinfo.dest != NULL:
                 # set outbuffer to the buffer currently used by jpegli_mem_dest
                 dstinfo.dest.term_destination(&dstinfo)
@@ -698,7 +751,7 @@ def jpegli_transcode(
                 m += 1
 
         jpegli_mem_src(
-            &srcinfo, <const unsigned char*> src._data, <unsigned long> srcsize
+            &srcinfo, <const unsigned char*>src._data, <unsigned long>srcsize
         )
         jpegli_read_header(&srcinfo, 1)
 
@@ -718,7 +771,7 @@ def jpegli_transcode(
                 dstinfo.comp_info[0].h_samp_factor = 1
                 dstinfo.comp_info[0].v_samp_factor = 1
         if optimize_coding >= 0:
-            dstinfo.optimize_coding = <boolean> optimize_coding
+            dstinfo.optimize_coding = <boolean>optimize_coding
         if restart_rows > 0:
             dstinfo.restart_in_rows = restart_rows
         if progressive_level >= 0:
@@ -781,13 +834,13 @@ def jpegli_transcode(
         jpegli_finish_decompress(&srcinfo)
         jpegli_destroy_decompress(&srcinfo)
 
-    if out is None or outbuffer != <unsigned char*> dst._data:
+    if out is None or outbuffer != <unsigned char*>dst._data:
         # outbuffer was allocated by jpegli_mem_dest
         try:
             if out is not None and not outgiven:
                 raise ValueError(f'output too small {dstsize} < {outsize}')
             out = _create_output(
-                outtype, <ssize_t> outsize, <const char*> outbuffer
+                outtype, <ssize_t>outsize, <const char*>outbuffer
             )
         finally:
             free(outbuffer)
@@ -802,14 +855,14 @@ ctypedef struct my_error_mgr:
     jmp_buf setjmp_buffer
 
 
-cdef void my_error_exit(jpeg_common_struct* cinfo) noexcept nogil:
+cdef void my_error_exit(jpeg_common_struct *cinfo) noexcept nogil:
     cdef:
-        my_error_mgr* error = <my_error_mgr*> deref(cinfo).err
+        my_error_mgr *error = <my_error_mgr*>deref(cinfo).err
 
     longjmp(deref(error).setjmp_buffer, 1)
 
 
-cdef void my_output_message(jpeg_common_struct* cinfo) noexcept nogil:
+cdef void my_output_message(jpeg_common_struct *cinfo) noexcept nogil:
     pass
 
 
