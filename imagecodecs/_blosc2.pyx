@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""BLOSC2 codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""BLOSC2 and B2ND codecs for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -45,7 +49,18 @@ blosc2_init()
 
 
 class BLOSC2:
-    """BLOSC2 codec constants."""
+    """BLOSC2 bytes-bytes meta-compressor for typed binary data.
+
+    Blosc2 adds a pipeline of up to six filters, including shuffle,
+    bitshuffle, delta, and precision truncation, before compressing blocks
+    with BloscLZ, LZ4, LZ4HC, zlib, or Zstandard.
+    Compression is lossless unless the precision truncation filter is used.
+
+    Implemented using the `c-blosc2`_ library.
+
+    See also :py:class:`BLOSC` and :py:class:`B2ND`.
+
+    """
 
     available = True
 
@@ -72,6 +87,7 @@ class BLOSC2:
         LZ4HC = BLOSC_LZ4HC
         ZLIB = BLOSC_ZLIB
         ZSTD = BLOSC_ZSTD  # default
+        BLIZZ = BLOSC_BLIZZ
         # require b2nd metalayer, only supported by B2ND:
         # NDLZ = BLOSC_CODEC_NDLZ
         # ZFP_ACC = BLOSC_CODEC_ZFP_FIXED_ACCURACY
@@ -89,7 +105,7 @@ class BLOSC2:
 
 
 class Blosc2Error(RuntimeError):
-    """BLOSC2 codec exceptions."""
+    """BLOSC2 codec exception."""
 
     def __init__(self, func, err=None, ret=None):
         if err is not None:
@@ -102,7 +118,7 @@ class Blosc2Error(RuntimeError):
 
 
 def blosc2_version():
-    """Return C-Blosc2 library version string."""
+    """Return C-Blosc2 library version."""
     return 'c-blosc2 ' + BLOSC2_VERSION_STRING.decode()
 
 
@@ -125,7 +141,49 @@ def blosc2_encode(
     numthreads=None,
     out=None,
 ):
-    """Return BLOSC2 encoded data."""
+    """Return BLOSC2 encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from 0 (no compression) to 9 (maximum).
+            Defaults to ``1``.
+        codec:
+            Compression codec.
+        filters:
+            Filters applied before compression.
+        filters_meta:
+            Metadata for each filter in ``filters``.
+        splitmode:
+            Block split mode.
+            A false value disables splitting.
+        typesize:
+            Size in bytes of the elements to shuffle.
+            By default, use item size of ``data``, or 8 for byte data.
+        blocksize:
+            Size in bytes of the internal blocks.
+            ``0`` or ``None`` selects an automatic block size.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses the C-Blosc2 default.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        TypeError:
+            ``filters`` is not a sequence.
+        ValueError:
+            ``typesize`` or ``blocksize`` is invalid, a filter setting is out
+            of range, or the data is larger than 2 GB.
+        Blosc2Error:
+            Encoding failed.
+
+    """
     cdef:
         ssize_t itemsize
         const uint8_t[::1] src = _readable_input(data, out, &itemsize)
@@ -134,13 +192,13 @@ def blosc2_encode(
         ssize_t dstsize
         int32_t cblocksize = 0 if blocksize is None else blocksize
         int32_t ctypesize = (
-            <int32_t> itemsize if typesize is None else typesize
+            <int32_t>itemsize if typesize is None else typesize
         )
         uint8_t compcode = _enum_value(codec, BLOSC2.CODEC, BLOSC2.CODEC.ZSTD)
         int32_t csplitmode
         int16_t nthreads = _default_threads(numthreads)
         int clevel = _default_value(level, 1, 0, 9)
-        blosc2_context* context = NULL
+        blosc2_context *context = NULL
         blosc2_cparams cparams = BLOSC2_CPARAMS_DEFAULTS
         int ret
 
@@ -155,6 +213,12 @@ def blosc2_encode(
 
     if srcsize > INT32_MAX - BLOSC2_MAX_OVERHEAD:
         raise ValueError('data size larger than 2 GB')
+
+    if compcode == BLOSC_BLIZZ:
+        # blizz selects its own filters and requires unsplit blocks
+        filters = []
+        filters_meta = None
+        splitmode = False
 
     _set_filters(&cparams, filters, filters_meta, BLOSC2.FILTER, ctypesize)
 
@@ -192,10 +256,10 @@ def blosc2_encode(
 
         ret = blosc2_compress_ctx(
             context,
-            <const void*> src._data,
-            <int32_t> srcsize,
-            <void*> dst._data,
-            <int32_t> dstsize
+            <const void*>src._data,
+            <int32_t>srcsize,
+            <void*>dst._data,
+            <int32_t>dstsize,
         )
 
         blosc2_free_ctx(context)
@@ -214,7 +278,29 @@ def blosc2_decode(
     numthreads=None,
     out=None,
 ):
-    """Return decoded BLOSC2 data."""
+    """Return decoded BLOSC2 data.
+
+    Parameters:
+        data:
+            Data to decode.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses the C-Blosc2 default.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place,
+            or the data or output is larger than 2 GB.
+        Blosc2Error:
+            The header is invalid or decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -222,7 +308,7 @@ def blosc2_decode(
         ssize_t srcsize = src.shape[0]
         int32_t nbytes, cbytes, blocksize
         int16_t nthreads = _default_threads(numthreads)
-        blosc2_context* context = NULL
+        blosc2_context *context = NULL
         blosc2_dparams dparams = BLOSC2_DPARAMS_DEFAULTS
         int ret
 
@@ -240,14 +326,11 @@ def blosc2_decode(
     if out is None:
         if dstsize < 0:
             ret = blosc2_cbuffer_sizes(
-                <const void*> src._data,
-                &nbytes,
-                &cbytes,
-                &blocksize
+                <const void*>src._data, &nbytes, &cbytes, &blocksize
             )
             if ret < 0:
                 raise Blosc2Error('blosc2_cbuffer_sizes', ret)
-            dstsize = <ssize_t> nbytes
+            dstsize = <ssize_t>nbytes
         out = _create_output(outtype, dstsize)
 
     dst = _inplace_input(out) if outgiven else out
@@ -267,10 +350,10 @@ def blosc2_decode(
 
         ret = blosc2_decompress_ctx(
             context,
-            <const void*> src._data,
-            <int32_t> srcsize,
-            <void*> dst._data,
-            <int32_t> dstsize
+            <const void*>src._data,
+            <int32_t>srcsize,
+            <void*>dst._data,
+            <int32_t>dstsize,
         )
 
         blosc2_free_ctx(context)
@@ -283,7 +366,18 @@ def blosc2_decode(
 
 
 def blosc2_info(const uint8_t[::1] data not None, /):
-    """Return information about BLOSC2 encoded data."""
+    """Return information about BLOSC2 encoded data.
+
+    Parameters:
+        data:
+            Encoded data.
+
+    Returns:
+        Compressed data properties, including ``nbytes``, ``cbytes``,
+        ``blocksize``, ``typesize``, ``codec``, ``filters``,
+        and ``filters_meta``.
+
+    """
     cdef:
         ssize_t srcsize = data.shape[0]
         int32_t nbytes, cbytes, blocksize
@@ -295,7 +389,7 @@ def blosc2_info(const uint8_t[::1] data not None, /):
         raise ValueError('data too short for BLOSC2 header')
 
     ret = blosc2_cbuffer_sizes(
-        <const void*> &data[0], &nbytes, &cbytes, &blocksize
+        <const void*>&data[0], &nbytes, &cbytes, &blocksize
     )
     if ret < 0:
         raise Blosc2Error('blosc2_cbuffer_sizes', ret)
@@ -337,6 +431,8 @@ def blosc2_info(const uint8_t[::1] data not None, /):
         compcode = BLOSC_ZLIB
     elif compformat == BLOSC_ZSTD_FORMAT:
         compcode = BLOSC_ZSTD
+    elif compformat == BLOSC_BLIZZ_FORMAT:
+        compcode = BLOSC_BLIZZ
     elif compformat == BLOSC_UDCODEC_FORMAT:
         compcode = udcompcode
     else:
@@ -361,8 +457,20 @@ def blosc2_info(const uint8_t[::1] data not None, /):
 
 ##############################################################################
 
+
 class B2ND:
-    """B2ND codec constants."""
+    """B2ND lossless array-bytes codec that stores N-dimensional arrays in
+    the Blosc2 frame format.
+
+    B2ND (Blosc2 N-dimensional) splits arrays of up to 16 dimensions into
+    chunks and blocks, which are compressed independently with the Blosc2
+    filters and codecs. The frame stores the shape and data type of the array.
+
+    Implemented using the `c-blosc2`_ library.
+
+    See also :py:class:`BLOSC2`.
+
+    """
 
     available = True
 
@@ -395,17 +503,17 @@ class B2ND:
 
 
 class B2ndError(Blosc2Error):
-    """B2ND codec exceptions."""
+    """B2ND codec exception."""
 
 
 def b2nd_version():
-    """Return c-blosc2 library version string."""
+    """Return c-blosc2 library version."""
     return blosc2_version()
 
 
 def b2nd_check(const uint8_t[::1] data not None, /):
     """Return whether data is B2ND encoded or None if unknown."""
-    return _startswith(data, b'\x9E\xA8\x62\x32\x66\x72\x61\x6D\x65\x00')
+    return _startswith(data, b'\x9e\xa8\x62\x32\x66\x72\x61\x6d\x65\x00')
 
 
 def b2nd_encode(
@@ -422,7 +530,47 @@ def b2nd_encode(
     numthreads=None,
     out=None,
 ):
-    """Return B2ND encoded data."""
+    """Return B2ND encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from 0 (no compression) to 9 (maximum).
+            Defaults to ``1``.
+        chunkshape:
+            Shape of chunks, with one value per dimension of ``data``.
+            By default, the shape of ``data`` is used as a single chunk.
+        blockshape:
+            Shape of blocks, with one value per dimension of ``data``.
+            By default, blocks of about 256 KB are used, splitting only
+            the first dimension.
+        codec:
+            Compression codec.
+        codec_meta:
+            Metadata for the codec.
+        filters:
+            Filters applied before compression.
+        filters_meta:
+            Metadata for each filter in ``filters``.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses the C-Blosc2 default.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            The array has too many dimensions, ``chunkshape`` or ``blockshape``
+            does not match the number of dimensions, or ``out`` is too small.
+        B2ndError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(
             data, out, dtype=None, contig=True, empty=False, native=False
@@ -430,15 +578,15 @@ def b2nd_encode(
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t dstsize
         int64_t srcsize = src.nbytes
-        int8_t ndim = <int8_t> src.ndim
-        int32_t typesize = <int32_t> src.itemsize
+        int8_t ndim = <int8_t>src.ndim
+        int32_t typesize = <int32_t>src.itemsize
         int64_t cframe_len = 0
         blosc2_cparams cparams = BLOSC2_CPARAMS_DEFAULTS
         blosc2_dparams dparams = BLOSC2_DPARAMS_DEFAULTS
         blosc2_storage storage = BLOSC2_STORAGE_DEFAULTS
         b2nd_context_t *ctx = NULL
         b2nd_array_t *array = NULL
-        const char* dtype_bytes = NULL
+        const char *dtype_bytes = NULL
         uint8_t *cframe = NULL
         int64_t[16] cshape  # B2ND_MAX_DIM
         int32_t[16] cchunkshape
@@ -469,7 +617,7 @@ def b2nd_encode(
     for i in range(ndim):
         cshape[i] = src.shape[i]
         cchunkshape[i] = (
-            chunkshape[i] if chunkshape is not None else <int32_t> src.shape[i]
+            chunkshape[i] if chunkshape is not None else <int32_t>src.shape[i]
         )
 
     if blockshape is not None:
@@ -496,7 +644,7 @@ def b2nd_encode(
                     rows_per_block = 1
                 if rows_per_block > cchunkshape[0]:
                     rows_per_block = cchunkshape[0]
-                cblockshape[0] = <int32_t> rows_per_block
+                cblockshape[0] = <int32_t>rows_per_block
                 for i in range(1, ndim):
                     cblockshape[i] = cchunkshape[i]
 
@@ -524,7 +672,7 @@ def b2nd_encode(
                 raise B2ndError('b2nd_create_ctx', ret='NULL')
 
             ret = b2nd_from_cbuffer(
-                ctx, &array, <const void *> src.data, srcsize
+                ctx, &array, <const void*>src.data, srcsize
             )
             if ret < 0:
                 raise B2ndError('b2nd_from_cbuffer', ret)
@@ -532,7 +680,7 @@ def b2nd_encode(
             ret = b2nd_to_cframe(array, &cframe, &cframe_len, &needs_free)
             if ret < 0:
                 if needs_free and cframe != NULL:
-                    free(<void *> cframe)
+                    free(<void*>cframe)
                     cframe = NULL
                 raise B2ndError('b2nd_to_cframe', ret)
 
@@ -542,18 +690,16 @@ def b2nd_encode(
                 raise ValueError(
                     f'output buffer too small {dstsize} < {cframe_len}'
                 )
-            dstsize = <ssize_t> cframe_len
-            out = _create_output(outtype, dstsize, <const char*> cframe)
+            dstsize = <ssize_t>cframe_len
+            out = _create_output(outtype, dstsize, <const char*>cframe)
         else:
             dst = out
             dstsize = dst.shape[0]
-            if <int64_t> dstsize < cframe_len:
+            if <int64_t>dstsize < cframe_len:
                 raise ValueError(
                     f'output buffer too small {dstsize} < {cframe_len}'
                 )
-            memcpy(
-                <void*> dst._data, <const void*> cframe, <size_t> cframe_len
-            )
+            memcpy(<void*>dst._data, <const void*>cframe, <size_t>cframe_len)
             del dst
 
     finally:
@@ -562,9 +708,9 @@ def b2nd_encode(
         if array != NULL:
             b2nd_free(array)
         if needs_free and cframe != NULL:
-            free(<void *> cframe)
+            free(<void*>cframe)
 
-    return _return_output(out, dstsize, <ssize_t> cframe_len, outgiven)
+    return _return_output(out, dstsize, <ssize_t>cframe_len, outgiven)
 
 
 def b2nd_decode(
@@ -574,16 +720,36 @@ def b2nd_decode(
     numthreads=None,
     out=None,
 ):
-    """Return decoded B2ND data."""
+    """Return decoded B2ND data.
+
+    Parameters:
+        data:
+            Data to decode.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses the C-Blosc2 default.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded array, or ``out`` if provided.
+        Shape and dtype are taken from the B2ND header.
+
+    Raises:
+        B2ndError:
+            The data is not a valid B2ND stream or decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
         int64_t srcsize = src.shape[0]
         int64_t dstsize
-        b2nd_array_t* array = NULL
+        b2nd_array_t *array = NULL
         int16_t nthreads = _default_threads(numthreads)
         # int16_t old_nthreads
-        char* dtype_str
+        char *dtype_str
         int ret
 
     try:
@@ -593,23 +759,23 @@ def b2nd_decode(
         # old_nthreads = blosc2_set_nthreads(nthreads)
 
         with nogil:
-            ret = b2nd_from_cframe(<uint8_t *> src._data, srcsize, 0, &array)
+            ret = b2nd_from_cframe(<uint8_t*>src._data, srcsize, 0, &array)
         if ret < 0:
             raise B2ndError('b2nd_from_cframe', ret)
 
         shape = tuple(array.shape[i] for i in range(array.ndim))
         dtype_str = array.dtype
         if dtype_str == NULL:
-            dtype = numpy.dtype('uint8')
+            dtype = numpy.dtype(numpy.uint8)
         else:
             dtype = numpy.dtype(dtype_str.decode())
 
         out = _create_array(out, shape, dtype)
         dst = out
-        dstsize = <int64_t> dst.nbytes
+        dstsize = <int64_t>dst.nbytes
 
         with nogil:
-            ret = b2nd_to_cbuffer(array, <void *> dst.data, dstsize)
+            ret = b2nd_to_cbuffer(array, <void*>dst.data, dstsize)
 
     finally:
         # blosc2_set_nthreads(old_nthreads)
@@ -623,18 +789,28 @@ def b2nd_decode(
 
 
 def b2nd_info(const uint8_t[::1] data not None, /):
-    """Return information about B2ND encoded data."""
+    """Return information about B2ND encoded data.
+
+    Parameters:
+        data:
+            Encoded data.
+
+    Returns:
+        Array properties, including ``shape``, ``dtype``, ``chunkshape``,
+        ``blockshape``, compression settings, filters, and sizes.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         int64_t srcsize = src.shape[0]
-        b2nd_array_t* array = NULL
-        blosc2_schunk* sc
-        char* dtype_str
+        b2nd_array_t *array = NULL
+        blosc2_schunk *sc
+        char *dtype_str
         ssize_t i
         int ret
 
     with nogil:
-        ret = b2nd_from_cframe(<uint8_t *> src._data, srcsize, 0, &array)
+        ret = b2nd_from_cframe(<uint8_t*>src._data, srcsize, 0, &array)
     if ret < 0:
         raise B2ndError('b2nd_from_cframe', ret)
 
@@ -642,7 +818,7 @@ def b2nd_info(const uint8_t[::1] data not None, /):
         sc = array.sc
         dtype_str = array.dtype
         if dtype_str == NULL:
-            dtype = numpy.dtype('uint8')
+            dtype = numpy.dtype(numpy.uint8)
         else:
             dtype = numpy.dtype(dtype_str.decode())
         info = {
@@ -684,15 +860,15 @@ cdef uint8_t _filter_meta(value) except? 0:
     if value < -128 or value > 255:
         raise ValueError(f'meta value {value} out of range [-128, 255]')
     # negative values are interpreted as int8 by some plugins
-    return <uint8_t> (value & 0xFF)
+    return <uint8_t>(value & 0xFF)
 
 
 cdef _set_filters(
-    blosc2_cparams* cparams,
+    blosc2_cparams *cparams,
     filters,
     filters_meta,
     enum_class,
-    int32_t typesize
+    int32_t typesize,
 ):
     """Set filter pipeline and meta values in cparams like python-blosc2."""
     cdef:
@@ -733,5 +909,5 @@ cdef _set_filters(
             if metas[i] == 0:
                 # BYTEDELTA requires typesize in meta outside of super-chunks
                 metas[i] = typesize
-        cparams.filters[i] = <uint8_t> codes[i]
+        cparams.filters[i] = <uint8_t>codes[i]
         cparams.filters_meta[i] = _filter_meta(metas[i])
