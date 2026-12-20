@@ -26,51 +26,16 @@ include 3rdparty/*
 include 3rdparty/*/*
 
 recursive-exclude tests *
+include tests/_helpers.py
 include tests/conftest.py
 include tests/test_imagecodecs.py
 include tests/test_imagelayout.py
 include tests/test_numcodecs.py
 include tests/test_zarr.py
-include tests/data/*.txt
-include tests/data/*.bin
-include tests/data/*.npy
-include tests/data/*.zfp
-include tests/data/*.png
-include tests/data/*.icc
-include tests/data/*.jpg
-include tests/data/*.jxr
-include tests/data/*.j2k
-include tests/data/*.jp2
-include tests/data/*.jls
-include tests/data/*.jxl
-include tests/data/*.tif
-include tests/data/*.hdr
-include tests/data/*.uhdr
-include tests/data/*.apng
-include tests/data/*.avif
-include tests/data/*.webp
-include tests/data/*.br
-include tests/data/*.zl
-include tests/data/tiff/*.tif
-include tests/data/ljpeg/*.ljp
-include tests/data/lerc/*.*
-include tests/data/libaec/121B2TestData/*.txt
-include tests/data/libaec/121B2TestData/AllOptions/*.*
-
-# files too large or not licensed
-exclude tests/data/libaec/121B2TestData/ExtendedParameters/*.*
-exclude tests/data/tiff/gray.movie.*.tif
-exclude tests/data/ljpeg/dcm*.ljp
-exclude tests/data/ljpeg/2ch.ljp
-exclude tests/data/ljpeg/pvrg.ljp
-exclude tests/data/bcn/*.dds
-exclude tests/data/33792x79872.jpg
-exclude tests/data/lz4.sdt
-exclude tests/data/jpegxr.czi
-exclude tests/data/jetraw.bin
-exclude tests/data/huge.bin
+include tests/test_data.npz
 
 exclude .env
+exclude .vscode
 exclude .gitignore
 exclude *.code-workspace
 exclude AGENTS.md
