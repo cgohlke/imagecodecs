@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2020-2026, Christoph Gohlke
+# Copyright (c) 2020-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""AVIF (AV1 Image File Format) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""AVIF codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,7 +47,20 @@ from libavif cimport *
 
 
 class AVIF:
-    """AVIF codec constants."""
+    """AVIF array-bytes codec for lossy and lossless AV1 compressed images.
+
+    AVIF (AV1 Image File Format) stores AV1 intra-coded frames in a HEIF
+    container. The aom encoder is selected automatically for lossless and
+    monochrome images.
+
+    Implemented using the `libavif`_ library.
+
+    Specified in the AV1 Image File Format specification of the Alliance for
+    Open Media.
+
+    See also :py:class:`HEIF`, :py:class:`JPEGXL`, and :py:class:`WEBP`.
+
+    """
 
     available = True
 
@@ -158,16 +175,16 @@ class AVIF:
 
 
 class AvifError(RuntimeError):
-    """AVIF codec exceptions."""
+    """AVIF codec exception."""
 
-    def __init__(self, func, err, char* diag=NULL):
+    def __init__(self, func, err, char *diag=NULL):
         cdef:
-            char* errormessage
+            char *errormessage
             int errorcode
 
         try:
             errorcode = int(err)
-            errormessage = <char*> avifResultToString(<avifResult> errorcode)
+            errormessage = <char*>avifResultToString(<avifResult>errorcode)
             if errormessage == NULL:
                 raise RuntimeError('avifResultToString returned NULL')
             msg = errormessage.decode()
@@ -180,7 +197,7 @@ class AvifError(RuntimeError):
 
 
 def avif_version():
-    """Return libavif library version string."""
+    """Return libavif library version."""
     return 'libavif {}.{}.{}'.format(
         AVIF_VERSION_MAJOR, AVIF_VERSION_MINOR, AVIF_VERSION_PATCH
     )
@@ -191,8 +208,8 @@ def avif_check(const uint8_t[::1] data not None, /):
     cdef:
         avifROData rodata
 
-    rodata.data = <const uint8_t*> data._data
-    rodata.size = <size_t> data.shape[0]
+    rodata.data = <const uint8_t*>data._data
+    rodata.size = <size_t>data.shape[0]
     return bool(avifPeekCompatibleFileType(&rodata))
 
 
@@ -213,7 +230,60 @@ def avif_encode(
     numthreads=None,
     out=None,
 ):
-    """Return AVIF encoded image."""
+    """Return AVIF encoded image.
+
+    Parameters:
+        data:
+            Image to encode.
+            Grayscale, RGB, and RGBA layouts with
+            8, 10, 12, or 16-bit unsigned integer samples are supported.
+        level:
+            Quality from 0 (lowest) to 100 (lossless).
+            Negative values select the libavif default quality.
+            By default, lossless encoding is used.
+        speed:
+            Encoder speed from 0 (slowest) to 10 (fastest).
+            Defaults to ``6``.
+        tilelog2:
+            Log2 of the number of tile columns and rows.
+            A tuple of ``(cols, rows)`` in the range 0 to 6.
+        bitspersample:
+            Number of bits per sample, 8, 10, 12, or 16.
+            By default, the bit depth is derived from the dtype of ``data``.
+        pixelformat:
+            Chroma subsampling format.
+            Monochrome data is always encoded as YUV400.
+        codec:
+            Encoder codec.
+            Automatic selection uses AOM for lossless or monochrome images.
+        primaries:
+            Color primaries code.
+        transfer:
+            Transfer characteristics code.
+        matrix:
+            Matrix coefficients code.
+            Overrides the matrix coefficients selected by the encoder.
+        iccprofile:
+            ICC profile to embed in the image.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses half the number of CPUs.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            The data shape, dtype, or ``bitspersample`` is invalid,
+            ``tilelog2`` or ``pixelformat`` is out of range,
+            or ``out`` is too small.
+        AvifError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -234,28 +304,30 @@ def avif_encode(
         bint monochrome = 0  # must be initialized
         bint hasalpha = 0
         # bint isfloat = 0
-        avifEncoder* encoder = NULL
-        avifImage* image = NULL
+        avifEncoder *encoder = NULL
+        avifImage *image = NULL
         avifRGBImage rgb
         avifRWData raw  # = AVIF_DATA_EMPTY
         avifPixelFormat yuvformat = AVIF_PIXEL_FORMAT_YUV444
         avifAddImageFlags flags = AVIF_ADD_IMAGE_FLAG_NONE
         avifCodecChoice codecchoice = AVIF_CODEC_CHOICE_AUTO
-        avifColorPrimaries primaries_ = <avifColorPrimaries> <int> _enum_value(
+        avifColorPrimaries primaries_ = <avifColorPrimaries><int>_enum_value(
             primaries, AVIF.COLOR_PRIMARIES, AVIF_COLOR_PRIMARIES_UNSPECIFIED
         )
-        avifTransferCharacteristics transfer_ = \
-            <avifTransferCharacteristics> <int> _enum_value(
+        avifTransferCharacteristics transfer_ = (
+            <avifTransferCharacteristics><int>_enum_value(
                 transfer,
                 AVIF.TRANSFER_CHARACTERISTICS,
-                AVIF_TRANSFER_CHARACTERISTICS_UNSPECIFIED
+                AVIF_TRANSFER_CHARACTERISTICS_UNSPECIFIED,
             )
-        avifMatrixCoefficients matrix_ = \
-            <avifMatrixCoefficients> <int> _enum_value(
+        )
+        avifMatrixCoefficients matrix_ = (
+            <avifMatrixCoefficients><int>_enum_value(
                 matrix,
                 AVIF.MATRIX_COEFFICIENTS,
-                AVIF_MATRIX_COEFFICIENTS_UNSPECIFIED
+                AVIF_MATRIX_COEFFICIENTS_UNSPECIFIED,
             )
+        )
         avifResult res
         imagelayout_t layout
 
@@ -295,7 +367,7 @@ def avif_encode(
     #     isfloat = 1
     #     depth = 16
     if bitspersample is None:
-        depth = <uint32_t> layout.bitspersample
+        depth = <uint32_t>layout.bitspersample
     else:
         depth = layout.bitspersample
         if depth not in {8, 10, 12, 16}:
@@ -312,7 +384,7 @@ def avif_encode(
         level,
         AVIF_QUALITY_LOSSLESS,  # 100
         AVIF_QUALITY_DEFAULT,  # -1
-        AVIF_QUALITY_BEST  # 100
+        AVIF_QUALITY_BEST,  # 100
     )
 
     # use default speed from avifenc (AVIF_SPEED_DEFAULT=-1 is too slow)
@@ -335,7 +407,7 @@ def avif_encode(
 
     if iccprofile is not None:
         icc_ = iccprofile
-        iccsize = <size_t> icc_.shape[0]
+        iccsize = <size_t>icc_.shape[0]
 
     raw.data = NULL
     raw.size = 0
@@ -358,10 +430,10 @@ def avif_encode(
             encoder.modificationTime = 1700000000
 
             image = avifImageCreate(
-                <uint32_t> layout.width,
-                <uint32_t> layout.height,
+                <uint32_t>layout.width,
+                <uint32_t>layout.height,
                 depth,
-                yuvformat
+                yuvformat,
             )
             if image == NULL:
                 raise AvifError('avifImageCreate', None, encoder.diag.error)
@@ -392,7 +464,7 @@ def avif_encode(
 
             if iccsize > 0:
                 res = avifImageSetProfileICC(
-                    image, <const uint8_t*> icc_._data, iccsize
+                    image, <const uint8_t*>icc_._data, iccsize
                 )
                 if res != AVIF_RESULT_OK:
                     raise AvifError(
@@ -411,10 +483,8 @@ def avif_encode(
             else:
                 rgb.format = AVIF_RGB_FORMAT_RGB
             rgb.depth = depth
-            rgb.pixels = <uint8_t*> src.data
-            rgb.rowBytes = <uint32_t> (
-                layout.width * layout.samples * itemsize
-            )
+            rgb.pixels = <uint8_t*>src.data
+            rgb.rowBytes = <uint32_t>(layout.width * layout.samples * itemsize)
             # rgb.isFloat = isfloat
             # rgb.maxThreads = maxthreads
             size = layout.height * layout.width * layout.samples * itemsize
@@ -445,16 +515,16 @@ def avif_encode(
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
             if dstsize < 0:
-                dstsize = <ssize_t> raw.size
-            elif <size_t> dstsize < raw.size:
+                dstsize = <ssize_t>raw.size
+            elif <size_t>dstsize < raw.size:
                 raise ValueError('output too small')
             out = _create_output(outtype, dstsize)
 
         dst = out
         dstsize = dst.shape[0]
-        if <size_t> dstsize < raw.size:
+        if <size_t>dstsize < raw.size:
             raise ValueError('output too small')
-        memcpy(<void*> dst._data, <const void*> raw.data, raw.size)
+        memcpy(<void*>dst._data, <const void*>raw.data, raw.size)
         rawsize = raw.size
 
     finally:
@@ -478,7 +548,38 @@ def avif_decode(
     out=None,
     bint _info=False,
 ):
-    """Return decoded AVIF image."""
+    """Return decoded AVIF image.
+
+    Parameters:
+        data:
+            Data to decode.
+        index:
+            Frame index of animations.
+            Negative values count from the end.
+            By default, all frames of an animation are decoded.
+        codec:
+            Decoder codec.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses half the number of CPUs.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+        Uint8 or uint16 array of shape (height, width), with samples and
+        frames dimensions added where applicable.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        IndexError:
+            ``index`` is out of range.
+        AvifError:
+            Decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
@@ -489,8 +590,8 @@ def avif_decode(
         bint monochrome = 0  # must be initialized
         bint hasalpha = 0
         int maxthreads = _default_threads(numthreads)
-        avifDecoder* decoder = NULL
-        avifImage* image = NULL
+        avifDecoder *decoder = NULL
+        avifImage *image = NULL
         avifRGBImage rgb
         avifCodecChoice codecchoice = _enum_value(
             codec, AVIF.CODEC_CHOICE, AVIF_CODEC_CHOICE_AUTO
@@ -519,9 +620,7 @@ def avif_decode(
                 )
 
             res = avifDecoderSetIOMemory(
-                decoder,
-                <const uint8_t*> src._data,
-                <size_t> srcsize
+                decoder, <const uint8_t*>src._data, <size_t>srcsize
             )
             if res != AVIF_RESULT_OK:
                 raise AvifError(
@@ -553,7 +652,7 @@ def avif_decode(
                     f'frame {index=} out of range [0, {imagecount})'
                 )
 
-        dtype = numpy.dtype('uint8' if depth <= 8 else 'uint16')
+        dtype = numpy.dtype(numpy.uint8 if depth <= 8 else numpy.uint16)
         itemsize = dtype.itemsize
 
         shape = int(height), int(width)
@@ -584,7 +683,7 @@ def avif_decode(
                     image.matrixCoefficients, AVIF.MATRIX_COEFFICIENTS
                 ),
                 'iccprofile': (
-                    (<const char*> image.icc.data)[: image.icc.size]
+                    (<const char*>image.icc.data)[: image.icc.size]
                     if image.icc.data != NULL and image.icc.size > 0
                     else None
                 ),
@@ -595,7 +694,7 @@ def avif_decode(
 
         with nogil:
             res = avifDecoderNthImage(
-                decoder, <uint32_t> (frameindex if frameindex > 0 else 0)
+                decoder, <uint32_t>(frameindex if frameindex > 0 else 0)
             )
             if res != AVIF_RESULT_OK:
                 raise AvifError('avifDecoderNthImage', res, decoder.diag.error)
@@ -612,9 +711,9 @@ def avif_decode(
                 rgb.format = AVIF_RGB_FORMAT_RGB
             # output dtype is fixed by the first frame
             rgb.depth = depth
-            rgb.pixels = <uint8_t*> dst.data
-            rgb.rowBytes = <uint32_t> (width * samples * itemsize)
-            size = <ssize_t> height * width * samples * itemsize
+            rgb.pixels = <uint8_t*>dst.data
+            rgb.rowBytes = <uint32_t>(width * samples * itemsize)
+            size = <ssize_t>height * width * samples * itemsize
 
             for i in range(1 if frameindex >= 0 else imagecount):
                 if i > 0:
@@ -653,7 +752,24 @@ def avif_info(
     *,
     codec=None,
 ):
-    """Return information about AVIF image."""
+    """Return information about AVIF image.
+
+    Parameters:
+        data:
+            Encoded data.
+        index:
+            Frame index of animations.
+            By default, all frames of an animation are described.
+            Negative values count from the end.
+        codec:
+            Decoder codec.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``frames``,
+        ``bitspersample``, ``pixelformat``, ``hasalpha``, ``primaries``,
+        ``transfer``, ``matrix``, and ``iccprofile``.
+
+    """
     return avif_decode(
         data,
         index=index,
