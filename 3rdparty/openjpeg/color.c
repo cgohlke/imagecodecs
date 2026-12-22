@@ -558,8 +558,13 @@ void color_apply_icc_profile(opj_image_t *image)
         out_prof = cmsCreate_sRGBProfile();
         new_space = OPJ_CLRSPC_SRGB;
     } else if (out_space == cmsSigGrayData) { /* enumCS 17 */
-        in_type = TYPE_GRAY_8;
-        out_type = TYPE_RGB_8;
+        if (prec <= 8) {
+            in_type = TYPE_GRAY_8;
+            out_type = TYPE_RGB_8;
+        } else {
+            in_type = TYPE_GRAY_16;
+            out_type = TYPE_RGB_16;
+        }
         out_prof = cmsCreate_sRGBProfile();
         new_space = OPJ_CLRSPC_SRGB;
     } else if (out_space == cmsSigYCbCrData) { /* enumCS 18 */
