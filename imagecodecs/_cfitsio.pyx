@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,26 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""HCOMP, PLIO, and RCOMP codecs for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-Hcomp is an implementation of the H-compress algorithm:
-
-    R. L. White.  Compression of astronomical images.
-    Bulletin of the Astronomical Society, 24:1135, 1992.
-
-PLIO is an implementation of the IRAF pixel list I/O compression:
-
-    Doug Tody, National Optical Astronomy Observatories (NOAO).
-    Line-list encoding for sparse non-negative integer images.
-    Used in IRAF and FITS (cfitsio).
-
-Rcomp is an implementation of the Rice algorithm:
-
-    Robert Rice, Pen-Shu Yeh, and Warner Miller. Algorithms for high-speed
-    universal noiseless coding. Proc. of the 9th AIAA Computing in Aerospace.
-    Conf. AIAA-93-4541-CP, 1993. https://doi.org/10.2514/6.1993-4541
-
-"""
+"""HCOMP, PLIO, and RCOMP codecs for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -65,13 +50,30 @@ from ricecomp cimport *
 
 
 class HCOMP:
-    """HCOMP codec constants."""
+    """HCOMP array-bytes codec for lossless and lossy compression of 2D
+    integer images.
+
+    HCOMP (H-compress) applies the H-transform, a 2D Haar wavelet transform,
+    followed by quadtree coding of the coefficients.
+    Compression is lossless unless the coefficients are scaled.
+    It is used in FITS tiled image compression.  Decoded data are int32.
+
+    Specified in:
+
+        R. L. White.  Compression of astronomical images.
+        Bulletin of the Astronomical Society, 24:1135, 1992.
+
+    Implemented using modified ``hcompress.c`` from the `cfitsio`_ library.
+
+    See also :py:class:`RCOMP` and :py:class:`PLIO`.
+
+    """
 
     available = True
 
 
 class HcompError(RuntimeError):
-    """HCOMP codec exceptions."""
+    """HCOMP codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -86,7 +88,7 @@ class HcompError(RuntimeError):
 
 
 def hcomp_version():
-    """Return hcompress library version string."""
+    """Return hcompress library version."""
     return 'hcompress ' + HCOMP_VERSION.decode()
 
 
@@ -104,7 +106,27 @@ def hcomp_encode(
 ):
     """Return HCOMP encoded data.
 
-    Decoded data are int32. View the result as uint32 for uint32 input.
+    Parameters:
+        data:
+            2-dimensional integer array with itemsize less than or equal to 4.
+            Each dimension must be at least 4.
+        level:
+            Scale factor for quantization.
+            ``0`` is lossless.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data shape or dtype is invalid, or output buffer is too small.
+        HcompError:
+            Encoding failed.
+
+    Notes:
+        Decoded data are int32. View the result as uint32 for uint32 input.
 
     """
     cdef:
@@ -123,8 +145,8 @@ def hcomp_encode(
     if src.dtype.kind not in {'i', 'u'} or src.dtype.itemsize > 4:
         raise ValueError('data dtype must be integer with itemsize <= 4')
 
-    nx = <int> src.shape[0]
-    ny = <int> src.shape[1]
+    nx = <int>src.shape[0]
+    ny = <int>src.shape[1]
 
     if nx < 4 or ny < 4:
         raise ValueError('dimensions must be >= 4')
@@ -143,44 +165,42 @@ def hcomp_encode(
     if out is None:
         if dstsize < 0:
             # worst case: ~10% larger than input plus 26 bytes header
-            dstsize = _align_ssize_t(
-                (<ssize_t> nx * ny * 4 * 11) // 10 + 26
-            )
+            dstsize = _align_ssize_t((<ssize_t>nx * ny * 4 * 11) // 10 + 26)
         out = _create_output(outtype, dstsize)
 
     dst = out
     dstsize = dst.shape[0]
     # long is 32-bit on Windows
-    nbytes = <long> min(dstsize, <ssize_t> LONG_MAX)
+    nbytes = <long>min(dstsize, <ssize_t>LONG_MAX)
 
     if src.dtype.itemsize == 4:
         with nogil:
             ret = hcomp_compress(
-                <int*> src.data,
+                <int*>src.data,
                 ny,
                 nx,
                 scale,
-                <char*> dst._data,
+                <char*>dst._data,
                 &nbytes,
-                &status
+                &status,
             )
     else:
         with nogil:
             ret = hcomp_compress64(
-                <long long*> src.data,
+                <long long*>src.data,
                 ny,
                 nx,
                 scale,
-                <char*> dst._data,
+                <char*>dst._data,
                 &nbytes,
-                &status
+                &status,
             )
 
     if ret != HCOMP_OK:
         raise HcompError('hcomp_compress', ret)
 
     del dst
-    return _return_output(out, dstsize, <ssize_t> nbytes, outgiven)
+    return _return_output(out, dstsize, <ssize_t>nbytes, outgiven)
 
 
 def hcomp_decode(
@@ -193,11 +213,28 @@ def hcomp_decode(
 ):
     """Return decoded HCOMP data.
 
-    safe32:
-        Use the faster 32-bit decode path (no intermediate int64 array).
-        Safe when b + ceil(log2(max(ny, nx))) <= 29,
-        e.g. int16 with max dimension <= 8192,
-        or int15 with max dimension <= 16384.
+    Parameters:
+        data:
+            Data to decode.
+        smooth:
+            Smoothing applied during decoding.
+            ``0`` disables smoothing.
+        safe32:
+            Use faster 32-bit decode path without intermediate int64 array.
+            Only safe if ``bps + ceil(log2(max(ny, nx))) <= 29``,
+            where ``bps`` is the number of bits per sample.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data is too short or too large, dimensions are invalid,
+            or dtype is invalid.
+        HcompError:
+            Decoding failed.
 
     """
     cdef:
@@ -222,16 +259,16 @@ def hcomp_decode(
 
     # parse nx, ny from header (bytes 2-5 = nx, bytes 6-9 = ny)
     nx = (
-        (<int> src[2] << 24) |
-        (<int> src[3] << 16) |
-        (<int> src[4] << 8) |
-        <int> src[5]
+        (<int>src[2] << 24)
+        | (<int>src[3] << 16)
+        | (<int>src[4] << 8)
+        | <int>src[5]
     )
     ny = (
-        (<int> src[6] << 24) |
-        (<int> src[7] << 16) |
-        (<int> src[8] << 8) |
-        <int> src[9]
+        (<int>src[6] << 24)
+        | (<int>src[7] << 16)
+        | (<int>src[8] << 8)
+        | <int>src[9]
     )
 
     if nx < 1 or ny < 1:
@@ -248,15 +285,15 @@ def hcomp_decode(
 
         with nogil:
             ret = hcomp_decompress(
-                <unsigned char*> src._data,
-                <int> srcsize,
+                <unsigned char*>src._data,
+                <int>srcsize,
                 smooth_,
-                <int*> dst.data,
+                <int*>dst.data,
                 nx * ny,
                 &ny,
                 &nx,
                 &scale,
-                &status
+                &status,
             )
         if ret != HCOMP_OK:
             raise HcompError('hcomp_decompress', ret)
@@ -266,15 +303,15 @@ def hcomp_decode(
     tmp = numpy.empty((nx, ny), dtype=numpy.int64)
     with nogil:
         ret = hcomp_decompress64(
-            <unsigned char*> src._data,
-            <int> srcsize,
+            <unsigned char*>src._data,
+            <int>srcsize,
             smooth_,
-            <long long*> tmp.data,
+            <long long*>tmp.data,
             nx * ny,
             &ny,
             &nx,
             &scale,
-            &status
+            &status,
         )
     if ret != HCOMP_OK:
         raise HcompError('hcomp_decompress', ret)
@@ -295,13 +332,29 @@ def hcomp_decode(
 
 
 class PLIO:
-    """PLIO codec constants."""
+    """PLIO lossless array-bytes codec for sparse non-negative integer images.
+
+    PLIO (IRAF pixel list I/O) encodes rows as line lists of runs, which
+    suits masks with few distinct values.
+    It is used in FITS tiled image compression.
+
+    Specified in:
+
+        Doug Tody, National Optical Astronomy Observatories (NOAO).
+        Line-list encoding for sparse non-negative integer images.
+        Used in IRAF and FITS (cfitsio).
+
+    Implemented using modified ``pliocomp.c`` from the `cfitsio`_ library.
+
+    See also :py:class:`HCOMP` and :py:class:`RCOMP`.
+
+    """
 
     available = True
 
 
 class PlioError(RuntimeError):
-    """PLIO codec exceptions."""
+    """PLIO codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -316,7 +369,7 @@ class PlioError(RuntimeError):
 
 
 def plio_version():
-    """Return pliocomp library version string."""
+    """Return pliocomp library version."""
     return 'pliocomp ' + PLIO_VERSION.decode()
 
 
@@ -339,11 +392,26 @@ def plio_encode(
 ):
     """Return PLIO encoded data.
 
-    Data must be 1-dimensional integers less than 2**24.
-    Negative values are encoded as 0, like cfitsio.
-    Data are cast to int32 without range checks and 64-bit values outside
-    the int32 range wrap.
-    The encoded data are 16-bit integers in native byte order.
+    Parameters:
+        data:
+            1-dimensional integer array with values less than 2**24.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data is invalid or output buffer is too small.
+        PlioError:
+            Encoding failed.
+
+    Notes:
+        Negative values are encoded as 0, like cfitsio.
+        Data are cast to int32 without range checks, and 64-bit values
+        outside the int32 range wrap.
+        The encoded data are 16-bit integers in native byte order.
 
     """
     cdef:
@@ -372,29 +440,29 @@ def plio_encode(
             # worst case: each pixel can produce 2 shorts (high-value)
             # plus header, times 2 bytes per short
             dstsize = _align_ssize_t(
-                (PLIO_HEADER_SIZE + <ssize_t> srcsize * 2) * 2
+                (PLIO_HEADER_SIZE + <ssize_t>srcsize * 2) * 2
             )
         out = _create_output(outtype, dstsize)
 
     dst = out
     dstsize = dst.shape[0]
-    if (<size_t> dst._data) % 2:
+    if (<size_t>dst._data) % 2:
         raise ValueError('output buffer is not 2-byte aligned')
 
     with nogil:
         ret = plio_encode_(
-            <const int*> src.data,
-            <int> srcsize,
-            <short*> dst._data,
-            <int> min(dstsize // 2, <ssize_t> INT32_MAX),
-            &nout
+            <const int*>src.data,
+            <int>srcsize,
+            <short*>dst._data,
+            <int>min(dstsize // 2, <ssize_t>INT32_MAX),
+            &nout,
         )
 
     if ret != PLIO_OK:
         raise PlioError('plio_encode', ret)
 
     del dst
-    return _return_output(out, dstsize, <ssize_t> nout * 2, outgiven)
+    return _return_output(out, dstsize, <ssize_t>nout * 2, outgiven)
 
 
 def plio_decode(
@@ -404,7 +472,30 @@ def plio_decode(
     *,
     out=None,
 ):
-    """Return decoded PLIO data."""
+    """Return decoded PLIO data.
+
+    Parameters:
+        data:
+            Data to decode.
+        npix:
+            Number of pixels in decoded data.
+            Required unless ``out`` is an array.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        TypeError:
+            ``npix`` is missing and ``out`` is not an array.
+        ValueError:
+            ``npix`` is invalid, output size mismatches, or data is too
+            short.
+        PlioError:
+            Decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
@@ -420,7 +511,7 @@ def plio_decode(
     if srcsize // 2 > INT32_MAX:
         raise ValueError('input too large')
 
-    if (<size_t> src._data) % 2:
+    if (<size_t>src._data) % 2:
         src = bytearray(src)
 
     if npix is not None:
@@ -445,10 +536,10 @@ def plio_decode(
 
     with nogil:
         ret = plio_decode_(
-            <const short*> src._data,
-            <int> (srcsize // 2),
-            <int*> dst.data,
-            <int> npix_
+            <const short*>src._data,
+            <int>(srcsize // 2),
+            <int*>dst.data,
+            <int>npix_,
         )
 
     if ret != PLIO_OK:
@@ -463,13 +554,29 @@ def plio_decode(
 
 
 class RCOMP:
-    """RCOMP codec constants."""
+    """RCOMP (Rice compression) lossless array-bytes codec for integer arrays.
+
+    Rice coding compresses the differences of adjacent values in small blocks
+    with adaptively selected Golomb-Rice codes. It is used in FITS tiled image
+    compression.
+
+    Implemented using modified ``ricecomp.c`` from the `cfitsio`_ library.
+
+    Specified in:
+
+        R. Rice, P.-S. Yeh, and W. Miller. Algorithms for high-speed universal
+        noiseless coding. Proc. of the 9th AIAA Computing in Aerospace.
+        Conf. AIAA-93-4541-CP, 1993. https://doi.org/10.2514/6.1993-4541
+
+    See also :py:class:`HCOMP`, :py:class:`PLIO`, and :py:class:`AEC`.
+
+    """
 
     available = True
 
 
 class RcompError(RuntimeError):
-    """RCOMP codec exceptions."""
+    """RCOMP codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -484,7 +591,7 @@ class RcompError(RuntimeError):
 
 
 def rcomp_version():
-    """Return ricecomp library version string."""
+    """Return ricecomp library version."""
     return 'ricecomp ' + RCOMP_VERSION.decode()
 
 
@@ -500,7 +607,27 @@ def rcomp_encode(
     nblock=None,
     out=None,
 ):
-    """Return RCOMP encoded data."""
+    """Return RCOMP encoded data.
+
+    Parameters:
+        data:
+            Integer array with itemsize 1, 2, or 4.
+        nblock:
+            Number of pixels per compression block.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            ``nblock`` is less than 1, dtype is unsupported,
+            or output is too large.
+        RcompError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         numpy.dtype dtype = src.dtype
@@ -529,7 +656,7 @@ def rcomp_encode(
             # bits) followed by nblock uncompressed values
             nblocks = (srcsize + nblock_ - 1) // nblock_
             dstsize = nblocks * (
-                dtype.itemsize + 2 + <ssize_t> nblock_ * dtype.itemsize * 8
+                dtype.itemsize + 2 + <ssize_t>nblock_ * dtype.itemsize * 8
             )
             dstsize = _align_ssize_t(dtype.itemsize + (dstsize + 7) // 8 + 16)
         out = _create_output(outtype, dstsize)
@@ -542,11 +669,11 @@ def rcomp_encode(
     if dtype.itemsize == 1:
         with nogil:
             ret = rcomp_byte(
-                <signed char*> src.data,
-                <int> srcsize,
-                <unsigned char*> dst._data,
-                <int> dstsize,
-                nblock_
+                <signed char*>src.data,
+                <int>srcsize,
+                <unsigned char*>dst._data,
+                <int>dstsize,
+                nblock_,
             )
         if ret < 0:
             raise RcompError('rcomp_byte', ret)
@@ -554,11 +681,11 @@ def rcomp_encode(
     elif dtype.itemsize == 2:
         with nogil:
             ret = rcomp_short(
-                <signed short*> src.data,
-                <int> srcsize,
-                <unsigned char*> dst._data,
-                <int> dstsize,
-                nblock_
+                <signed short*>src.data,
+                <int>srcsize,
+                <unsigned char*>dst._data,
+                <int>dstsize,
+                nblock_,
             )
         if ret < 0:
             raise RcompError('rcomp_short', ret)
@@ -566,11 +693,11 @@ def rcomp_encode(
     elif dtype.itemsize == 4:
         with nogil:
             ret = rcomp_int(
-                <signed int*> src.data,
-                <int> srcsize,
-                <unsigned char*> dst._data,
-                <int> dstsize,
-                nblock_
+                <signed int*>src.data,
+                <int>srcsize,
+                <unsigned char*>dst._data,
+                <int>dstsize,
+                nblock_,
             )
         if ret < 0:
             raise RcompError('rcomp_int', ret)
@@ -588,7 +715,34 @@ def rcomp_decode(
     nblock=None,
     out=None,
 ):
-    """Return decoded RCOMP data."""
+    """Return decoded RCOMP data.
+
+    Parameters:
+        data:
+            Data to decode.
+        shape:
+            Shape of decoded array.
+            Required unless ``out`` is an array.
+        dtype:
+            Data type of decoded array.
+            Required unless ``out`` is an array.
+        nblock:
+            Number of pixels per compression block.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        TypeError:
+            ``shape`` or ``dtype`` is missing.
+        ValueError:
+            ``dtype`` or ``nblock`` is invalid, or sizes mismatch.
+        RcompError:
+            Decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
@@ -620,7 +774,7 @@ def rcomp_decode(
         try:
             shape = tuple(shape)
         except TypeError:
-            shape = (int(shape), )
+            shape = (int(shape),)
 
     if not (dtype.kind in 'iu' and dtype.itemsize in {1, 2, 4}):
         raise ValueError('invalid dtype')
@@ -636,11 +790,11 @@ def rcomp_decode(
     if dtype.itemsize == 1:
         with nogil:
             ret = rdecomp_byte(
-                <unsigned char*> src._data,
-                <int> srcsize,
-                <unsigned char*> dst.data,
-                <int> dstsize,
-                nblock_
+                <unsigned char*>src._data,
+                <int>srcsize,
+                <unsigned char*>dst.data,
+                <int>dstsize,
+                nblock_,
             )
         if ret != RCOMP_OK and ret != RCOMP_WARN_UNUSED:
             raise RcompError('rdecomp_byte', ret)
@@ -648,11 +802,11 @@ def rcomp_decode(
     elif dtype.itemsize == 2:
         with nogil:
             ret = rdecomp_short(
-                <unsigned char*> src._data,
-                <int> srcsize,
-                <unsigned short*> dst.data,
-                <int> dstsize,
-                nblock_
+                <unsigned char*>src._data,
+                <int>srcsize,
+                <unsigned short*>dst.data,
+                <int>dstsize,
+                nblock_,
             )
         if ret != RCOMP_OK and ret != RCOMP_WARN_UNUSED:
             raise RcompError('rdecomp_short', ret)
@@ -660,11 +814,11 @@ def rcomp_decode(
     elif dtype.itemsize == 4:
         with nogil:
             ret = rdecomp_int(
-                <unsigned char*> src._data,
-                <int> srcsize,
-                <unsigned int*> dst.data,
-                <int> dstsize,
-                nblock_
+                <unsigned char*>src._data,
+                <int>srcsize,
+                <unsigned int*>dst.data,
+                <int>dstsize,
+                nblock_,
             )
         if ret != RCOMP_OK and ret != RCOMP_WARN_UNUSED:
             raise RcompError('rdecomp_int', ret)
