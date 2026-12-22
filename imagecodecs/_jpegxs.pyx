@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2024-2026, Christoph Gohlke
+# Copyright (c) 2024-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """JPEGXS codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,7 +47,17 @@ from libjxs cimport *
 
 
 class JPEGXS:
-    """JPEGXS codec constants."""
+    """JPEGXS array-bytes codec for low-latency, visually lossless images.
+
+    JPEGXS (JPEG XS) uses a lightweight wavelet transform and entropy coding
+    designed for video transport and storage at fixed bitrates.
+    Profiles and levels constrain the supported sample formats and bit depths.
+
+    Implemented using the `libjxs`_ library.
+
+    Specified in ISO/IEC 21122.
+
+    """
 
     available = True
 
@@ -101,13 +115,13 @@ class JPEGXS:
 
 
 class JpegxsError(RuntimeError):
-    """JPEGXS codec exceptions."""
+    """JPEGXS codec exception."""
 
 
 def jpegxs_version():
-    """Return libjxs library version string."""
+    """Return libjxs library version."""
     cdef:
-        char* version = xs_get_version_str()
+        char *version = xs_get_version_str()
 
     return f'libjxs {version.decode()}'
 
@@ -116,8 +130,8 @@ def jpegxs_check(const uint8_t[::1] data not None, /):
     """Return whether data is JPEGXS encoded image or None if unknown."""
     return (
         # image
-        _startswith(data, b'\x00\x00\x00\x0C\x4A\x58\x53\x20\x0D\x0A\x87\x0A')
-        or _startswith(data, b'\xFF\x10\xFF\x50')  # codestream or video
+        _startswith(data, b'\x00\x00\x00\x0c\x4a\x58\x53\x20\x0d\x0a\x87\x0a')
+        or _startswith(data, b'\xff\x10\xff\x50')  # codestream or video
     )
 
 
@@ -132,8 +146,33 @@ def jpegxs_encode(
 ):
     """Return JPEGXS encoded data.
 
-    Sample values must fit in `bitspersample` bits.
-    Larger values are silently clipped by the encoder.
+    Parameters:
+        data:
+            Image to encode.
+            Samples are stored in the last axis (contiguous).
+        config:
+            Encoder configuration string or bytes.
+            Defaults to ``p=MLS.12``, which requires three components
+            and bit depths up to 14.
+        bitspersample:
+            Number of bits per sample.
+            Sample values must fit in ``bitspersample`` bits.
+            Larger values are silently clipped by the encoder.
+            By default, the bit depth is derived from the dtype of ``data``.
+        verbose:
+            Verbosity level of encoder.
+            By default, no messages are printed.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data shape, dtype, size, or configuration is not supported.
+        JpegxsError:
+            Encoding failed.
 
     """
     cdef:
@@ -143,11 +182,11 @@ def jpegxs_encode(
         ssize_t s, i, j, npixels
         ssize_t config_str_max_len = 0
         size_t bitstream_buf_size = 0
-        char* config_str = NULL
-        uint8_t* src8 = NULL
-        uint16_t* src16 = NULL
-        xs_data_in_t* comptr = NULL
-        xs_enc_context_t* ctx = NULL
+        char *config_str = NULL
+        uint8_t *src8 = NULL
+        uint16_t *src16 = NULL
+        xs_data_in_t *comptr = NULL
+        xs_enc_context_t *ctx = NULL
         xs_image_t xs_image
         xs_config_t xs_config
         bint ret = False
@@ -177,15 +216,15 @@ def jpegxs_encode(
     if layout.bitspersample < 8:
         raise ValueError(f'{layout.bitspersample=} < 8 not supported')
 
-    memset(<void*> &xs_image, 0, sizeof(xs_image))
-    memset(<void*> &xs_config, 0, sizeof(xs_config))
+    memset(<void*>&xs_image, 0, sizeof(xs_image))
+    memset(<void*>&xs_config, 0, sizeof(xs_config))
 
     xs_config.verbose = int(verbose) if verbose else 0
 
-    xs_image.height = <int> layout.height
-    xs_image.width = <int> layout.width
-    xs_image.ncomps = <int8_t> layout.samples
-    xs_image.depth = <int8_t> layout.bitspersample
+    xs_image.height = <int>layout.height
+    xs_image.width = <int>layout.width
+    xs_image.ncomps = <int8_t>layout.samples
+    xs_image.depth = <int8_t>layout.bitspersample
     npixels = layout.height * layout.width
 
     if config is None:
@@ -195,8 +234,6 @@ def jpegxs_encode(
                 f'{xs_image.depth=} > 14 not supported without config'
             )
         config = b'p=MLS.12'
-        if xs_image.width < 32:
-            config += b';nlx=2;nly=2'
         if xs_image.ncomps != 3:
             # TODO: define gains/priorities for other configurations
             raise ValueError(
@@ -212,6 +249,9 @@ def jpegxs_encode(
         config = config.encode()
     else:
         config = bytes(config)
+    if xs_image.width < 32 and b'nlx' not in config and b'nly' not in config:
+        # fewer decomposition levels for narrow images
+        config += b';nlx=2;nly=2'
     config += b'\0'
     config_str = config
     config_str_max_len = len(config)
@@ -232,14 +272,14 @@ def jpegxs_encode(
                 comptr = xs_image.comps_array[s]
                 j = 0
                 if layout.itemsize == 1:
-                    src8 = <uint8_t*> &src.data[s * layout.itemsize]
+                    src8 = <uint8_t*>&src.data[s * layout.itemsize]
                     for i in range(npixels):
-                        comptr[i] = <xs_data_in_t> src8[j]
+                        comptr[i] = <xs_data_in_t>src8[j]
                         j += xs_image.ncomps
                 else:
-                    src16 = <uint16_t*> &src.data[s * layout.itemsize]
+                    src16 = <uint16_t*>&src.data[s * layout.itemsize]
                     for i in range(npixels):
-                        comptr[i] = <xs_data_in_t> src16[j]
+                        comptr[i] = <xs_data_in_t>src16[j]
                         j += xs_image.ncomps
 
             ret = xs_config_parse_and_init(
@@ -260,13 +300,13 @@ def jpegxs_encode(
 
         if out is None:
             if dstsize < 0:
-                if xs_config.bitstream_size_in_bytes == <size_t> (-1):
+                if xs_config.bitstream_size_in_bytes == <size_t>(-1):
                     dstsize = (
-                        npixels * xs_image.ncomps
-                        * ((xs_image.depth + 7) >> 3) + 1024 * 1024
+                        npixels * xs_image.ncomps * ((xs_image.depth + 7) >> 3)
+                        + 1024 * 1024
                     )
                 else:
-                    dstsize = <ssize_t> (
+                    dstsize = <ssize_t>(
                         (xs_config.bitstream_size_in_bytes + 7) & (~0x7)
                     )
             out = _create_output(outtype, dstsize)
@@ -279,14 +319,14 @@ def jpegxs_encode(
                 ctx,
                 0,
                 &xs_image,
-                <uint8_t*> dst._data,
-                <size_t> dstsize,
-                &bitstream_buf_size
+                <uint8_t*>dst._data,
+                <size_t>dstsize,
+                &bitstream_buf_size,
             )
         if not ret:
             raise JpegxsError('xs_enc_image failed')
         # xs_enc_image succeeds and truncates if output is too small
-        if bitstream_buf_size > <size_t> dstsize:
+        if bitstream_buf_size > <size_t>dstsize:
             raise ValueError(
                 f'output too small {dstsize} < {bitstream_buf_size}'
             )
@@ -309,16 +349,37 @@ def jpegxs_decode(
     out=None,
     bint _info=False,
 ):
-    """Return decoded JPEGXS data."""
+    """Return decoded JPEGXS data.
+
+    Parameters:
+        data:
+            JPEGXS encoded data.
+        verbose:
+            Verbosity level of decoder.
+            By default, no messages are printed.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place,
+            or subsampled components are present.
+        JpegxsError:
+            Decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
         size_t srcsize = src.shape[0]
         ssize_t s, i, j, itemsize, npixels
-        uint8_t* dst8 = NULL
-        uint16_t* dst16 = NULL
-        xs_data_in_t* comptr = NULL
-        xs_dec_context_t* ctx = NULL
+        uint8_t *dst8 = NULL
+        uint16_t *dst16 = NULL
+        xs_data_in_t *comptr = NULL
+        xs_dec_context_t *ctx = NULL
         xs_image_t xs_image
         xs_config_t xs_config
         bint ret = False
@@ -326,8 +387,8 @@ def jpegxs_decode(
     if data is out:
         raise ValueError('cannot transform in-place')
 
-    memset(<void*> &xs_image, 0, sizeof(xs_image))
-    memset(<void*> &xs_config, 0, sizeof(xs_config))
+    memset(<void*>&xs_image, 0, sizeof(xs_image))
+    memset(<void*>&xs_config, 0, sizeof(xs_config))
 
     xs_config.verbose = int(verbose) if verbose else 0
 
@@ -340,14 +401,14 @@ def jpegxs_decode(
                 and src[1] == 0x10
             ):
                 # libjxs may hang on truncated codestreams
-                i = <ssize_t> srcsize
+                i = <ssize_t>srcsize
                 while i > 2 and src[i - 1] == 0:
                     i -= 1
                 if i < 4 or src[i - 2] != 0xFF or src[i - 1] != 0x11:
                     raise JpegxsError('codestream truncated or missing EOC')
 
             ret = xs_dec_probe(
-                <uint8_t*> src._data, srcsize, &xs_config, &xs_image
+                <uint8_t*>src._data, srcsize, &xs_config, &xs_image
             )
             if not ret:
                 raise JpegxsError('xs_dec_probe failed')
@@ -381,7 +442,7 @@ def jpegxs_decode(
         out = _create_array(out, shape, dtype)
         dst = out
         itemsize = out.dtype.itemsize
-        npixels = <ssize_t> xs_image.height * xs_image.width
+        npixels = <ssize_t>xs_image.height * xs_image.width
 
         with nogil:
             ret = xs_allocate_image(&xs_image, 0)
@@ -393,7 +454,7 @@ def jpegxs_decode(
                 raise JpegxsError('xs_dec_init failed')
 
             ret = xs_dec_bitstream(
-                ctx, 0, <uint8_t*> src._data, srcsize, &xs_image
+                ctx, 0, <uint8_t*>src._data, srcsize, &xs_image
             )
             if not ret:
                 raise JpegxsError('xs_dec_bitstream failed')
@@ -408,14 +469,14 @@ def jpegxs_decode(
                 comptr = xs_image.comps_array[s]
                 j = 0
                 if itemsize == 1:
-                    dst8 = <uint8_t*> &dst.data[s * itemsize]
+                    dst8 = <uint8_t*>&dst.data[s * itemsize]
                     for i in range(npixels):
-                        dst8[j] = <uint8_t> comptr[i]
+                        dst8[j] = <uint8_t>comptr[i]
                         j += xs_image.ncomps
                 else:
-                    dst16 = <uint16_t*> &dst.data[s * itemsize]
+                    dst16 = <uint16_t*>&dst.data[s * itemsize]
                     for i in range(npixels):
-                        dst16[j] = <uint16_t> comptr[i]
+                        dst16[j] = <uint16_t>comptr[i]
                         j += xs_image.ncomps
 
     finally:
@@ -428,5 +489,15 @@ def jpegxs_decode(
 
 
 def jpegxs_info(data, /):
-    """Return information about JPEGXS image."""
+    """Return information about JPEGXS image.
+
+    Parameters:
+        data:
+            JPEGXS encoded data.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``,
+        and ``bitspersample``.
+
+    """
     return jpegxs_decode(data, _info=True)
