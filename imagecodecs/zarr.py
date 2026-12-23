@@ -1,6 +1,6 @@
 # imagecodecs/zarr.py
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -29,37 +29,111 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """Zarr version 3 codecs implemented using imagecodecs.
 
 ArrayArrayCodec (filters):
-    Bitorder, Cms, Delta, Quantize, Xor
+    :py:class:`Bitorder`,
+    :py:class:`Cms`,
+    :py:class:`Delta`,
+    :py:class:`Quantize`,
+    :py:class:`Xor`
 
 ArrayBytesCodec (serializer):
-
     Image formats:
-        Apng, Avif, Bmp, Dds, Exr, Gif, Heif, Htj2k, Jpeg, Jpeg2k, Jpegli,
-        Jpegls, Jpegxl, Jpegxr, Jpegxs, Ljpeg, Pcx, Png, Qoi, Rgbe, Spng,
-        Tga, Tiff, Ultrahdr, Webp, Wic
+        :py:class:`Apng`,
+        :py:class:`Avif`,
+        :py:class:`Bmp`,
+        :py:class:`Dds`,
+        :py:class:`Exr`,
+        :py:class:`Gif`,
+        :py:class:`Heif`,
+        :py:class:`Htj2k`,
+        :py:class:`Jpeg`,
+        :py:class:`Jpeg2k`,
+        :py:class:`Jpegli`,
+        :py:class:`Jpegls`,
+        :py:class:`Jpegxl`,
+        :py:class:`Jpegxr`,
+        :py:class:`Jpegxs`,
+        :py:class:`Ljpeg`,
+        :py:class:`Pcx`,
+        :py:class:`Png`,
+        :py:class:`Qoi`,
+        :py:class:`Rgbe`,
+        :py:class:`Spng`,
+        :py:class:`Tga`,
+        :py:class:`Tiff`,
+        :py:class:`Ultrahdr`,
+        :py:class:`Webp`,
+        :py:class:`Wic`
 
     Image compressors:
-        Ccittfax3, Ccittfax4, Ccittrle, Dicomrle, Pixarlog
+        :py:class:`Ccittfax3`,
+        :py:class:`Ccittfax4`,
+        :py:class:`Ccittrle`,
+        :py:class:`Dicomrle`,
+        :py:class:`Pixarlog`
 
     Scientific compressors:
-        B2nd, Eer, Hcomp, Lerc, Pcodec, Plio, Rcomp, Sperr, Sz3, Wavpack, Zfp
+        :py:class:`B2nd`,
+        :py:class:`Eer`,
+        :py:class:`Hcomp`,
+        :py:class:`Lerc`,
+        :py:class:`Pcodec`,
+        :py:class:`Plio`,
+        :py:class:`Rcomp`,
+        :py:class:`Sperr`,
+        :py:class:`Sz3`,
+        :py:class:`Wavpack`,
+        :py:class:`Zfp`
 
     Shufflers:
-        Bitshuffle, Byteshuffle, Floatpred, Meshopt, Packints
+        :py:class:`Bitshuffle`,
+        :py:class:`Byteshuffle`,
+        :py:class:`Floatpred`,
+        :py:class:`Meshopt`,
+        :py:class:`Packints`
 
     Type conversions:
-        Bfloat16, Float24
+        :py:class:`Bfloat16`,
+        :py:class:`Float24`
 
 BytesBytesCodec (compressors):
-    Aec, Blosc, Blosc2, Brotli, Bz2, Checksum, Chunked, Deflate, Isal, Lz4,
-    Lz4f, Lz4h5, Lzf, Lzfse, Lzham, Lzma, Lzo, Lzw, Openzl, Packbits, Pglz,
-    Snappy, Szip, Zlib, Zlibng, Zopfli, Zstd, Zstd1
+    :py:class:`Aec`,
+    :py:class:`Blosc`,
+    :py:class:`Blosc2`,
+    :py:class:`Brotli`,
+    :py:class:`Bz2`,
+    :py:class:`Checksum`,
+    :py:class:`Chunked`,
+    :py:class:`Deflate`,
+    :py:class:`Isal`,
+    :py:class:`Lz4`,
+    :py:class:`Lz4f`,
+    :py:class:`Lz4h5`,
+    :py:class:`Lzf`,
+    :py:class:`Lzfse`,
+    :py:class:`Lzham`,
+    :py:class:`Lzma`,
+    :py:class:`Lzo`,
+    :py:class:`Lzw`,
+    :py:class:`Openzl`,
+    :py:class:`Packbits`,
+    :py:class:`Pglz`,
+    :py:class:`Snappy`,
+    :py:class:`Szip`,
+    :py:class:`Zlib`,
+    :py:class:`Zlibng`,
+    :py:class:`Zopfli`,
+    :py:class:`Zstd`,
+    :py:class:`Zstd1`
 
 Zarr extension codecs (registered under specification name):
-    JpegCodec ('jpeg')
+    :py:class:`JpegCodec` ('jpeg')
 
 """
 
@@ -172,6 +246,8 @@ if TYPE_CHECKING:
     from zarr.core.array_spec import ArraySpec
     from zarr.core.buffer import Buffer, NDBuffer
     from zarr.core.common import JSON
+
+    from .typing import ByteOrder
 
 from zarr.abc.codec import ArrayArrayCodec, ArrayBytesCodec, BytesBytesCodec
 from zarr.core.common import parse_named_configuration
@@ -287,6 +363,7 @@ class Apng(ArrayBytesCodec):
     primaries: str | None = None
     transfer: str | None = None
     matrix: str | None = None
+    iccprofile: bytes | None = None
 
     def __init__(
         self,
@@ -301,6 +378,7 @@ class Apng(ArrayBytesCodec):
             imagecodecs.APNG.TRANSFER_CHARACTERISTICS | int | str | None
         ) = None,
         matrix: imagecodecs.APNG.MATRIX_COEFFICIENTS | int | str | None = None,
+        iccprofile: bytes | None = None,
     ) -> None:
         if not imagecodecs.APNG.available:
             msg = 'imagecodecs.APNG not available'
@@ -317,11 +395,16 @@ class Apng(ArrayBytesCodec):
                 transfer, imagecodecs.APNG.TRANSFER_CHARACTERISTICS
             ),
             matrix=_enum_name(matrix, imagecodecs.APNG.MATRIX_COEFFICIENTS),
+            iccprofile=None if iccprofile is None else bytes(iccprofile),
         )
 
     @classmethod
     def from_dict(cls, data: dict[str, JSON]) -> Self:
-        return cls(**_parse_config(data, 'apng'))
+        cfg = _parse_config(data, 'apng')
+        iccprofile = cfg.get('iccprofile')
+        if isinstance(iccprofile, str):
+            cfg['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**cfg)
 
     def to_dict(self) -> dict[str, JSON]:
         cfg: dict[str, JSON] = {}
@@ -338,6 +421,8 @@ class Apng(ArrayBytesCodec):
             value = getattr(self, key)
             if value is not None:
                 cfg[key] = value
+        if self.iccprofile is not None:
+            cfg['iccprofile'] = base64.b64encode(self.iccprofile).decode()
         if cfg:
             return {'name': 'imagecodecs_apng', 'configuration': cfg}
         return {'name': 'imagecodecs_apng'}
@@ -371,6 +456,7 @@ class Apng(ArrayBytesCodec):
             primaries=self.primaries,
             transfer=self.transfer,
             matrix=self.matrix,
+            iccprofile=self.iccprofile,
         )
         return chunk_spec.prototype.buffer.from_bytes(encoded)
 
@@ -666,13 +752,13 @@ class Bfloat16(ArrayBytesCodec):
 
     is_fixed_size = True
 
-    byteorder: Literal['>', '<', '='] | None = None
+    byteorder: ByteOrder | None = None
     rounding: str | None = None
 
     def __init__(
         self,
         *,
-        byteorder: Literal['>', '<', '='] | None = None,
+        byteorder: ByteOrder | None = None,
         rounding: imagecodecs.BFLOAT16.ROUND | int | str | None = None,
     ) -> None:
         if not imagecodecs.BFLOAT16.available:
@@ -2448,13 +2534,13 @@ class Float24(ArrayBytesCodec):
 
     is_fixed_size = True
 
-    byteorder: Literal['>', '<', '='] | None = None
+    byteorder: ByteOrder | None = None
     rounding: str | None = None
 
     def __init__(
         self,
         *,
-        byteorder: Literal['>', '<', '='] | None = None,
+        byteorder: ByteOrder | None = None,
         rounding: imagecodecs.FLOAT24.ROUND | int | str | None = None,
     ) -> None:
         if not imagecodecs.FLOAT24.available:
@@ -3249,7 +3335,7 @@ class Jpeg(ArrayBytesCodec):
 
 @dataclass(frozen=True)
 class JpegCodec(ArrayBytesCodec):
-    """JPEG codec for Zarr 3 conforming to the zarr-extensions 'jpeg' spec.
+    """JPEG codec for Zarr 3 conforming to the zarr-extensions spec.
 
     https://github.com/zarr-developers/zarr-extensions/tree/main/codecs/jpeg
 
@@ -3309,7 +3395,7 @@ class JpegCodec(ArrayBytesCodec):
             raise ValueError(msg)
 
         if encoded_color_space not in {'grayscale', 'ycbcr', 'rgb'}:
-            msg = f'invalid {encoded_color_space=!r}'
+            msg = f'invalid {encoded_color_space=!r}'  # type: ignore[unreachable]
             raise ValueError(msg)
         decoded: str | None = decoded_color_space
         if decoded is None:
@@ -3510,8 +3596,10 @@ class Jpeg2k(ArrayBytesCodec):
     is_fixed_size = False
 
     level: int | None = None
+    ratio: float | None = None
     codecformat: str | None = None
     colorspace: str | None = None
+    subsampling: str | tuple[int, int] | None = None
     extrasample: str | None = None
     planar: bool | None = None
     tile: tuple[int, int] | None = None
@@ -3519,7 +3607,10 @@ class Jpeg2k(ArrayBytesCodec):
     resolutions: int | None = None
     reversible: bool | None = None
     mct: bool = True
+    iccprofile: bytes | None = None
     skipres: int | None = None
+    keepcolorspace: bool | None = None
+    applyicc: bool | None = None
     verbose: int | None = None
     numthreads: int | None = None
 
@@ -3527,8 +3618,10 @@ class Jpeg2k(ArrayBytesCodec):
         self,
         *,
         level: int | None = None,
+        ratio: float | None = None,
         codecformat: imagecodecs.JPEG2K.CODEC | int | str | None = None,
         colorspace: imagecodecs.JPEG2K.CLRSPC | int | str | None = None,
+        subsampling: str | tuple[int, int] | None = None,
         extrasample: imagecodecs.JPEG2K.EXTRA | int | str | None = None,
         planar: bool | None = None,
         tile: tuple[int, int] | None = None,
@@ -3536,7 +3629,10 @@ class Jpeg2k(ArrayBytesCodec):
         resolutions: int | None = None,
         reversible: bool | None = None,
         mct: bool = True,
+        iccprofile: bytes | None = None,
         skipres: int | None = None,
+        keepcolorspace: bool | None = None,
+        applyicc: bool | None = None,
         verbose: int | None = None,
         numthreads: int | None = None,
     ) -> None:
@@ -3546,8 +3642,14 @@ class Jpeg2k(ArrayBytesCodec):
         _setattrs(
             self,
             level=None if level is None else int(level),
+            ratio=None if ratio is None else float(ratio),
             codecformat=_enum_name(codecformat, imagecodecs.JPEG2K.CODEC),
             colorspace=_enum_name(colorspace, imagecodecs.JPEG2K.CLRSPC),
+            subsampling=(
+                subsampling
+                if subsampling is None or isinstance(subsampling, str)
+                else (int(subsampling[0]), int(subsampling[1]))
+            ),
             extrasample=_enum_name(extrasample, imagecodecs.JPEG2K.EXTRA),
             planar=None if planar is None else bool(planar),
             tile=None if tile is None else (int(tile[0]), int(tile[1])),
@@ -3557,21 +3659,32 @@ class Jpeg2k(ArrayBytesCodec):
             resolutions=None if resolutions is None else int(resolutions),
             reversible=None if reversible is None else bool(reversible),
             mct=bool(mct),
+            iccprofile=None if iccprofile is None else bytes(iccprofile),
             skipres=None if skipres is None else int(skipres),
+            keepcolorspace=(
+                None if keepcolorspace is None else bool(keepcolorspace)
+            ),
+            applyicc=None if applyicc is None else bool(applyicc),
             verbose=None if verbose is None else int(verbose),
             numthreads=None if numthreads is None else int(numthreads),
         )
 
     @classmethod
     def from_dict(cls, data: dict[str, JSON]) -> Self:
-        return cls(**_parse_config(data, 'jpeg2k'))
+        cfg = _parse_config(data, 'jpeg2k')
+        iccprofile = cfg.get('iccprofile')
+        if isinstance(iccprofile, str):
+            cfg['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**cfg)
 
     def to_dict(self) -> dict[str, JSON]:
         cfg: dict[str, JSON] = {}
         for key in (
             'level',
+            'ratio',
             'codecformat',
             'colorspace',
+            'subsampling',
             'extrasample',
             'planar',
             'tile',
@@ -3579,6 +3692,8 @@ class Jpeg2k(ArrayBytesCodec):
             'resolutions',
             'reversible',
             'skipres',
+            'keepcolorspace',
+            'applyicc',
             'verbose',
             'numthreads',
         ):
@@ -3587,6 +3702,8 @@ class Jpeg2k(ArrayBytesCodec):
                 cfg[key] = value
         if not self.mct:
             cfg['mct'] = False
+        if self.iccprofile is not None:
+            cfg['iccprofile'] = base64.b64encode(self.iccprofile).decode()
         if cfg:
             return {'name': 'imagecodecs_jpeg2k', 'configuration': cfg}
         return {'name': 'imagecodecs_jpeg2k'}
@@ -3598,6 +3715,8 @@ class Jpeg2k(ArrayBytesCodec):
             chunk_bytes.as_numpy_array(),
             planar=self.planar,
             skipres=self.skipres,
+            keepcolorspace=self.keepcolorspace,
+            applyicc=self.applyicc,
             verbose=self.verbose,
             numthreads=self.numthreads,
         )
@@ -3619,8 +3738,10 @@ class Jpeg2k(ArrayBytesCodec):
         encoded = imagecodecs.jpeg2k_encode(
             arr,
             level=self.level,
+            ratio=self.ratio,
             codecformat=self.codecformat,
             colorspace=self.colorspace,
+            subsampling=self.subsampling,
             extrasample=self.extrasample,
             planar=self.planar,
             tile=self.tile,
@@ -3628,6 +3749,7 @@ class Jpeg2k(ArrayBytesCodec):
             bitspersample=self.bitspersample,
             resolutions=self.resolutions,
             mct=self.mct,
+            iccprofile=self.iccprofile,
             numthreads=self.numthreads,
             verbose=self.verbose,
         )
@@ -3927,16 +4049,20 @@ class Jpegxl(ArrayBytesCodec):
     level: int | None = None
     effort: int | None = None
     distance: float | None = None
+    extradistance: float | None = None
     lossless: bool | None = None
     decodingspeed: int | None = None
     photometric: str | None = None
     hasalpha: bool | None = None
+    extrasample: str | None = None
     bitspersample: int | None = None
     planar: bool | None = None
+    frames: bool | None = None
     primaries: str | None = None
     transfer: str | None = None
     whitepoint: str | None = None
     gamma: float | None = None
+    iccprofile: bytes | None = None
     perceptualheuristics: bool | None = None
     usecontainer: bool | None = None
     index: int | None = None
@@ -3949,18 +4075,22 @@ class Jpegxl(ArrayBytesCodec):
         level: int | None = None,
         effort: int | None = None,
         distance: float | None = None,
+        extradistance: float | None = None,
         lossless: bool | None = None,
         decodingspeed: int | None = None,
         photometric: imagecodecs.JPEGXL.COLOR_SPACE | int | str | None = None,
         hasalpha: bool | None = None,
+        extrasample: imagecodecs.JPEGXL.EXTRA | int | str | None = None,
         bitspersample: int | None = None,
         planar: bool | None = None,
+        frames: bool | None = None,
         primaries: imagecodecs.JPEGXL.PRIMARIES | int | str | None = None,
         transfer: (
             imagecodecs.JPEGXL.TRANSFER_FUNCTION | int | str | None
         ) = None,
         whitepoint: imagecodecs.JPEGXL.WHITE_POINT | int | str | None = None,
         gamma: float | None = None,
+        iccprofile: bytes | None = None,
         perceptualheuristics: bool | None = None,
         usecontainer: bool | None = None,
         index: int | None = None,
@@ -3975,6 +4105,9 @@ class Jpegxl(ArrayBytesCodec):
             level=None if level is None else int(level),
             effort=None if effort is None else int(effort),
             distance=None if distance is None else float(distance),
+            extradistance=(
+                None if extradistance is None else float(extradistance)
+            ),
             lossless=None if lossless is None else bool(lossless),
             decodingspeed=(
                 None if decodingspeed is None else int(decodingspeed)
@@ -3986,13 +4119,16 @@ class Jpegxl(ArrayBytesCodec):
                 photometric, imagecodecs.JPEGXL.COLOR_SPACE
             ),
             hasalpha=None if hasalpha is None else bool(hasalpha),
+            extrasample=_enum_name(extrasample, imagecodecs.JPEGXL.EXTRA),
             planar=None if planar is None else bool(planar),
+            frames=None if frames is None else bool(frames),
             primaries=_enum_name(primaries, imagecodecs.JPEGXL.PRIMARIES),
             transfer=_enum_name(
                 transfer, imagecodecs.JPEGXL.TRANSFER_FUNCTION
             ),
             whitepoint=_enum_name(whitepoint, imagecodecs.JPEGXL.WHITE_POINT),
             gamma=None if gamma is None else float(gamma),
+            iccprofile=None if iccprofile is None else bytes(iccprofile),
             perceptualheuristics=(
                 None
                 if perceptualheuristics is None
@@ -4008,7 +4144,11 @@ class Jpegxl(ArrayBytesCodec):
 
     @classmethod
     def from_dict(cls, data: dict[str, JSON]) -> Self:
-        return cls(**_parse_config(data, 'jpegxl'))
+        cfg = _parse_config(data, 'jpegxl')
+        iccprofile = cfg.get('iccprofile')
+        if isinstance(iccprofile, str):
+            cfg['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**cfg)
 
     def to_dict(self) -> dict[str, JSON]:
         cfg: dict[str, JSON] = {}
@@ -4016,12 +4156,15 @@ class Jpegxl(ArrayBytesCodec):
             'level',
             'effort',
             'distance',
+            'extradistance',
             'lossless',
             'decodingspeed',
             'photometric',
             'hasalpha',
+            'extrasample',
             'bitspersample',
             'planar',
+            'frames',
             'primaries',
             'transfer',
             'whitepoint',
@@ -4035,6 +4178,8 @@ class Jpegxl(ArrayBytesCodec):
             value = getattr(self, key)
             if value is not None:
                 cfg[key] = value
+        if self.iccprofile is not None:
+            cfg['iccprofile'] = base64.b64encode(self.iccprofile).decode()
         if cfg:
             return {'name': 'imagecodecs_jpegxl', 'configuration': cfg}
         return {'name': 'imagecodecs_jpegxl'}
@@ -4045,6 +4190,8 @@ class Jpegxl(ArrayBytesCodec):
         decoded = imagecodecs.jpegxl_decode(
             chunk_bytes.as_numpy_array(),
             index=self.index,
+            planar=self.planar,
+            hasalpha=self.hasalpha,
             keeporientation=self.keeporientation,
             numthreads=self.numthreads,
         )
@@ -4068,16 +4215,20 @@ class Jpegxl(ArrayBytesCodec):
             level=self.level,
             effort=self.effort,
             distance=self.distance,
+            extradistance=self.extradistance,
             lossless=self.lossless,
             decodingspeed=self.decodingspeed,
             bitspersample=self.bitspersample,
             photometric=self.photometric,
             hasalpha=self.hasalpha,
+            extrasample=self.extrasample,
             planar=self.planar,
+            frames=self.frames,
             primaries=self.primaries,
             transfer=self.transfer,
             whitepoint=self.whitepoint,
             gamma=self.gamma,
+            iccprofile=self.iccprofile,
             perceptualheuristics=self.perceptualheuristics,
             usecontainer=self.usecontainer,
             numthreads=self.numthreads,
@@ -4107,6 +4258,7 @@ class Jpegxr(ArrayBytesCodec):
     photometric: str | None = None
     hasalpha: bool | None = None
     resolution: tuple[float, float] | None = None
+    iccprofile: bytes | None = None
     fp2int: bool = False
 
     def __init__(
@@ -4116,6 +4268,7 @@ class Jpegxr(ArrayBytesCodec):
         photometric: imagecodecs.JPEGXR.PI | int | str | None = None,
         hasalpha: bool | None = None,
         resolution: tuple[float, float] | None = None,
+        iccprofile: bytes | None = None,
         fp2int: bool = False,
     ) -> None:
         if not imagecodecs.JPEGXR.available:
@@ -4131,12 +4284,17 @@ class Jpegxr(ArrayBytesCodec):
                 if resolution is None
                 else (float(resolution[0]), float(resolution[1]))
             ),
+            iccprofile=None if iccprofile is None else bytes(iccprofile),
             fp2int=bool(fp2int),
         )
 
     @classmethod
     def from_dict(cls, data: dict[str, JSON]) -> Self:
-        return cls(**_parse_config(data, 'jpegxr'))
+        cfg = _parse_config(data, 'jpegxr')
+        iccprofile = cfg.get('iccprofile')
+        if isinstance(iccprofile, str):
+            cfg['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**cfg)
 
     def to_dict(self) -> dict[str, JSON]:
         cfg: dict[str, JSON] = {}
@@ -4144,6 +4302,8 @@ class Jpegxr(ArrayBytesCodec):
             value = getattr(self, key)
             if value is not None:
                 cfg[key] = value
+        if self.iccprofile is not None:
+            cfg['iccprofile'] = base64.b64encode(self.iccprofile).decode()
         if self.fp2int:
             cfg['fp2int'] = True
         if cfg:
@@ -4177,6 +4337,7 @@ class Jpegxr(ArrayBytesCodec):
             photometric=self.photometric,
             hasalpha=self.hasalpha,
             resolution=self.resolution,
+            iccprofile=self.iccprofile,
         )
         return chunk_spec.prototype.buffer.from_bytes(encoded)
 
@@ -5135,7 +5296,7 @@ class Meshopt(ArrayBytesCodec):
 
 @dataclass(frozen=True)
 class Openzl(BytesBytesCodec):
-    """Openzl codec for Zarr 3."""
+    """OpenZL codec for Zarr 3."""
 
     is_fixed_size = False
 
@@ -5574,14 +5735,14 @@ class Pixarlog(ArrayBytesCodec):
 
     level: int | None = None
     deflate: bool = True
-    byteorder: Literal['>', '<', '='] | None = None
+    byteorder: ByteOrder | None = None
 
     def __init__(
         self,
         *,
         level: int | None = None,
         deflate: bool = True,
-        byteorder: Literal['>', '<', '='] | None = None,
+        byteorder: ByteOrder | None = None,
     ) -> None:
         if not imagecodecs.PIXARLOG.available:
             msg = 'imagecodecs.PIXARLOG not available'
@@ -5727,6 +5888,7 @@ class Png(ArrayBytesCodec):
     primaries: str | None = None
     transfer: str | None = None
     matrix: str | None = None
+    iccprofile: bytes | None = None
 
     def __init__(
         self,
@@ -5739,6 +5901,7 @@ class Png(ArrayBytesCodec):
             imagecodecs.PNG.TRANSFER_CHARACTERISTICS | int | str | None
         ) = None,
         matrix: imagecodecs.PNG.MATRIX_COEFFICIENTS | int | str | None = None,
+        iccprofile: bytes | None = None,
     ) -> None:
         if not imagecodecs.PNG.available:
             msg = 'imagecodecs.PNG not available'
@@ -5753,11 +5916,16 @@ class Png(ArrayBytesCodec):
                 transfer, imagecodecs.PNG.TRANSFER_CHARACTERISTICS
             ),
             matrix=_enum_name(matrix, imagecodecs.PNG.MATRIX_COEFFICIENTS),
+            iccprofile=None if iccprofile is None else bytes(iccprofile),
         )
 
     @classmethod
     def from_dict(cls, data: dict[str, JSON]) -> Self:
-        return cls(**_parse_config(data, 'png'))
+        cfg = _parse_config(data, 'png')
+        iccprofile = cfg.get('iccprofile')
+        if isinstance(iccprofile, str):
+            cfg['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**cfg)
 
     def to_dict(self) -> dict[str, JSON]:
         cfg: dict[str, JSON] = {}
@@ -5772,6 +5940,8 @@ class Png(ArrayBytesCodec):
             value = getattr(self, key)
             if value is not None:
                 cfg[key] = value
+        if self.iccprofile is not None:
+            cfg['iccprofile'] = base64.b64encode(self.iccprofile).decode()
         if cfg:
             return {'name': 'imagecodecs_png', 'configuration': cfg}
         return {'name': 'imagecodecs_png'}
@@ -5803,6 +5973,7 @@ class Png(ArrayBytesCodec):
             primaries=self.primaries,
             transfer=self.transfer,
             matrix=self.matrix,
+            iccprofile=self.iccprofile,
         )
         return chunk_spec.prototype.buffer.from_bytes(encoded)
 
@@ -6597,7 +6768,7 @@ class Tiff(ArrayBytesCodec):
     bitspersample: int | None = None
     compression: str | None = None
     subcodec: str | None = None
-    level: int | None = None
+    level: float | None = None
     predictor: bool | str | None = None
     colormap: tuple[tuple[int, ...], ...] | None = None
     iccprofile: bytes | None = None
@@ -6624,7 +6795,7 @@ class Tiff(ArrayBytesCodec):
         bitspersample: int | None = None,
         compression: imagecodecs.TIFF.COMPRESSION | int | str | None = None,
         subcodec: imagecodecs.TIFF.SUBCODEC | int | str | None = None,
-        level: int | None = None,
+        level: float | None = None,
         predictor: bool | imagecodecs.TIFF.PREDICTOR | int | str | None = None,
         colormap: NDArray[Any] | Sequence[Sequence[int]] | None = None,
         iccprofile: bytes | None = None,
@@ -6657,7 +6828,11 @@ class Tiff(ArrayBytesCodec):
             ),
             compression=_enum_name(compression, imagecodecs.TIFF.COMPRESSION),
             subcodec=_enum_name(subcodec, imagecodecs.TIFF.SUBCODEC),
-            level=None if level is None else int(level),
+            level=(
+                None
+                if level is None
+                else int(level) if level == int(level) else float(level)
+            ),
             predictor=(
                 predictor
                 if isinstance(predictor, bool)
@@ -6954,7 +7129,7 @@ class Ultrahdr(ArrayBytesCodec):
 
 @dataclass(frozen=True)
 class Wavpack(ArrayBytesCodec):
-    """Wavpack codec for Zarr 3."""
+    """WavPack codec for Zarr 3."""
 
     is_fixed_size = False
 
@@ -7059,6 +7234,7 @@ class Webp(ArrayBytesCodec):
     index: int | None = None
     hasalpha: bool | None = None
     delay: int | None = None
+    iccprofile: bytes | None = None
     numthreads: int | None = None
 
     def __init__(
@@ -7070,6 +7246,7 @@ class Webp(ArrayBytesCodec):
         index: int | None = None,
         hasalpha: bool | None = None,
         delay: int | None = None,
+        iccprofile: bytes | None = None,
         numthreads: int | None = None,
     ) -> None:
         if not imagecodecs.WEBP.available:
@@ -7084,11 +7261,16 @@ class Webp(ArrayBytesCodec):
             lossless=None if lossless is None else bool(lossless),
             numthreads=None if numthreads is None else int(numthreads),
             delay=None if delay is None else int(delay),
+            iccprofile=None if iccprofile is None else bytes(iccprofile),
         )
 
     @classmethod
     def from_dict(cls, data: dict[str, JSON]) -> Self:
-        return cls(**_parse_config(data, 'webp'))
+        cfg = _parse_config(data, 'webp')
+        iccprofile = cfg.get('iccprofile')
+        if isinstance(iccprofile, str):
+            cfg['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**cfg)
 
     def to_dict(self) -> dict[str, JSON]:
         cfg: dict[str, JSON] = {}
@@ -7104,6 +7286,8 @@ class Webp(ArrayBytesCodec):
             value = getattr(self, key)
             if value is not None:
                 cfg[key] = value
+        if self.iccprofile is not None:
+            cfg['iccprofile'] = base64.b64encode(self.iccprofile).decode()
         if cfg:
             return {'name': 'imagecodecs_webp', 'configuration': cfg}
         return {'name': 'imagecodecs_webp'}
@@ -7137,6 +7321,7 @@ class Webp(ArrayBytesCodec):
             lossless=self.lossless,
             method=self.method,
             delay=self.delay,
+            iccprofile=self.iccprofile,
             numthreads=self.numthreads,
         )
         return chunk_spec.prototype.buffer.from_bytes(encoded)
@@ -7813,12 +7998,12 @@ def register_codecs(
     *,
     verbose: bool = True,
 ) -> None:
-    """Register imagecodecs zarr 3 codecs with zarr.
+    """Register imagecodecs codecs with zarr.
 
     Codec names may include or omit the ``imagecodecs_`` prefix.
     Raise ValueError for unknown names before registering any codecs.
     Codecs implementing zarr-extensions specifications, for example,
-    JpegCodec as ``jpeg``, are registered only if `codecs` is None.
+    JpegCodec as ``jpeg``, are registered only if ``codecs`` is None.
 
     """
     from zarr.registry import register_codec
@@ -7870,7 +8055,7 @@ def _squeeze(
 def _squeeze_shape(
     shape: tuple[int, ...], /, *, planar: bool | None = None
 ) -> tuple[int, ...]:
-    """Return shape without length-1 dimensions, with at least 2D."""
+    """Return shape without length-1 dimensions, with at least 2 dimensions."""
     squeezed = tuple(i for i in shape if i != 1)
     if not squeezed:
         squeezed = (1, 1)
