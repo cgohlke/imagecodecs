@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2025-2026, Christoph Gohlke
+# Copyright (c) 2025-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""HTJ2K (High-Throughput JPEG 2000) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""HTJ2K codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -46,36 +50,56 @@ set_message_level(OJPH_MSG_NO_MSG)
 
 
 class HTJ2K:
-    """HTJ2K codec constants."""
+    """HTJ2K array-bytes codec for lossy and lossless JPEG 2000 Part 15 images.
+
+    HTJ2K (High-Throughput JPEG 2000) replaces the block coder of JPEG 2000
+    with a much faster one while keeping the wavelet transform and codestream
+    structure.
+    Data is stored as raw codestreams or in JPH files.
+
+    Implemented using the `OpenJPH`_ library.
+
+    Specified in ISO/IEC 15444-15 and ITU-T T.814.
+
+    See also :py:class:`JPEG2K`.
+
+    """
 
     available = True
 
     class TILEPART(enum.IntFlag):
-        """HTJ2K tile parts divisions."""
+        """HTJ2K tile-part division flags."""
 
         RESOLUTIONS = 1
         COMPONENTS = 2
 
 
 class Htj2kError(RuntimeError):
-    """HTJ2K codec exceptions."""
+    """HTJ2K codec exception."""
 
 
 def htj2k_init(*, verbose=None):
-    """Initialize HTJ2K codec."""
+    """Initialize HTJ2K codec.
+
+    Parameters:
+        verbose:
+            Verbosity level of OpenJPH messages.
+            Higher values enable more messages.
+
+    """
     cdef:
         OJPH_MSG_LEVEL msglevel = OJPH_MSG_NO_MSG
 
     if verbose is not None:
         msglevel = min(
             OJPH_MSG_NO_MSG,
-            max(OJPH_MSG_ALL_MSG, OJPH_MSG_NO_MSG - int(verbose))
+            max(OJPH_MSG_ALL_MSG, OJPH_MSG_NO_MSG - int(verbose)),
         )
         set_message_level(msglevel)
 
 
 def htj2k_version():
-    """Return OpenJPH library version string."""
+    """Return OpenJPH library version."""
     return (
         f'openjph {OPENJPH_VERSION_MAJOR}.{OPENJPH_VERSION_MINOR}.'
         f'{OPENJPH_VERSION_PATCH}'
@@ -102,7 +126,7 @@ def htj2k_check(const uint8_t[::1] data not None, /):
         # HTJ2K codestreams require a CAP marker segment following SIZ
         if size < 6:
             return None
-        pos = 4 + ((<ssize_t> data[4] << 8) | data[5])
+        pos = 4 + ((<ssize_t>data[4] << 8) | data[5])
         if pos + 2 > size:
             return None
         return data[pos] == 0xFF and data[pos + 1] == 0x50
@@ -130,30 +154,24 @@ def htj2k_encode(
 ):
     """Return HTJ2K encoded image.
 
-    Experimental: float32 input is accepted but its bits are encoded as
-    signed 32-bit integers with an NLT type 3 marker. Lossless roundtrip
-    requires reversible=True. Lossy encoding is possible but quantization
-    errors in bit-pattern space translate to large errors in float values.
-    No color transform is applied to float32 samples, so multi-sample
-    images decode as planar unless htj2k_decode is called with planar=False.
-
-    Args:
+    Parameters:
         data:
             Image to encode.
             Integer (8, 16, or 32-bit) or float32 array of shape
             (height, width), (height, width, samples), or
-            (samples, height, width) if `planar` is True.
+            (samples, height, width) if ``planar`` is ``True``.
         level:
             Quantization level.
             Values in [0.0, 1.0] specify the quantization step size
-            (0 for lossless). Values in (1.0, 100.0] specify a JPEG-like
-            quality factor. By default, the image is encoded losslessly.
+            (0 for lossless).
+            Values in (1.0, 100.0] specify a JPEG-like quality factor.
+            By default, the image is encoded losslessly.
         rgb:
             Apply color transform to non-planar images.
-            By default, the transform is applied to images with 3 or 4
-            samples. Requires at least 3 samples.
+            By default, the transform is applied to images with 3 or 4 samples.
+            Requires at least 3 samples.
         planar:
-            Samples are stored in first dimension of `data`.
+            Samples are stored in first dimension of ``data``.
         bitspersample:
             Number of significant bits per sample.
             By default, the bit depth of the data type.
@@ -162,33 +180,45 @@ def htj2k_encode(
             By default, the image is encoded as a single tile.
         resolutions:
             Number of resolution levels in [1, 33].
-            Limited by the image and tile size. By default, 6.
+            Limited by the image and tile size.
+            Defaults to ``6``.
         reversible:
             Use reversible wavelet transform.
-            By default, True if encoding losslessly.
+            Defaults to ``True`` if encoding losslessly.
         tlm:
             Write tile-part length markers.
         tilepart:
             Tile-part divisions.
-            Combination of HTJ2K.TILEPART flags: RESOLUTIONS, COMPONENTS.
         block_size:
             Code-block size as (width, height).
-            By default, (64, 64).
+            Defaults to ``(64, 64)``.
         prog_order:
             Progression order.
-            One of 'LRCP', 'RLCP', 'RPCL', 'PCRL', or 'CPRL'.
+            One of ``'LRCP'``, ``'RLCP'``, ``'RPCL'``, ``'PCRL'``,
+            or ``'CPRL'``.
         profile:
-            Codestream profile, 'IMF' or 'BROADCAST'.
+            Codestream profile, ``'IMF'`` or ``'BROADCAST'``.
         out:
-            Output destination.
-            None, bytes, bytearray, writable buffer, or output size.
+            Optional output buffer.
 
     Returns:
         HTJ2K codestream.
 
     Raises:
-        Htj2kError: OpenJPH library error.
-        ValueError: Invalid image layout or parameter.
+        Htj2kError:
+            OpenJPH library error.
+        ValueError:
+            Invalid image layout or parameter.
+
+    Notes:
+        Experimental: float32 input is accepted but its bits are encoded as
+        signed 32-bit integers with an NLT type 3 marker.
+        Lossless roundtrip requires ``reversible=True``.
+        Lossy encoding is possible but quantization errors in bit-pattern
+        space translate to large errors in float values.
+        No color transform is applied to float32 samples, so multi-sample
+        images decode as planar unless :py:func:`htj2k_decode` is called
+        with ``planar=False``.
 
     """
     cdef:
@@ -196,8 +226,8 @@ def htj2k_encode(
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t dstsize
         ssize_t srcsize = src.nbytes
-        codestream* cs = NULL
-        mem_outfile* file = NULL
+        codestream *cs = NULL
+        mem_outfile *file = NULL
         size_t out_len
         ssize_t itemsize = src.itemsize
         ui32 tile_w, tile_h, c
@@ -212,8 +242,8 @@ def htj2k_encode(
         bint at_resolutions = False
         bint at_components = False
         bint color_transform = False
-        char* prog_order_str = NULL
-        char* profile_str = NULL
+        char *prog_order_str = NULL
+        char *profile_str = NULL
         ui32 block_w = 0
         ui32 block_h = 0
         ui32 min_dim = 0
@@ -320,21 +350,21 @@ def htj2k_encode(
             if profile_str != NULL:
                 cs.set_profile(profile_str)
             cs.access_siz().set_image_extent(
-                point(<ui32> layout.width, <ui32> layout.height)
+                point(<ui32>layout.width, <ui32>layout.height)
             )
             if tile_w != 0 and tile_h != 0:
                 cs.access_siz().set_tile_size(size(tile_w, tile_h))
-            cs.access_siz().set_num_components(<ui32> layout.samples)
-            for c in range(<ui32> layout.samples):
+            cs.access_siz().set_num_components(<ui32>layout.samples)
+            for c in range(<ui32>layout.samples):
                 cs.access_siz().set_component(
-                    c, point(1, 1), <ui32> layout.bitspersample, is_signed
+                    c, point(1, 1), <ui32>layout.bitspersample, is_signed
                 )
             cs.access_cod().set_reversible(is_reversible)
             if set_decompositions:
                 min_dim = (
-                    <ui32> layout.width
+                    <ui32>layout.width
                     if layout.width < layout.height
-                    else <ui32> layout.height
+                    else <ui32>layout.height
                 )
                 if tile_w != 0 and tile_h != 0:
                     if tile_w < min_dim:
@@ -361,8 +391,8 @@ def htj2k_encode(
                     cs.access_qcd().set_irrev_quant(qstep)
             if is_float:
                 cs.access_nlt().set_nonlinear_transform(
-                    <ui32> 65535,  # ALL_COMPS
-                    <ui8> 3  # OJPH_NLT_BINARY_COMPLEMENT_NLT
+                    <ui32>65535,  # ALL_COMPS
+                    <ui8>3,  # OJPH_NLT_BINARY_COMPLEMENT_NLT
                 )
 
             cs.write_headers(file, NULL, 0)
@@ -370,7 +400,7 @@ def htj2k_encode(
             if itemsize == 1:
                 if is_signed:
                     ret = _copy_to_codestream(
-                        <int8_t*> src.data,
+                        <int8_t*>src.data,
                         cs,
                         layout.height,
                         layout.width,
@@ -379,7 +409,7 @@ def htj2k_encode(
                     )
                 else:
                     ret = _copy_to_codestream(
-                        <uint8_t*> src.data,
+                        <uint8_t*>src.data,
                         cs,
                         layout.height,
                         layout.width,
@@ -389,7 +419,7 @@ def htj2k_encode(
             elif itemsize == 2:
                 if is_signed:
                     ret = _copy_to_codestream(
-                        <int16_t*> src.data,
+                        <int16_t*>src.data,
                         cs,
                         layout.height,
                         layout.width,
@@ -398,7 +428,7 @@ def htj2k_encode(
                     )
                 else:
                     ret = _copy_to_codestream(
-                        <uint16_t*> src.data,
+                        <uint16_t*>src.data,
                         cs,
                         layout.height,
                         layout.width,
@@ -407,7 +437,7 @@ def htj2k_encode(
                     )
             elif is_float:
                 ret = _copy_to_codestream(
-                    <float*> src.data,
+                    <float*>src.data,
                     cs,
                     layout.height,
                     layout.width,
@@ -416,7 +446,7 @@ def htj2k_encode(
                 )
             elif is_signed:
                 ret = _copy_to_codestream(
-                    <int32_t*> src.data,
+                    <int32_t*>src.data,
                     cs,
                     layout.height,
                     layout.width,
@@ -425,7 +455,7 @@ def htj2k_encode(
                 )
             else:
                 ret = _copy_to_codestream(
-                    <uint32_t*> src.data,
+                    <uint32_t*>src.data,
                     cs,
                     layout.height,
                     layout.width,
@@ -439,14 +469,14 @@ def htj2k_encode(
 
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
-            if 0 <= dstsize < <ssize_t> out_len:
+            if 0 <= dstsize < <ssize_t>out_len:
                 raise ValueError('output too small')
             out = _create_output(outtype, out_len)
         dst = out
         dstsize = dst.shape[0]
-        if dstsize < <ssize_t> out_len:
+        if dstsize < <ssize_t>out_len:
             raise ValueError('output too small')
-        memcpy(<void*> dst._data, <const void*> file.get_data(), out_len)
+        memcpy(<void*>dst._data, <const void*>file.get_data(), out_len)
 
         file.close()
 
@@ -477,16 +507,7 @@ def htj2k_decode(
 ):
     """Return decoded HTJ2K image.
 
-    Signed 32-bit images encoded with a binary complement nonlinear
-    transform (NLT type 3) are returned as float32. Otherwise, the dtype is
-    determined by the bit depth and signedness of the encoded image.
-
-    If `planar` is None, multi-component images are returned in the
-    layout of the codestream (samples first if planar), unless a color
-    transform is used. This differs from other codecs, which return
-    samples last by default.
-
-    Args:
+    Parameters:
         data:
             HTJ2K codestream or JPH file.
         planar:
@@ -498,7 +519,7 @@ def htj2k_decode(
         resilient:
             Enable resilience to codestream errors.
         out:
-            Output array.
+            Optional output array.
             Must match shape and dtype of the decoded image.
 
     Returns:
@@ -510,13 +531,23 @@ def htj2k_decode(
         ValueError:
             Unsupported bit depth, mixed components, or subsampled components.
 
+    Notes:
+        Signed 32-bit images encoded with a binary complement nonlinear
+        transform (NLT type 3) are returned as float32. Otherwise, the dtype
+        is determined by the bit depth and signedness of the encoded image.
+
+        If ``planar`` is ``None``, multi-component images are returned in the
+        layout of the codestream (samples first if planar), unless a color
+        transform is used. This differs from other codecs, which return
+        samples last by default.
+
     """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
         ssize_t srcsize = src.shape[0]
-        codestream* cs = NULL
-        mem_infile* file = NULL
+        codestream *cs = NULL
+        mem_infile *file = NULL
         ui32 skipped_res_for_data = 0
         ui32 skipped_res_for_recon = 0
         ui32 bit_depth, c
@@ -542,7 +573,7 @@ def htj2k_decode(
     try:
         with nogil:
             file = new mem_infile()
-            file.open(<ui8*> src._data, <size_t> srcsize)
+            file.open(<ui8*>src._data, <size_t>srcsize)
 
             cs = new codestream()
             if is_resilient:
@@ -554,7 +585,7 @@ def htj2k_decode(
             is_rgb = cs.access_cod().is_using_color_transform()
             if planar_ >= 0 and not is_rgb:
                 # pull lines in the requested output order
-                cs.set_planar(<bint> planar_)
+                cs.set_planar(<bint>planar_)
             cs.create()
 
             # height = cs.access_siz().get_recon_height().y
@@ -572,15 +603,15 @@ def htj2k_decode(
                     0, bd_nlt, signed_nlt, nl_type
                 )
             ):
-                is_float = nl_type == <ui8> 3  # OJPH_NLT_BINARY_COMPLEMENT_NLT
+                is_float = nl_type == <ui8>3  # OJPH_NLT_BINARY_COMPLEMENT_NLT
 
             # TODO: is this necessary/correct?
             # TODO: find dtype compatible with all components?
             # TODO: tests/data/htj2k-codestreams/testfiles_jph/file3_b11.jph
-            for c in range(<ui32> samples):
+            for c in range(<ui32>samples):
                 if (
                     bit_depth != cs.access_siz().get_bit_depth(c)
-                    or is_signed != <bint> cs.access_siz().is_signed(c)
+                    or is_signed != <bint>cs.access_siz().is_signed(c)
                     or cs.access_siz().get_downsampling(c).y != 1
                     or cs.access_siz().get_downsampling(c).x != 1
                 ):
@@ -636,7 +667,7 @@ def htj2k_decode(
             if itemsize == 1:
                 if is_signed:
                     ret = _copy_from_codestream(
-                        <int8_t*> dst.data,
+                        <int8_t*>dst.data,
                         cs,
                         height,
                         width,
@@ -646,7 +677,7 @@ def htj2k_decode(
                     )
                 else:
                     ret = _copy_from_codestream(
-                        <uint8_t*> dst.data,
+                        <uint8_t*>dst.data,
                         cs,
                         height,
                         width,
@@ -657,7 +688,7 @@ def htj2k_decode(
             elif itemsize == 2:
                 if is_signed:
                     ret = _copy_from_codestream(
-                        <int16_t*> dst.data,
+                        <int16_t*>dst.data,
                         cs,
                         height,
                         width,
@@ -667,7 +698,7 @@ def htj2k_decode(
                     )
                 else:
                     ret = _copy_from_codestream(
-                        <uint16_t*> dst.data,
+                        <uint16_t*>dst.data,
                         cs,
                         height,
                         width,
@@ -677,7 +708,7 @@ def htj2k_decode(
                     )
             elif is_float:
                 ret = _copy_from_codestream(
-                    <float*> dst.data,
+                    <float*>dst.data,
                     cs,
                     height,
                     width,
@@ -687,7 +718,7 @@ def htj2k_decode(
                 )
             elif is_signed:
                 ret = _copy_from_codestream(
-                    <int32_t*> dst.data,
+                    <int32_t*>dst.data,
                     cs,
                     height,
                     width,
@@ -697,7 +728,7 @@ def htj2k_decode(
                 )
             else:
                 ret = _copy_from_codestream(
-                    <uint32_t*> dst.data,
+                    <uint32_t*>dst.data,
                     cs,
                     height,
                     width,
@@ -729,9 +760,24 @@ def htj2k_info(
     skipres=None,
     resilient=False,
 ):
-    """Return information about decoded HTJ2K image.
+    """Return information about HTJ2K image.
 
-    Arguments are the same as for :py:func:`htj2k_decode`.
+    Parameters:
+        data:
+            HTJ2K codestream or JPH file.
+        planar:
+            Describe samples in first dimension.
+            Ignored for images using a color transform.
+        skipres:
+            Number of highest resolution levels to skip.
+            Integer or (skipped_for_data, skipped_for_reconstruction).
+        resilient:
+            Enable resilience to codestream errors.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``bitspersample``,
+        ``rgb``, ``planar``, ``tile``, ``resolutions``, ``reversible``,
+        ``block_size``, and ``prog_order``.
 
     """
     return htj2k_decode(
@@ -743,7 +789,7 @@ def htj2k_info(
     )
 
 
-cdef dict _htj2k_info(codestream* cs, bint planar):
+cdef dict _htj2k_info(codestream *cs, bint planar):
     """Return metadata of HTJ2K codestream after reading headers."""
     cdef:
         ui32 width = (
@@ -765,9 +811,7 @@ cdef dict _htj2k_info(codestream* cs, bint planar):
 
     return {
         'rgb': True if cs.access_cod().is_using_color_transform() else False,
-        'planar': (
-            planar if cs.access_siz().get_num_components() > 1 else None
-        ),
+        'planar': planar if cs.access_siz().get_num_components() > 1 else None,
         'tile': tile,
         'resolutions': int(cs.access_cod().get_num_decompositions()) + 1,
         'reversible': True if cs.access_cod().is_reversible() else False,
@@ -789,8 +833,8 @@ ctypedef fused data_t:
 
 
 cdef int _copy_to_codestream(
-    const data_t* src,
-    codestream* cs,
+    const data_t *src,
+    codestream *cs,
     const ssize_t height,
     const ssize_t width,
     const ssize_t samples,
@@ -798,7 +842,7 @@ cdef int _copy_to_codestream(
 ) except -1 nogil:
     """Copy buffer to ojph codestream."""
     cdef:
-        line_buf* line = NULL
+        line_buf *line = NULL
         ssize_t j
         ui32 c = 0
 
@@ -807,23 +851,23 @@ cdef int _copy_to_codestream(
         raise Htj2kError('unexpected line buffer')
 
     if is_planar or samples == 1:
-        for c in range(<ui32> samples):
+        for c in range(<ui32>samples):
             for _i in range(height):
                 for j in range(_min(width, line.size)):
                     if data_t is float:
                         memcpy(&line.i32[j], &src[j], 4)
                     else:
-                        line.i32[j] = <si32> src[j]
+                        line.i32[j] = <si32>src[j]
                 line = cs.exchange(line, c)
                 src += width
     else:
         for _i in range(height):
-            for c in range(<ui32> samples):
+            for c in range(<ui32>samples):
                 for j in range(_min(width, line.size)):
                     if data_t is float:
                         memcpy(&line.i32[j], &src[j * samples + c], 4)
                     else:
-                        line.i32[j] = <si32> src[j * samples + c]
+                        line.i32[j] = <si32>src[j * samples + c]
                 line = cs.exchange(line, c)
             src += width * samples
 
@@ -831,8 +875,8 @@ cdef int _copy_to_codestream(
 
 
 cdef int _copy_from_codestream(
-    data_t* dst,
-    codestream* cs,
+    data_t *dst,
+    codestream *cs,
     const ssize_t height,
     const ssize_t width,
     const ssize_t samples,
@@ -841,9 +885,17 @@ cdef int _copy_from_codestream(
 ) except -1 nogil:
     """Copy ojph codestream to buffer."""
     cdef:
-        line_buf* line = NULL
+        line_buf *line = NULL
         ssize_t i, j, stride, row_base
         ui32 c = 0
+        ui32 bit_depth = cs.access_siz().get_bit_depth(0)
+        # lossy or reduced resolution samples can exceed the nominal range
+        si32 vmax = INT32_MAX >> (32 - bit_depth)
+        si32 vmin = -vmax - 1
+
+    if bit_depth < 32 and not cs.access_siz().is_signed(0):
+        vmin = 0
+        vmax = vmax * 2 + 1
 
     if samples == 1:
         for _i in range(height):
@@ -854,23 +906,23 @@ cdef int _copy_from_codestream(
                 if data_t is float:
                     memcpy(&dst[j], &line.i32[j], 4)
                 else:
-                    dst[j] = <data_t> line.i32[j]
+                    dst[j] = <data_t>_clamp(line.i32[j], vmin, vmax)
             dst += width
 
     elif is_planar and to_planar:
-        for c in range(<ui32> samples):
+        for c in range(<ui32>samples):
             for _i in range(height):
                 line = cs.pull(c)
                 for j in range(_min(width, line.size)):
                     if data_t is float:
                         memcpy(&dst[j], &line.i32[j], 4)
                     else:
-                        dst[j] = <data_t> line.i32[j]
+                        dst[j] = <data_t>_clamp(line.i32[j], vmin, vmax)
                 dst += width
 
     elif is_planar and not to_planar:
         stride = width * samples
-        for c in range(<ui32> samples):
+        for c in range(<ui32>samples):
             for i in range(height):
                 line = cs.pull(c)
                 row_base = i * stride + c
@@ -878,34 +930,44 @@ cdef int _copy_from_codestream(
                     if data_t is float:
                         memcpy(&dst[row_base + j * samples], &line.i32[j], 4)
                     else:
-                        dst[row_base + j * samples] = <data_t> line.i32[j]
+                        dst[row_base + j * samples] = <data_t>_clamp(
+                            line.i32[j], vmin, vmax
+                        )
 
     elif not is_planar and not to_planar:
         stride = width * samples
         for _i in range(height):
-            for c in range(<ui32> samples):
+            for c in range(<ui32>samples):
                 line = cs.pull(c)
                 for j in range(_min(width, line.size)):
                     if data_t is float:
                         memcpy(&dst[j * samples + c], &line.i32[j], 4)
                     else:
-                        dst[j * samples + c] = <data_t> line.i32[j]
+                        dst[j * samples + c] = <data_t>_clamp(
+                            line.i32[j], vmin, vmax
+                        )
             dst += stride
 
     elif not is_planar and to_planar:
         stride = height * width
         for i in range(height):
-            for c in range(<ui32> samples):
+            for c in range(<ui32>samples):
                 line = cs.pull(c)
                 row_base = c * stride + i * width
                 for j in range(_min(width, line.size)):
                     if data_t is float:
                         memcpy(&dst[row_base + j], &line.i32[j], 4)
                     else:
-                        dst[row_base + j] = <data_t> line.i32[j]
+                        dst[row_base + j] = <data_t>_clamp(
+                            line.i32[j], vmin, vmax
+                        )
 
     return 0
 
 
+cdef inline si32 _clamp(si32 value, si32 vmin, si32 vmax) noexcept nogil:
+    return vmin if value < vmin else (vmax if value > vmax else value)
+
+
 cdef inline ssize_t _min(ssize_t a, size_t b) noexcept nogil:
-    return a if <ssize_t> b >= a else <ssize_t> b
+    return a if <ssize_t>b >= a else <ssize_t>b
