@@ -1,6 +1,6 @@
 # imagecodecs/numcodecs.py
 
-# Copyright (c) 2021-2026, Christoph Gohlke
+# Copyright (c) 2021-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -28,6 +28,10 @@
 # CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
+
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
 """Numcodecs implemented using imagecodecs."""
 
@@ -136,6 +140,8 @@ if TYPE_CHECKING:
 
     from numpy.typing import ArrayLike, DTypeLike, NDArray
 
+    from .typing import ByteOrder
+
 
 class Aec(Codec):  # type: ignore[misc]
     """AEC codec for numcodecs."""
@@ -199,6 +205,7 @@ class Apng(Codec):  # type: ignore[misc]
             imagecodecs.APNG.TRANSFER_CHARACTERISTICS | int | str | None
         ) = None,
         matrix: imagecodecs.APNG.MATRIX_COEFFICIENTS | int | str | None = None,
+        iccprofile: bytes | None = None,
         squeeze: Literal[False] | Sequence[int] | None = None,
     ) -> None:
         if not imagecodecs.APNG.available:
@@ -217,6 +224,7 @@ class Apng(Codec):  # type: ignore[misc]
             transfer, imagecodecs.APNG.TRANSFER_CHARACTERISTICS
         )
         self.matrix = _enum_name(matrix, imagecodecs.APNG.MATRIX_COEFFICIENTS)
+        self.iccprofile = None if iccprofile is None else bytes(iccprofile)
         self.squeeze = squeeze
 
     def encode(self, buf: Any) -> Any:
@@ -231,10 +239,27 @@ class Apng(Codec):  # type: ignore[misc]
             primaries=self.primaries,
             transfer=self.transfer,
             matrix=self.matrix,
+            iccprofile=self.iccprofile,
         )
 
     def decode(self, buf: Any, out: Any = None) -> Any:
         return imagecodecs.apng_decode(buf, out=out)
+
+    def get_config(self) -> dict[str, Any]:
+        """Return dictionary holding configuration parameters."""
+        config: dict[str, Any] = super().get_config()
+        if self.iccprofile is not None:
+            config['iccprofile'] = base64.b64encode(self.iccprofile).decode()
+        return config
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> Self:
+        """Instantiate codec from configuration object."""
+        config = dict(config)
+        iccprofile = config.get('iccprofile')
+        if isinstance(iccprofile, str):
+            config['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**config)
 
 
 class Avif(Codec):  # type: ignore[misc]
@@ -398,7 +423,7 @@ class Bfloat16(Codec):  # type: ignore[misc]
     def __init__(
         self,
         *,
-        byteorder: Literal['>', '<', '='] | None = None,
+        byteorder: ByteOrder | None = None,
         rounding: imagecodecs.BFLOAT16.ROUND | int | str | None = None,
     ) -> None:
         if not imagecodecs.BFLOAT16.available:
@@ -678,7 +703,7 @@ class Byteshuffle(Codec):  # type: ignore[misc]
 
 
 class Bz2(Codec):  # type: ignore[misc]
-    """Bz2 codec for numcodecs."""
+    """BZ2 codec for numcodecs."""
 
     codec_id = 'imagecodecs_bz2'
 
@@ -1174,7 +1199,7 @@ class Delta(Codec):  # type: ignore[misc]
 
 
 class Dicomrle(Codec):  # type: ignore[misc]
-    """DICOMRLE codec for numcodecs."""
+    """DICOM RLE codec for numcodecs."""
 
     codec_id = 'imagecodecs_dicomrle'
 
@@ -1292,7 +1317,7 @@ class Float24(Codec):  # type: ignore[misc]
     def __init__(
         self,
         *,
-        byteorder: Literal['>', '<', '='] | None = None,
+        byteorder: ByteOrder | None = None,
         rounding: imagecodecs.FLOAT24.ROUND | int | str | None = None,
     ) -> None:
         if not imagecodecs.FLOAT24.available:
@@ -1672,8 +1697,10 @@ class Jpeg2k(Codec):  # type: ignore[misc]
         self,
         *,
         level: int | None = None,
+        ratio: float | None = None,
         codecformat: imagecodecs.JPEG2K.CODEC | int | str | None = None,
         colorspace: imagecodecs.JPEG2K.CLRSPC | int | str | None = None,
+        subsampling: str | tuple[int, int] | None = None,
         extrasample: imagecodecs.JPEG2K.EXTRA | int | str | None = None,
         planar: bool | None = None,
         tile: tuple[int, int] | None = None,
@@ -1681,7 +1708,10 @@ class Jpeg2k(Codec):  # type: ignore[misc]
         resolutions: int | None = None,
         reversible: bool | None = None,
         mct: bool = True,
+        iccprofile: bytes | None = None,
         skipres: int | None = None,
+        keepcolorspace: bool | None = None,
+        applyicc: bool | None = None,
         verbose: int | None = None,
         numthreads: int | None = None,
         squeeze: Literal[False] | Sequence[int] | None = None,
@@ -1691,8 +1721,14 @@ class Jpeg2k(Codec):  # type: ignore[misc]
             raise ValueError(msg)
 
         self.level = None if level is None else int(level)
+        self.ratio = None if ratio is None else float(ratio)
         self.codecformat = _enum_name(codecformat, imagecodecs.JPEG2K.CODEC)
         self.colorspace = _enum_name(colorspace, imagecodecs.JPEG2K.CLRSPC)
+        self.subsampling = (
+            subsampling
+            if subsampling is None or isinstance(subsampling, str)
+            else (int(subsampling[0]), int(subsampling[1]))
+        )
         self.extrasample = _enum_name(extrasample, imagecodecs.JPEG2K.EXTRA)
         self.planar = None if planar is None else bool(planar)
         self.tile = None if tile is None else (int(tile[0]), int(tile[1]))
@@ -1703,7 +1739,12 @@ class Jpeg2k(Codec):  # type: ignore[misc]
         self.resolutions = None if resolutions is None else int(resolutions)
         self.numthreads = None if numthreads is None else int(numthreads)
         self.mct = bool(mct)
+        self.iccprofile = None if iccprofile is None else bytes(iccprofile)
         self.skipres = None if skipres is None else int(skipres)
+        self.keepcolorspace = (
+            None if keepcolorspace is None else bool(keepcolorspace)
+        )
+        self.applyicc = None if applyicc is None else bool(applyicc)
         self.verbose = None if verbose is None else int(verbose)
         self.squeeze = squeeze
 
@@ -1712,8 +1753,10 @@ class Jpeg2k(Codec):  # type: ignore[misc]
         return imagecodecs.jpeg2k_encode(
             buf,
             level=self.level,
+            ratio=self.ratio,
             codecformat=self.codecformat,
             colorspace=self.colorspace,
+            subsampling=self.subsampling,
             extrasample=self.extrasample,
             planar=self.planar,
             tile=self.tile,
@@ -1721,6 +1764,7 @@ class Jpeg2k(Codec):  # type: ignore[misc]
             bitspersample=self.bitspersample,
             resolutions=self.resolutions,
             mct=self.mct,
+            iccprofile=self.iccprofile,
             numthreads=self.numthreads,
             verbose=self.verbose,
         )
@@ -1730,14 +1774,32 @@ class Jpeg2k(Codec):  # type: ignore[misc]
             buf,
             planar=self.planar,
             skipres=self.skipres,
+            keepcolorspace=self.keepcolorspace,
+            applyicc=self.applyicc,
             verbose=self.verbose,
             numthreads=self.numthreads,
             out=out,
         )
 
+    def get_config(self) -> dict[str, Any]:
+        """Return dictionary holding configuration parameters."""
+        config: dict[str, Any] = super().get_config()
+        if self.iccprofile is not None:
+            config['iccprofile'] = base64.b64encode(self.iccprofile).decode()
+        return config
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> Self:
+        """Instantiate codec from configuration object."""
+        config = dict(config)
+        iccprofile = config.get('iccprofile')
+        if isinstance(iccprofile, str):
+            config['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**config)
+
 
 class Jpegli(Codec):  # type: ignore[misc]
-    """Jpegli codec for numcodecs."""
+    """JPEGLI codec for numcodecs."""
 
     codec_id = 'imagecodecs_jpegli'
 
@@ -1913,18 +1975,22 @@ class Jpegxl(Codec):  # type: ignore[misc]
         level: int | None = None,
         effort: int | None = None,
         distance: float | None = None,
+        extradistance: float | None = None,
         lossless: bool | None = None,
         decodingspeed: int | None = None,
         photometric: imagecodecs.JPEGXL.COLOR_SPACE | int | str | None = None,
         hasalpha: bool | None = None,
+        extrasample: imagecodecs.JPEGXL.EXTRA | int | str | None = None,
         bitspersample: int | None = None,
         planar: bool | None = None,
+        frames: bool | None = None,
         primaries: imagecodecs.JPEGXL.PRIMARIES | int | str | None = None,
         transfer: (
             imagecodecs.JPEGXL.TRANSFER_FUNCTION | int | str | None
         ) = None,
         whitepoint: imagecodecs.JPEGXL.WHITE_POINT | int | str | None = None,
         gamma: float | None = None,
+        iccprofile: bytes | None = None,
         perceptualheuristics: bool | None = None,
         usecontainer: bool | None = None,
         squeeze: Literal[False] | Sequence[int] | None = None,
@@ -1941,6 +2007,9 @@ class Jpegxl(Codec):  # type: ignore[misc]
         self.level = None if level is None else int(level)
         self.effort = None if effort is None else int(effort)
         self.distance = None if distance is None else float(distance)
+        self.extradistance = (
+            None if extradistance is None else float(extradistance)
+        )
         self.lossless = None if lossless is None else bool(lossless)
         self.decodingspeed = (
             None if decodingspeed is None else int(decodingspeed)
@@ -1952,7 +2021,9 @@ class Jpegxl(Codec):  # type: ignore[misc]
             photometric, imagecodecs.JPEGXL.COLOR_SPACE
         )
         self.hasalpha = None if hasalpha is None else bool(hasalpha)
+        self.extrasample = _enum_name(extrasample, imagecodecs.JPEGXL.EXTRA)
         self.planar = None if planar is None else bool(planar)
+        self.frames = None if frames is None else bool(frames)
         self.primaries = _enum_name(primaries, imagecodecs.JPEGXL.PRIMARIES)
         self.transfer = _enum_name(
             transfer, imagecodecs.JPEGXL.TRANSFER_FUNCTION
@@ -1961,6 +2032,7 @@ class Jpegxl(Codec):  # type: ignore[misc]
             whitepoint, imagecodecs.JPEGXL.WHITE_POINT
         )
         self.gamma = None if gamma is None else float(gamma)
+        self.iccprofile = None if iccprofile is None else bytes(iccprofile)
         self.perceptualheuristics = (
             None
             if perceptualheuristics is None
@@ -1983,16 +2055,20 @@ class Jpegxl(Codec):  # type: ignore[misc]
             level=self.level,
             effort=self.effort,
             distance=self.distance,
+            extradistance=self.extradistance,
             lossless=self.lossless,
             decodingspeed=self.decodingspeed,
             bitspersample=self.bitspersample,
             photometric=self.photometric,
             hasalpha=self.hasalpha,
+            extrasample=self.extrasample,
             planar=self.planar,
+            frames=self.frames,
             primaries=self.primaries,
             transfer=self.transfer,
             whitepoint=self.whitepoint,
             gamma=self.gamma,
+            iccprofile=self.iccprofile,
             usecontainer=self.usecontainer,
             perceptualheuristics=self.perceptualheuristics,
             numthreads=self.numthreads,
@@ -2002,10 +2078,28 @@ class Jpegxl(Codec):  # type: ignore[misc]
         return imagecodecs.jpegxl_decode(
             buf,
             index=self.index,
+            planar=self.planar,
+            hasalpha=self.hasalpha,
             keeporientation=self.keeporientation,
             numthreads=self.numthreads,
             out=out,
         )
+
+    def get_config(self) -> dict[str, Any]:
+        """Return dictionary holding configuration parameters."""
+        config: dict[str, Any] = super().get_config()
+        if self.iccprofile is not None:
+            config['iccprofile'] = base64.b64encode(self.iccprofile).decode()
+        return config
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> Self:
+        """Instantiate codec from configuration object."""
+        config = dict(config)
+        iccprofile = config.get('iccprofile')
+        if isinstance(iccprofile, str):
+            config['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**config)
 
 
 class Jpegxr(Codec):  # type: ignore[misc]
@@ -2020,6 +2114,7 @@ class Jpegxr(Codec):  # type: ignore[misc]
         photometric: imagecodecs.JPEGXR.PI | int | str | None = None,
         hasalpha: bool | None = None,
         resolution: tuple[float, float] | None = None,
+        iccprofile: bytes | None = None,
         fp2int: bool = False,
         squeeze: Literal[False] | Sequence[int] | None = None,
     ) -> None:
@@ -2036,6 +2131,7 @@ class Jpegxr(Codec):  # type: ignore[misc]
             else (float(resolution[0]), float(resolution[1]))
         )
         self.fp2int = bool(fp2int)
+        self.iccprofile = None if iccprofile is None else bytes(iccprofile)
         self.squeeze = squeeze
 
     def encode(self, buf: Any) -> Any:
@@ -2046,10 +2142,27 @@ class Jpegxr(Codec):  # type: ignore[misc]
             photometric=self.photometric,
             hasalpha=self.hasalpha,
             resolution=self.resolution,
+            iccprofile=self.iccprofile,
         )
 
     def decode(self, buf: Any, out: Any = None) -> Any:
         return imagecodecs.jpegxr_decode(buf, fp2int=self.fp2int, out=out)
+
+    def get_config(self) -> dict[str, Any]:
+        """Return dictionary holding configuration parameters."""
+        config: dict[str, Any] = super().get_config()
+        if self.iccprofile is not None:
+            config['iccprofile'] = base64.b64encode(self.iccprofile).decode()
+        return config
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> Self:
+        """Instantiate codec from configuration object."""
+        config = dict(config)
+        iccprofile = config.get('iccprofile')
+        if isinstance(iccprofile, str):
+            config['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**config)
 
 
 class Jpegxs(Codec):  # type: ignore[misc]
@@ -2388,7 +2501,7 @@ class Lzw(Codec):  # type: ignore[misc]
 
 
 class Meshopt(Codec):  # type: ignore[misc]
-    """MESHOPT codec for numcodecs."""
+    """Meshopt codec for numcodecs."""
 
     codec_id = 'imagecodecs_meshopt'
 
@@ -2432,7 +2545,7 @@ class Meshopt(Codec):  # type: ignore[misc]
 
 
 class Openzl(Codec):  # type: ignore[misc]
-    """Openzl codec for numcodecs."""
+    """OpenZL codec for numcodecs."""
 
     codec_id = 'imagecodecs_openzl'
 
@@ -2614,7 +2727,7 @@ class Pglz(Codec):  # type: ignore[misc]
 
 
 class Pixarlog(Codec):  # type: ignore[misc]
-    """Pixarlog codec for numcodecs."""
+    """PixarLog codec for numcodecs."""
 
     codec_id = 'imagecodecs_pixarlog'
 
@@ -2700,6 +2813,7 @@ class Png(Codec):  # type: ignore[misc]
             imagecodecs.PNG.TRANSFER_CHARACTERISTICS | int | str | None
         ) = None,
         matrix: imagecodecs.PNG.MATRIX_COEFFICIENTS | int | str | None = None,
+        iccprofile: bytes | None = None,
         squeeze: Literal[False] | Sequence[int] | None = None,
     ) -> None:
         if not imagecodecs.PNG.available:
@@ -2714,6 +2828,7 @@ class Png(Codec):  # type: ignore[misc]
             transfer, imagecodecs.PNG.TRANSFER_CHARACTERISTICS
         )
         self.matrix = _enum_name(matrix, imagecodecs.PNG.MATRIX_COEFFICIENTS)
+        self.iccprofile = None if iccprofile is None else bytes(iccprofile)
         self.squeeze = squeeze
 
     def encode(self, buf: Any) -> Any:
@@ -2726,10 +2841,27 @@ class Png(Codec):  # type: ignore[misc]
             primaries=self.primaries,
             transfer=self.transfer,
             matrix=self.matrix,
+            iccprofile=self.iccprofile,
         )
 
     def decode(self, buf: Any, out: Any = None) -> Any:
         return imagecodecs.png_decode(buf, out=out)
+
+    def get_config(self) -> dict[str, Any]:
+        """Return dictionary holding configuration parameters."""
+        config: dict[str, Any] = super().get_config()
+        if self.iccprofile is not None:
+            config['iccprofile'] = base64.b64encode(self.iccprofile).decode()
+        return config
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> Self:
+        """Instantiate codec from configuration object."""
+        config = dict(config)
+        iccprofile = config.get('iccprofile')
+        if isinstance(iccprofile, str):
+            config['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**config)
 
 
 class Qoi(Codec):  # type: ignore[misc]
@@ -2785,7 +2917,7 @@ class Quantize(Codec):  # type: ignore[misc]
 
 
 class Hcomp(Codec):  # type: ignore[misc]
-    """Hcomp codec for numcodecs."""
+    """HCOMP codec for numcodecs."""
 
     codec_id = 'imagecodecs_hcomp'
 
@@ -2824,7 +2956,7 @@ class Hcomp(Codec):  # type: ignore[misc]
 
 
 class Rcomp(Codec):  # type: ignore[misc]
-    """Rcomp codec for numcodecs."""
+    """RCOMP codec for numcodecs."""
 
     codec_id = 'imagecodecs_rcomp'
 
@@ -2970,7 +3102,7 @@ class Sperr(Codec):  # type: ignore[misc]
             buf,
             level=self.level,
             mode=self.mode,
-            chunks=self.chunks,  # mypy: ignore[arg-type]
+            chunks=self.chunks,
             header=self.header,
             numthreads=self.numthreads,
         )
@@ -3144,7 +3276,7 @@ class Tiff(Codec):  # type: ignore[misc]
         bitspersample: int | None = None,
         compression: imagecodecs.TIFF.COMPRESSION | int | str | None = None,
         subcodec: imagecodecs.TIFF.SUBCODEC | int | str | None = None,
-        level: int | None = None,
+        level: float | None = None,
         predictor: bool | imagecodecs.TIFF.PREDICTOR | int | str | None = None,
         colormap: ArrayLike | None = None,
         iccprofile: bytes | None = None,
@@ -3181,7 +3313,10 @@ class Tiff(Codec):  # type: ignore[misc]
             compression, imagecodecs.TIFF.COMPRESSION
         )
         self.subcodec = _enum_name(subcodec, imagecodecs.TIFF.SUBCODEC)
-        self.level = None if level is None else int(level)
+        if level is None:
+            self.level = None
+        else:
+            self.level = int(level) if level == int(level) else float(level)
         self.predictor = (
             predictor
             if isinstance(predictor, bool)
@@ -3370,6 +3505,7 @@ class Webp(Codec):  # type: ignore[misc]
         index: int | None = None,
         hasalpha: bool | None = None,
         delay: int | None = None,
+        iccprofile: bytes | None = None,
         numthreads: int | None = None,
         squeeze: Literal[False] | Sequence[int] | None = None,
     ) -> None:
@@ -3384,6 +3520,7 @@ class Webp(Codec):  # type: ignore[misc]
         self.lossless = None if lossless is None else bool(lossless)
         self.numthreads = None if numthreads is None else int(numthreads)
         self.delay = None if delay is None else int(delay)
+        self.iccprofile = None if iccprofile is None else bytes(iccprofile)
         self.squeeze = squeeze
 
     def encode(self, buf: Any) -> Any:
@@ -3394,6 +3531,7 @@ class Webp(Codec):  # type: ignore[misc]
             lossless=self.lossless,
             method=self.method,
             delay=self.delay,
+            iccprofile=self.iccprofile,
             numthreads=self.numthreads,
         )
 
@@ -3402,9 +3540,25 @@ class Webp(Codec):  # type: ignore[misc]
             buf, index=self.index, hasalpha=self.hasalpha, out=out
         )
 
+    def get_config(self) -> dict[str, Any]:
+        """Return dictionary holding configuration parameters."""
+        config: dict[str, Any] = super().get_config()
+        if self.iccprofile is not None:
+            config['iccprofile'] = base64.b64encode(self.iccprofile).decode()
+        return config
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> Self:
+        """Instantiate codec from configuration object."""
+        config = dict(config)
+        iccprofile = config.get('iccprofile')
+        if isinstance(iccprofile, str):
+            config['iccprofile'] = base64.b64decode(iccprofile.encode())
+        return cls(**config)
+
 
 class Wavpack(Codec):  # type: ignore[misc]
-    """Wavpack codec for numcodecs."""
+    """WavPack codec for numcodecs."""
 
     codec_id = 'imagecodecs_wavpack'
 
@@ -3702,7 +3856,7 @@ class Zstd(Codec):  # type: ignore[misc]
 
 
 class Zstd1(Codec):  # type: ignore[misc]
-    """Zstd1 codec for numcodecs."""
+    """ZSTD1 codec for numcodecs."""
 
     codec_id = 'imagecodecs_zstd1'
 
@@ -3742,7 +3896,7 @@ class Zstd1(Codec):  # type: ignore[misc]
 
 
 def _flat(buf: Any, /) -> memoryview | None:
-    """Return contiguous bytes-view of numpy array if possible, else None."""
+    """Return contiguous bytes view of NumPy array if possible, else None."""
     if buf is None:
         return None
     view = memoryview(buf)
@@ -3752,7 +3906,7 @@ def _flat(buf: Any, /) -> memoryview | None:
 
 
 def _contiguous(buf: Any, /) -> memoryview:
-    """Return buffer as contiguous view of bytes."""
+    """Return buffer as contiguous bytes view."""
     view = memoryview(buf)
     if not view.contiguous:
         view = memoryview(numpy.ascontiguousarray(buf))
@@ -3766,7 +3920,7 @@ def _image(
     *,
     planar: bool | None = None,
 ) -> NDArray[Any]:
-    """Return buffer as squeezed numpy array with at least 2 dimensions."""
+    """Return buffer as squeezed NumPy array with at least 2 dimensions."""
     arr: NDArray[Any] = numpy.asarray(buf)
     if squeeze is not None and not squeeze:
         return arr
@@ -3846,7 +4000,7 @@ def register_codecs(
     force: bool = False,
     verbose: bool = True,
 ) -> None:
-    """Register imagecodecs.numcodecs codecs with numcodecs.
+    """Register imagecodecs codecs with numcodecs.
 
     Codec names may include or omit the ``imagecodecs_`` prefix.
     Raise ValueError for unknown names before registering any codecs.
