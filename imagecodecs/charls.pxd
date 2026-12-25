@@ -1,6 +1,6 @@
 # imagecodecs/charls.pxd
 
-# Cython declarations for the `CharLS 2.4.3` library.
+# Cython declarations for the `CharLS 2.4.6` library.
 # https://github.com/team-charls/charls
 
 from libc.stdint cimport int32_t, uint32_t
@@ -115,7 +115,7 @@ cdef extern from 'charls/charls.h' nogil:
         CHARLS_SPIFF_RESOLUTION_UNITS_DOTS_PER_INCH
         CHARLS_SPIFF_RESOLUTION_UNITS_DOTS_PER_CENTIMETER
 
-    ctypedef enum charls_spiff_entry_tag:
+    enum charls_spiff_entry_tag:
         CHARLS_SPIFF_ENTRY_TAG_TRANSFER_CHARACTERISTICS
         CHARLS_SPIFF_ENTRY_TAG_COMPONENT_REGISTRATION
         CHARLS_SPIFF_ENTRY_TAG_IMAGE_ORIENTATION
@@ -133,16 +133,16 @@ cdef extern from 'charls/charls.h' nogil:
         CHARLS_SPIFF_ENTRY_TAG_SET_REFERENCE
 
     ctypedef int32_t (*charls_at_comment_handler)(
-        const void* data,
+        const void *data,
         size_t size,
-        void* user_context
+        void *user_context,
     ) nogil
 
     ctypedef int32_t (*charls_at_application_data_handler)(
         int32_t application_data_id,
-        const void* data,
+        const void *data,
         size_t size,
-        void* user_context
+        void *user_context,
     ) nogil
 
     struct charls_jpegls_decoder:
@@ -176,196 +176,193 @@ cdef extern from 'charls/charls.h' nogil:
         int32_t bits_per_sample
         int32_t component_count
 
-    const void* charls_get_jpegls_category()
-
-    const char* charls_get_version_string()
+    const char *charls_get_version_string()
 
     void charls_get_version_number(
-        int32_t* major,
-        int32_t* minor,
-        int32_t* patch
+        int32_t *major,
+        int32_t *minor,
+        int32_t *patch,
     )
 
-    const char* charls_get_error_message(
-        charls_jpegls_errc error_value
+    const char *charls_get_error_message(
+        charls_jpegls_errc error_value,
     )
 
-    charls_jpegls_decoder* charls_jpegls_decoder_create()
+    charls_jpegls_decoder *charls_jpegls_decoder_create()
 
     void charls_jpegls_decoder_destroy(
-        const charls_jpegls_decoder* decoder
+        const charls_jpegls_decoder *decoder,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_set_source_buffer(
-        charls_jpegls_decoder* decoder,
-        const void* source_buffer,
-        size_t source_size_bytes
+        charls_jpegls_decoder *decoder,
+        const void *source_buffer,
+        size_t source_size_bytes,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_read_spiff_header(
-        charls_jpegls_decoder* decoder,
-        charls_spiff_header* spiff_header,
-        int32_t* header_found
+        charls_jpegls_decoder *decoder,
+        charls_spiff_header *spiff_header,
+        int32_t *header_found,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_read_header(
-        charls_jpegls_decoder* decoder
+        charls_jpegls_decoder *decoder,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_get_frame_info(
-        const charls_jpegls_decoder* decoder,
-        charls_frame_info* frame_info
+        const charls_jpegls_decoder *decoder,
+        charls_frame_info *frame_info,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_get_near_lossless(
-        const charls_jpegls_decoder* decoder,
+        const charls_jpegls_decoder *decoder,
         int32_t component,
-        int32_t* near_lossless
+        int32_t *near_lossless,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_get_interleave_mode(
-        const charls_jpegls_decoder* decoder,
-        charls_interleave_mode* interleave_mode
+        const charls_jpegls_decoder *decoder,
+        charls_interleave_mode *interleave_mode,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_get_preset_coding_parameters(
-        const charls_jpegls_decoder* decoder,
+        const charls_jpegls_decoder *decoder,
         int32_t reserved,
-        charls_jpegls_pc_parameters* preset_coding_parameters
+        charls_jpegls_pc_parameters *preset_coding_parameters,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_get_color_transformation(
-        const charls_jpegls_decoder* decoder,
-        charls_color_transformation* color_transformation
+        const charls_jpegls_decoder *decoder,
+        charls_color_transformation *color_transformation,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_get_destination_size(
-        const charls_jpegls_decoder* decoder,
+        const charls_jpegls_decoder *decoder,
         uint32_t stride,
-        size_t* destination_size_bytes
+        size_t *destination_size_bytes,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_decode_to_buffer(
-        const charls_jpegls_decoder* decoder,
-        void* destination_buffer,
+        charls_jpegls_decoder *decoder,
+        void *destination_buffer,
         size_t destination_size_bytes,
-        uint32_t stride
+        uint32_t stride,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_at_comment(
-        charls_jpegls_decoder* decoder,
+        charls_jpegls_decoder *decoder,
         charls_at_comment_handler handler,
-        void* user_context
+        void *user_context,
     )
 
     charls_jpegls_errc charls_jpegls_decoder_at_application_data(
-        charls_jpegls_decoder* decoder,
+        charls_jpegls_decoder *decoder,
         charls_at_application_data_handler handler,
-        void* user_context
+        void *user_context,
     )
 
-    charls_jpegls_encoder* charls_jpegls_encoder_create()
+    charls_jpegls_encoder *charls_jpegls_encoder_create()
 
     void charls_jpegls_encoder_destroy(
-        const charls_jpegls_encoder* encoder
+        const charls_jpegls_encoder *encoder,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_set_frame_info(
-        charls_jpegls_encoder* encoder,
-        const charls_frame_info* frame_info
+        charls_jpegls_encoder *encoder,
+        const charls_frame_info *frame_info,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_set_near_lossless(
-        charls_jpegls_encoder* encoder,
-        int32_t near_lossless
+        charls_jpegls_encoder *encoder,
+        int32_t near_lossless,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_set_encoding_options(
-        charls_jpegls_encoder* encoder,
-        charls_encoding_options encoding_options
+        charls_jpegls_encoder *encoder,
+        charls_encoding_options encoding_options,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_set_interleave_mode(
-        charls_jpegls_encoder* encoder,
-        charls_interleave_mode interleave_mode
+        charls_jpegls_encoder *encoder,
+        charls_interleave_mode interleave_mode,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_set_preset_coding_parameters(
-        charls_jpegls_encoder* encoder,
-        const charls_jpegls_pc_parameters* preset_coding_parameters
+        charls_jpegls_encoder *encoder,
+        const charls_jpegls_pc_parameters *preset_coding_parameters,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_set_color_transformation(
-        charls_jpegls_encoder* encoder,
-        charls_color_transformation color_transformation
+        charls_jpegls_encoder *encoder,
+        charls_color_transformation color_transformation,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_get_estimated_destination_size(
-        const charls_jpegls_encoder* encoder,
-        size_t* size_in_bytes
+        const charls_jpegls_encoder *encoder,
+        size_t *size_in_bytes,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_set_destination_buffer(
-        charls_jpegls_encoder* encoder,
-        void* destination_buffer,
-        size_t destination_size
+        charls_jpegls_encoder *encoder,
+        void *destination_buffer,
+        size_t destination_size_bytes,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_write_standard_spiff_header(
-        charls_jpegls_encoder* encoder,
+        charls_jpegls_encoder *encoder,
         charls_spiff_color_space color_space,
         charls_spiff_resolution_units resolution_units,
         uint32_t vertical_resolution,
-        uint32_t horizontal_resolution
+        uint32_t horizontal_resolution,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_write_spiff_header(
-        charls_jpegls_encoder* encoder,
-        const charls_spiff_header* spiff_header
+        charls_jpegls_encoder *encoder,
+        const charls_spiff_header *spiff_header,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_write_spiff_entry(
-        charls_jpegls_encoder* encoder,
+        charls_jpegls_encoder *encoder,
         uint32_t entry_tag,
-        const void* entry_data,
-        size_t entry_data_size
+        const void *entry_data,
+        size_t entry_data_size_bytes,
     )
 
-    charls_jpegls_errc \
-        charls_jpegls_encoder_write_spiff_end_of_directory_entry(
-            charls_jpegls_encoder* encoder
-        )
+    charls_jpegls_errc charls_jpegls_encoder_write_spiff_end_of_directory_entry(
+        charls_jpegls_encoder *encoder,
+    )
 
     charls_jpegls_errc charls_jpegls_encoder_write_comment(
-        charls_jpegls_encoder* encoder,
-        const void* comment,
-        size_t comment_size_bytes
+        charls_jpegls_encoder *encoder,
+        const void *comment,
+        size_t comment_size_bytes,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_write_application_data(
-        charls_jpegls_encoder* encoder,
+        charls_jpegls_encoder *encoder,
         int32_t application_data_id,
-        const void* application_data,
-        size_t application_data_size_bytes
+        const void *application_data,
+        size_t application_data_size_bytes,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_encode_from_buffer(
-        charls_jpegls_encoder* encoder,
-        const void* source_buffer,
-        size_t source_size,
-        uint32_t stride
+        charls_jpegls_encoder *encoder,
+        const void *source_buffer,
+        size_t source_size_bytes,
+        uint32_t stride,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_get_bytes_written(
-        const charls_jpegls_encoder* encoder,
-        size_t* bytes_written
+        const charls_jpegls_encoder *encoder,
+        size_t *bytes_written,
     )
 
     charls_jpegls_errc charls_jpegls_encoder_rewind(
-        charls_jpegls_encoder* encoder
+        charls_jpegls_encoder *encoder,
     )
 
     charls_jpegls_errc charls_validate_spiff_header(
-        const charls_spiff_header* spiff_header,
-        const charls_frame_info* frame_info
+        const charls_spiff_header *spiff_header,
+        const charls_frame_info *frame_info,
     )
