@@ -1,7 +1,8 @@
 # imagecodecs/lerc.pxd
 
-# Cython declarations for the `LERC 4.3.0` library.
+# Cython declarations for the `LERC 4.3.1` library.
 # https://github.com/Esri/lerc
+
 
 cdef extern from 'Lerc_c_api.h' nogil:
 
@@ -10,40 +11,44 @@ cdef extern from 'Lerc_c_api.h' nogil:
     int LERC_VERSION_PATCH
     int LERC_VERSION_NUMBER
 
-    bint LERC_AT_LEAST_VERSION(int, int, int)
+    bint LERC_AT_LEAST_VERSION(
+        int,
+        int,
+        int,
+    )
 
     ctypedef unsigned int lerc_status
 
     lerc_status lerc_computeCompressedSize(
-        const void* pData,
+        const void *pData,
         unsigned int dataType,
         int nDepth,
         int nCols,
         int nRows,
         int nBands,
         int nMasks,
-        const unsigned char* pValidBytes,
+        const unsigned char *pValidBytes,
         double maxZErr,
-        unsigned int* numBytes
+        unsigned int *numBytes,
     )
 
     lerc_status lerc_encode_c 'lerc_encode'(
-        const void* pData,
+        const void *pData,
         unsigned int dataType,
         int nDepth,
         int nCols,
         int nRows,
         int nBands,
         int nMasks,
-        const unsigned char* pValidBytes,
+        const unsigned char *pValidBytes,
         double maxZErr,
-        unsigned char* pOutBuffer,
+        unsigned char *pOutBuffer,
         unsigned int outBufferSize,
-        unsigned int* nBytesWritten
+        unsigned int *nBytesWritten,
     )
 
     lerc_status lerc_computeCompressedSizeForVersion(
-        const void* pData,
+        const void *pData,
         int codecVersion,
         unsigned int dataType,
         int nDepth,
@@ -51,13 +56,13 @@ cdef extern from 'Lerc_c_api.h' nogil:
         int nRows,
         int nBands,
         int nMasks,
-        const unsigned char* pValidBytes,
+        const unsigned char *pValidBytes,
         double maxZErr,
-        unsigned int* numBytes
+        unsigned int *numBytes,
     )
 
     lerc_status lerc_encodeForVersion(
-        const void* pData,
+        const void *pData,
         int codecVersion,
         unsigned int dataType,
         int nDepth,
@@ -65,118 +70,120 @@ cdef extern from 'Lerc_c_api.h' nogil:
         int nRows,
         int nBands,
         int nMasks,
-        const unsigned char* pValidBytes,
+        const unsigned char *pValidBytes,
         double maxZErr,
-        unsigned char* pOutBuffer,
+        unsigned char *pOutBuffer,
         unsigned int outBufferSize,
-        unsigned int* nBytesWritten
+        unsigned int *nBytesWritten,
     )
 
     lerc_status lerc_getBlobInfo(
-        const unsigned char* pLercBlob,
+        const unsigned char *pLercBlob,
         unsigned int blobSize,
-        unsigned int* infoArray,
-        double* dataRangeArray,
+        unsigned int *infoArray,
+        double *dataRangeArray,
         int infoArraySize,
-        int dataRangeArraySize
+        int dataRangeArraySize,
     )
 
     lerc_status lerc_getDataRanges(
-        const unsigned char* pLercBlob,
+        const unsigned char *pLercBlob,
         unsigned int blobSize,
         int nDepth,
         int nBands,
-        double* pMins,
-        double* pMaxs
+        double *pMins,
+        double *pMaxs,
     )
 
     lerc_status lerc_decode_c 'lerc_decode'(
-        const unsigned char* pLercBlob,
+        const unsigned char *pLercBlob,
         unsigned int blobSize,
         int nMasks,
-        unsigned char* pValidBytes,
+        unsigned char *pValidBytes,
         int nDepth,
         int nCols,
         int nRows,
         int nBands,
         unsigned int dataType,
-        void* pData
+        void *pData,
     )
 
     lerc_status lerc_decodeToDouble(
-        const unsigned char* pLercBlob,
+        const unsigned char *pLercBlob,
         unsigned int blobSize,
         int nMasks,
-        unsigned char* pValidBytes,
+        unsigned char *pValidBytes,
         int nDepth,
         int nCols,
         int nRows,
         int nBands,
-        double* pData
+        double *pData,
     )
 
     lerc_status lerc_computeCompressedSize_4D(
-        const void* pData,
+        const void *pData,
         unsigned int dataType,
         int nDepth,
         int nCols,
         int nRows,
         int nBands,
         int nMasks,
-        const unsigned char* pValidBytes,
+        const unsigned char *pValidBytes,
         double maxZErr,
-        unsigned int* numBytes,
-        const unsigned char* pUsesNoData,
-        const double* noDataValues
+        unsigned int *numBytes,
+        const unsigned char *pUsesNoData,
+        const double *noDataValues,
     )
 
     lerc_status lerc_encode_4D(
-        const void* pData,
+        const void *pData,
         unsigned int dataType,
         int nDepth,
         int nCols,
         int nRows,
         int nBands,
         int nMasks,
-        const unsigned char* pValidBytes,
+        const unsigned char *pValidBytes,
         double maxZErr,
-        unsigned char* pOutBuffer,
+        unsigned char *pOutBuffer,
         unsigned int outBufferSize,
-        unsigned int* nBytesWritten,
-        const unsigned char* pUsesNoData,
-        const double* noDataValues
+        unsigned int *nBytesWritten,
+        const unsigned char *pUsesNoData,
+        const double *noDataValues,
     )
 
     lerc_status lerc_decode_4D(
-        const unsigned char* pLercBlob,
+        const unsigned char *pLercBlob,
         unsigned int blobSize,
         int nMasks,
-        unsigned char* pValidBytes,
+        unsigned char *pValidBytes,
         int nDepth,
         int nCols,
         int nRows,
         int nBands,
         unsigned int dataType,
-        void* pData,
-        unsigned char* pUsesNoData,
-        double* noDataValues
+        void *pData,
+        unsigned char *pUsesNoData,
+        double *noDataValues,
     )
 
     lerc_status lerc_decodeToDouble_4D(
-        const unsigned char* pLercBlob,
+        const unsigned char *pLercBlob,
         unsigned int blobSize,
         int nMasks,
-        unsigned char* pValidBytes,
+        unsigned char *pValidBytes,
         int nDepth,
         int nCols,
         int nRows,
         int nBands,
-        double* pData,
-        unsigned char* pUsesNoData,
-        double* noDataValues
+        double *pData,
+        unsigned char *pUsesNoData,
+        double *noDataValues,
     )
 
+
 # cdef extern from 'Lerc_types.h' nogil:  # C++ header
+
 
 ctypedef enum ErrCode:
     Ok
@@ -187,6 +194,7 @@ ctypedef enum ErrCode:
     HasNoData
     DimensionsTooLarge
 
+
 ctypedef enum DataType:
     dt_char
     dt_uchar
@@ -196,6 +204,7 @@ ctypedef enum DataType:
     dt_uint
     dt_float
     dt_double
+
 
 ctypedef enum InfoArrOrder:
     version
@@ -209,6 +218,7 @@ ctypedef enum InfoArrOrder:
     nMasks
     nDepth
     nUsesNoDataValue
+
 
 ctypedef enum DataRangeArrOrder:
     zMin
