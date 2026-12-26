@@ -3,6 +3,7 @@
 # Cython declarations for the `libultrahdr 2.0.0` library.
 # https://github.com/google/libultrahdr
 
+
 cdef extern from 'ultrahdr_api.h' nogil:
 
     int UHDR_LIB_VER_MAJOR
@@ -10,7 +11,7 @@ cdef extern from 'ultrahdr_api.h' nogil:
     int UHDR_LIB_VER_PATCH
     int UHDR_LIB_VERSION
 
-    char* UHDR_LIB_VERSION_STR
+    char *UHDR_LIB_VERSION_STR
 
     ctypedef enum uhdr_img_fmt_t:
         UHDR_IMG_FMT_UNSPECIFIED
@@ -93,11 +94,11 @@ cdef extern from 'ultrahdr_api.h' nogil:
         uhdr_color_range_t range
         unsigned int w
         unsigned int h
-        (void*)[3] planes
+        (void *)[3] planes
         unsigned int[3] stride
 
     ctypedef struct uhdr_compressed_image_t:
-        void* data
+        void *data
         size_t data_sz
         size_t capacity
         uhdr_color_gamut_t cg
@@ -105,7 +106,7 @@ cdef extern from 'ultrahdr_api.h' nogil:
         uhdr_color_range_t range
 
     ctypedef struct uhdr_mem_block_t:
-        void* data
+        void *data
         size_t data_sz
         size_t capacity
 
@@ -124,205 +125,205 @@ cdef extern from 'ultrahdr_api.h' nogil:
 
     # Encoder APIs
 
-    uhdr_codec_private_t* uhdr_create_encoder()
+    uhdr_codec_private_t *uhdr_create_encoder()
 
     void uhdr_release_encoder(
-        uhdr_codec_private_t* enc
+        uhdr_codec_private_t *enc,
     )
 
     uhdr_error_info_t uhdr_enc_set_raw_image(
-        uhdr_codec_private_t* enc,
-        uhdr_raw_image_t* img,
-        uhdr_img_label_t intent
+        uhdr_codec_private_t *enc,
+        uhdr_raw_image_t *img,
+        uhdr_img_label_t intent,
     )
 
     uhdr_error_info_t uhdr_enc_set_compressed_image(
-        uhdr_codec_private_t* enc,
-        uhdr_compressed_image_t* img,
-        uhdr_img_label_t intent
+        uhdr_codec_private_t *enc,
+        uhdr_compressed_image_t *img,
+        uhdr_img_label_t intent,
     )
 
     uhdr_error_info_t uhdr_enc_set_gainmap_image(
-        uhdr_codec_private_t* enc,
-        uhdr_compressed_image_t* img,
-        uhdr_gainmap_metadata_t* metadata
+        uhdr_codec_private_t *enc,
+        uhdr_compressed_image_t *img,
+        uhdr_gainmap_metadata_t *metadata,
     )
 
     uhdr_error_info_t uhdr_enc_set_quality(
-        uhdr_codec_private_t* enc,
+        uhdr_codec_private_t *enc,
         int quality,
-        uhdr_img_label_t intent
+        uhdr_img_label_t intent,
     )
 
     uhdr_error_info_t uhdr_enc_set_exif_data(
-        uhdr_codec_private_t* enc,
-        uhdr_mem_block_t* exif
+        uhdr_codec_private_t *enc,
+        uhdr_mem_block_t *exif,
     )
 
     uhdr_error_info_t uhdr_enc_set_using_multi_channel_gainmap(
-        uhdr_codec_private_t* enc,
-        int use_multi_channel_gainmap
+        uhdr_codec_private_t *enc,
+        int use_multi_channel_gainmap,
     )
 
     uhdr_error_info_t uhdr_enc_set_gainmap_scale_factor(
-        uhdr_codec_private_t* enc,
-        int gainmap_scale_factor
+        uhdr_codec_private_t *enc,
+        int gainmap_scale_factor,
     )
 
     uhdr_error_info_t uhdr_enc_set_gainmap_gamma(
-        uhdr_codec_private_t* enc,
-        float gamma
+        uhdr_codec_private_t *enc,
+        float gamma,
     )
 
     uhdr_error_info_t uhdr_enc_set_min_max_content_boost(
-        uhdr_codec_private_t* enc,
+        uhdr_codec_private_t *enc,
         float min_boost,
-        float max_boost
+        float max_boost,
     )
 
     uhdr_error_info_t uhdr_enc_set_target_display_peak_brightness(
-        uhdr_codec_private_t* enc,
-        float nits
+        uhdr_codec_private_t *enc,
+        float nits,
     )
 
     uhdr_error_info_t uhdr_enc_set_preset(
-        uhdr_codec_private_t* enc,
-        uhdr_enc_preset_t preset
+        uhdr_codec_private_t *enc,
+        uhdr_enc_preset_t preset,
     )
 
     uhdr_error_info_t uhdr_enc_set_output_format(
-        uhdr_codec_private_t* enc,
-        uhdr_codec_t media_type
+        uhdr_codec_private_t *enc,
+        uhdr_codec_t media_type,
     )
 
     uhdr_error_info_t uhdr_encode(
-        uhdr_codec_private_t* enc
+        uhdr_codec_private_t *enc,
     )
 
-    uhdr_compressed_image_t* uhdr_get_encoded_stream(
-        uhdr_codec_private_t* enc
+    uhdr_compressed_image_t *uhdr_get_encoded_stream(
+        uhdr_codec_private_t *enc,
     )
 
     void uhdr_reset_encoder(
-        uhdr_codec_private_t* enc
+        uhdr_codec_private_t *enc,
     )
 
     # Decoder APIs
 
     int is_uhdr_image(
-        void* data,
-        int size
+        void *data,
+        int size,
     )
 
-    uhdr_codec_private_t* uhdr_create_decoder()
+    uhdr_codec_private_t *uhdr_create_decoder()
 
     void uhdr_release_decoder(
-        uhdr_codec_private_t* dec
+        uhdr_codec_private_t *dec,
     )
 
     uhdr_error_info_t uhdr_dec_set_image(
-        uhdr_codec_private_t* dec,
-        uhdr_compressed_image_t* img
+        uhdr_codec_private_t *dec,
+        uhdr_compressed_image_t *img,
     )
 
     uhdr_error_info_t uhdr_dec_set_out_img_format(
-        uhdr_codec_private_t* dec,
-        uhdr_img_fmt_t fmt
+        uhdr_codec_private_t *dec,
+        uhdr_img_fmt_t fmt,
     )
 
     uhdr_error_info_t uhdr_dec_set_out_color_transfer(
-        uhdr_codec_private_t* dec,
-        uhdr_color_transfer_t ct
+        uhdr_codec_private_t *dec,
+        uhdr_color_transfer_t ct,
     )
 
     uhdr_error_info_t uhdr_dec_set_out_max_display_boost(
-        uhdr_codec_private_t* dec,
-        float display_boost
+        uhdr_codec_private_t *dec,
+        float display_boost,
     )
 
     uhdr_error_info_t uhdr_dec_probe(
-        uhdr_codec_private_t* dec
+        uhdr_codec_private_t *dec,
     )
 
     int uhdr_dec_get_image_width(
-        uhdr_codec_private_t* dec
+        uhdr_codec_private_t *dec,
     )
 
     int uhdr_dec_get_image_height(
-        uhdr_codec_private_t* dec
+        uhdr_codec_private_t *dec,
     )
 
     int uhdr_dec_get_gainmap_width(
-        uhdr_codec_private_t* dec
+        uhdr_codec_private_t *dec,
     )
 
     int uhdr_dec_get_gainmap_height(
-        uhdr_codec_private_t* dec
+        uhdr_codec_private_t *dec,
     )
 
-    uhdr_mem_block_t* uhdr_dec_get_exif(
-        uhdr_codec_private_t* dec
+    uhdr_mem_block_t *uhdr_dec_get_exif(
+        uhdr_codec_private_t *dec,
     )
 
-    uhdr_mem_block_t* uhdr_dec_get_icc(
-        uhdr_codec_private_t* dec
+    uhdr_mem_block_t *uhdr_dec_get_icc(
+        uhdr_codec_private_t *dec,
     )
 
-    uhdr_mem_block_t* uhdr_dec_get_base_image(
-        uhdr_codec_private_t* dec
+    uhdr_mem_block_t *uhdr_dec_get_base_image(
+        uhdr_codec_private_t *dec,
     )
 
-    uhdr_mem_block_t* uhdr_dec_get_gainmap_image(
-        uhdr_codec_private_t* dec
+    uhdr_mem_block_t *uhdr_dec_get_gainmap_image(
+        uhdr_codec_private_t *dec,
     )
 
-    uhdr_gainmap_metadata_t* uhdr_dec_get_gainmap_metadata(
-        uhdr_codec_private_t* dec
+    uhdr_gainmap_metadata_t *uhdr_dec_get_gainmap_metadata(
+        uhdr_codec_private_t *dec,
     )
 
     uhdr_error_info_t uhdr_decode(
-        uhdr_codec_private_t* dec
+        uhdr_codec_private_t *dec,
     )
 
-    uhdr_raw_image_t* uhdr_get_decoded_image(
-        uhdr_codec_private_t* dec
+    uhdr_raw_image_t *uhdr_get_decoded_image(
+        uhdr_codec_private_t *dec,
     )
 
-    uhdr_raw_image_t* uhdr_get_decoded_gainmap_image(
-        uhdr_codec_private_t* dec
+    uhdr_raw_image_t *uhdr_get_decoded_gainmap_image(
+        uhdr_codec_private_t *dec,
     )
 
     void uhdr_reset_decoder(
-        uhdr_codec_private_t* dec
+        uhdr_codec_private_t *dec,
     )
 
     # Common APIs
 
     uhdr_error_info_t uhdr_enable_gpu_acceleration(
-        uhdr_codec_private_t* codec,
-        int enable
+        uhdr_codec_private_t *codec,
+        int enable,
     )
 
     uhdr_error_info_t uhdr_add_effect_mirror(
-        uhdr_codec_private_t* codec,
-        uhdr_mirror_direction_t direction
+        uhdr_codec_private_t *codec,
+        uhdr_mirror_direction_t direction,
     )
 
     uhdr_error_info_t uhdr_add_effect_rotate(
-        uhdr_codec_private_t* codec,
-        int degrees
+        uhdr_codec_private_t *codec,
+        int degrees,
     )
 
     uhdr_error_info_t uhdr_add_effect_crop(
-        uhdr_codec_private_t* codec,
+        uhdr_codec_private_t *codec,
         int left,
         int right,
         int top,
-        int bottom
+        int bottom,
     )
 
     uhdr_error_info_t uhdr_add_effect_resize(
-        uhdr_codec_private_t* codec,
+        uhdr_codec_private_t *codec,
         int width,
-        int height
+        int height,
     )
