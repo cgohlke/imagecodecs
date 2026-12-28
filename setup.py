@@ -6,8 +6,13 @@
 
 """Imagecodecs package Setuptools script."""
 
-import contextlib
 import os
+
+os.environ['SETUPTOOLS_SCM_IGNORE_VCS_ROOTS'] = os.path.realpath(
+    os.path.dirname(os.path.abspath(__file__))
+)
+
+import contextlib
 import re
 import shutil
 import sys
@@ -30,7 +35,7 @@ MSVC = sys.platform == 'win32' and 'GCC' not in sys.version
 if LIMITED_API and not GIL_DISABLED:
     py_limited_api = True
     define_macros = [
-        ('Py_LIMITED_API', 0x030C0000),
+        ('Py_LIMITED_API', '0x030C0000'),
         ('CYTHON_LIMITED_API', '1'),
     ]
     setup_options = {'bdist_wheel': {'py_limited_api': 'cp312'}}
@@ -95,7 +100,7 @@ if 'sdist' in sys.argv:
         fh.write(fix_docstring_examples(readme))
 
     license_text = search(
-        r'(# Copyright.*?(?:\r\n|\r|\n))(?:\r\n|\r|\n)+r""',
+        r'(# Copyright.*?(?:\r\n|\r|\n))(?:\r\n|\r|\n)',
         code,
         re.MULTILINE | re.DOTALL,
     )
@@ -502,6 +507,7 @@ def customize_build_cgohlke(
             'Advapi32',
             'Userenv',
             'Bcrypt',
+            'Synchronization',
             'ntdll',
         ]
 
@@ -605,9 +611,13 @@ def customize_build_cgohlke(
     if 'lzma' in extensions:
         extensions['lzma']['define_macros'].append(('LZMA_API_STATIC', 1))
     if 'tiff' in extensions:
-        extensions['tiff']['define_macros'].extend(
-            (('LZMA_API_STATIC', 1), ('LERC_STATIC', 1))
-        )
+        extensions['tiff']['define_macros'] = [
+            ('LZMA_API_STATIC', 1),
+            ('LERC_STATIC', 1),
+            ('OPJ_STATIC', 1),
+            ('JXL_STATIC_DEFINE', 1),
+            ('JXL_THREADS_STATIC_DEFINE', 1),
+        ]
         extensions['tiff']['libraries'] = [
             'tiff',
             'jpeg',
@@ -618,6 +628,16 @@ def customize_build_cgohlke(
             'lzma',
             'deflatestatic',
             'Lerc',
+            # JPEG 2000 and XL dependencies
+            # 'openjp2',
+            # 'jxl',
+            # 'jxl_cms',
+            # 'jxl_threads',
+            # 'brotlienc',
+            # 'brotlidec',
+            # 'brotlicommon',
+            # 'hwy',
+            # 'lcms2',
         ]
     if 'jpegxl' in extensions:
         extensions['jpegxl']['define_macros'].extend(
@@ -1172,7 +1192,7 @@ EXT_MODULES = cythonize(
         )
         if key in OPTIONS
     },
-)
+)  # type: ignore[no-untyped-call]
 
 package_data = ['*.pyi', 'py.typed']
 if not os.environ.get('PYODIDE', ''):
@@ -1191,7 +1211,7 @@ setup(
     project_urls={
         'Bug Tracker': 'https://github.com/cgohlke/imagecodecs/issues',
         'Source Code': 'https://github.com/cgohlke/imagecodecs',
-        # 'Documentation': 'https://www.cgohlke.com/docs/imagecodecs/',
+        'Documentation': 'https://www.cgohlke.com/docs/imagecodecs/',
     },
     python_requires='>=3.12',
     install_requires=['numpy>=2.1'],
@@ -1233,10 +1253,11 @@ setup(
     options=setup_options,
     classifiers=[
         'Development Status :: 4 - Beta',
-        'Intended Audience :: Science/Research',
+        'Environment :: WebAssembly :: Emscripten',
         'Intended Audience :: Developers',
+        'Intended Audience :: Science/Research',
         'Operating System :: Microsoft :: Windows',
-        'Operating System :: POSIX',
+        'Operating System :: POSIX :: Linux',
         'Operating System :: MacOS',
         'Programming Language :: C',
         'Programming Language :: Cython',
@@ -1245,8 +1266,14 @@ setup(
         'Programming Language :: Python :: 3.13',
         'Programming Language :: Python :: 3.14',
         'Programming Language :: Python :: 3.15',
+        'Programming Language :: Python :: Free Threading :: 3 - Stable',
         'Programming Language :: Python :: Implementation :: CPython',
+        'Topic :: Multimedia :: Graphics :: Graphics Conversion',
+        'Topic :: Scientific/Engineering :: Bio-Informatics',
+        'Topic :: Scientific/Engineering :: Image Processing',
+        'Topic :: Software Development :: Libraries',
+        'Topic :: System :: Archiving :: Compression',
+        'Topic :: Scientific/Engineering',
+        'Typing :: Typed',
     ],
 )
-
-# mypy: allow-untyped-defs, allow-untyped-calls
