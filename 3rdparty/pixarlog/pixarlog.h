@@ -32,9 +32,7 @@ typedef SSIZE_T ssize_t;
 #define PIXARLOG_ZLIB_ERROR -5
 
 void
-pixarlog_init(
-    void
-);
+pixarlog_init(void);
 
 ssize_t
 pixarlog_decode(
