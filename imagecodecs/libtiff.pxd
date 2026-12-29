@@ -1,6 +1,6 @@
 # imagecodecs/libtiff.pxd
 
-# Cython declarations for the `libtiff 4.7.2` library.
+# Cython declarations for the `libtiff 4.7.2` library (master branch).
 # https://gitlab.com/libtiff/libtiff
 
 from libc.stddef cimport wchar_t
@@ -21,14 +21,35 @@ cdef extern from '<stdarg.h>' nogil:
     ctypedef struct va_list:
         pass
 
-cdef extern from 'tiffio.h' nogil:
 
-    char* TIFFLIB_VERSION_STR
+cdef extern from 'tiffio.h' nogil:
+    """
+    /* not defined in libtiff <= 4.7.2 */
+    #ifndef TIFFTAG_JPEG2000_PSNR
+    #define TIFFTAG_JPEG2000_PSNR 65572
+    #endif
+    #ifndef TIFFTAG_JXL_LOSSYNESS
+    #define TIFFTAG_JXL_LOSSYNESS 65565
+    #define JXL_LOSSY 1
+    #endif
+    #ifndef TIFFTAG_JXL_DISTANCE
+    #define TIFFTAG_JXL_DISTANCE 65537
+    #endif
+    """
+
+    char *TIFFLIB_VERSION_STR
     int TIFFLIB_VERSION
 
     int TIFFLIB_MAJOR_VERSION
     int TIFFLIB_MINOR_VERSION
     int TIFFLIB_MICRO_VERSION
+    char *TIFFLIB_VERSION_STR_MAJ_MIN_MIC
+
+    int TIFFLIB_AT_LEAST(
+        int major,
+        int minor,
+        int micro,
+    )
 
     int TIFF_VERSION_CLASSIC
     int TIFF_VERSION_BIG
@@ -83,6 +104,7 @@ cdef extern from 'tiffio.h' nogil:
     ctypedef int64_t TIFF_SSIZE_T
 
     ctypedef int64_t tmsize_t
+    tmsize_t TIFF_TMSIZE_T_MAX
     ctypedef uint64_t toff_t
     ctypedef uint32_t ttag_t
     ctypedef uint32_t tdir_t
@@ -91,8 +113,8 @@ cdef extern from 'tiffio.h' nogil:
     ctypedef tstrile_t tstrip_t
     ctypedef tstrile_t ttile_t
     ctypedef tmsize_t tsize_t
-    ctypedef void* tdata_t
-    ctypedef void* thandle_t
+    ctypedef void *tdata_t
+    ctypedef void *thandle_t
     ctypedef unsigned char TIFFRGBValue
 
     ctypedef struct TIFFHeaderCommon:
@@ -146,12 +168,12 @@ cdef extern from 'tiffio.h' nogil:
         float d_gammaB
 
     ctypedef struct TIFFYCbCrToRGB:
-        TIFFRGBValue* clamptab
-        int* Cr_r_tab
-        int* Cb_b_tab
-        int32_t* Cr_g_tab
-        int32_t* Cb_g_tab
-        int32_t* Y_tab
+        TIFFRGBValue *clamptab
+        int *Cr_r_tab
+        int *Cb_b_tab
+        int32_t *Cr_g_tab
+        int32_t *Cb_g_tab
+        int32_t *Y_tab
 
     ctypedef struct TIFFCIELabToRGB:
         int range
@@ -162,9 +184,9 @@ cdef extern from 'tiffio.h' nogil:
         float Y0
         float Z0
         TIFFDisplay display
-        float* Yr2r
-        float* Yg2g
-        float* Yb2b
+        float *Yr2r
+        float *Yg2g
+        float *Yb2b
 
     ctypedef struct TIFF:
         pass
@@ -173,41 +195,41 @@ cdef extern from 'tiffio.h' nogil:
         pass
 
     ctypedef void (*tileContigRoutine)(
-        TIFFRGBAImage*,
-        uint32_t*,
+        TIFFRGBAImage *,
+        uint32_t *,
         uint32_t,
         uint32_t,
         uint32_t,
         uint32_t,
         int32_t,
         int32_t,
-        unsigned char*
+        unsigned char *,
     ) nogil
 
     ctypedef void (*tileSeparateRoutine)(
-        TIFFRGBAImage*,
-        uint32_t*,
+        TIFFRGBAImage *,
+        uint32_t *,
         uint32_t,
         uint32_t,
         uint32_t,
         uint32_t,
         int32_t,
         int32_t,
-        unsigned char*,
-        unsigned char*,
-        unsigned char*,
-        unsigned char*
+        unsigned char *,
+        unsigned char *,
+        unsigned char *,
+        unsigned char *,
     ) nogil
 
     ctypedef int (*TIFFRGBAImage_get_func)(
-        TIFFRGBAImage*,
-        uint32_t*,
+        TIFFRGBAImage *,
+        uint32_t *,
         uint32_t,
-        uint32_t
+        uint32_t,
     ) nogil
 
     ctypedef void (*TIFFRGBAImage_put_any_func)(
-        TIFFRGBAImage*
+        TIFFRGBAImage *,
     ) nogil
 
     cdef union TIFFRGBAImage_put_union:
@@ -216,7 +238,7 @@ cdef extern from 'tiffio.h' nogil:
         tileSeparateRoutine separate
 
     cdef struct TIFFRGBAImage:
-        TIFF* tif
+        TIFF *tif
         int stoponerr
         int isContig
         int alpha
@@ -227,90 +249,106 @@ cdef extern from 'tiffio.h' nogil:
         uint16_t orientation
         uint16_t req_orientation
         uint16_t photometric
-        uint16_t* redcmap
-        uint16_t* greencmap
-        uint16_t* bluecmap
+        uint16_t *redcmap
+        uint16_t *greencmap
+        uint16_t *bluecmap
         TIFFRGBAImage_get_func get
         TIFFRGBAImage_put_union put
-        TIFFRGBValue* Map
-        uint32_t** BWmap
-        uint32_t** PALmap
-        TIFFYCbCrToRGB* ycbcr
-        TIFFCIELabToRGB* cielab
-        uint8_t* UaToAa
-        uint8_t* Bitdepth16To8
+        TIFFRGBValue *Map
+        uint32_t **BWmap
+        uint32_t **PALmap
+        TIFFYCbCrToRGB *ycbcr
+        TIFFCIELabToRGB *cielab
+        uint8_t *UaToAa
+        uint8_t *Bitdepth16To8
         int row_offset
         int col_offset
 
     ctypedef int (*TIFFInitMethod)(
-        TIFF*,
-        int
+        TIFF *,
+        int,
     ) nogil
 
     ctypedef struct TIFFCodec:
-        char* name
+        char *name
         uint16_t scheme
         TIFFInitMethod init
 
+    # deprecated, use TIFFRational
     ctypedef struct TIFFRational_t:
         uint32_t uNum
         uint32_t uDenom
 
+    ctypedef struct TIFFRational:
+        uint32_t numerator
+        uint32_t denominator
+
+    ctypedef struct TIFFSRational:
+        int32_t numerator
+        int32_t denominator
+
+    ctypedef enum TIFFRationalStatus:
+        TIFF_RATIONAL_EXACT
+        TIFF_RATIONAL_ROUNDED
+        TIFF_RATIONAL_RANGE
+        TIFF_RATIONAL_UNDEFINED
+        TIFF_RATIONAL_INVALID_ARGUMENT
+
     ctypedef void (*TIFFErrorHandler)(
-        const char*,
-        const char*,
-        va_list
+        const char *,
+        const char *,
+        va_list,
     ) nogil
 
     ctypedef void (*TIFFErrorHandlerExt)(
         thandle_t,
-        char*,
-        char*,
-        va_list
+        char *,
+        char *,
+        va_list,
     ) nogil
 
     ctypedef int (*TIFFErrorHandlerExtR)(
-        TIFF*,
-        void* user_data,
-        const char*,
-        const char*,
-        va_list
+        TIFF *,
+        void *user_data,
+        const char *,
+        const char *,
+        va_list,
     ) nogil
 
     ctypedef tmsize_t (*TIFFReadWriteProc)(
         thandle_t,
-        void*,
-        tmsize_t
+        void *,
+        tmsize_t,
     ) nogil
 
     ctypedef toff_t (*TIFFSeekProc)(
         thandle_t,
         toff_t,
-        int
+        int,
     ) nogil
 
     ctypedef int (*TIFFCloseProc)(
-        thandle_t
+        thandle_t,
     ) nogil
 
     ctypedef toff_t (*TIFFSizeProc)(
-        thandle_t
+        thandle_t,
     ) nogil
 
     ctypedef int (*TIFFMapFileProc)(
         thandle_t,
-        void** base,
-        toff_t* size
+        void **base,
+        toff_t *size,
     ) nogil
 
     ctypedef void (*TIFFUnmapFileProc)(
         thandle_t,
-        void* base,
-        toff_t size
+        void *base,
+        toff_t size,
     ) nogil
 
     ctypedef void (*TIFFExtendProc)(
-        TIFF*
+        TIFF *,
     ) nogil
 
     int TIFFGetR(int)
@@ -318,72 +356,71 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFGetB(int)
     int TIFFGetA(int)
 
-    char* TIFFGetVersion()
+    char *TIFFGetVersion()
 
-    TIFFCodec* TIFFFindCODEC(
-        uint16_t
+    TIFFCodec *TIFFFindCODEC(
+        uint16_t,
     )
 
-    TIFFCodec* TIFFRegisterCODEC(
+    TIFFCodec *TIFFRegisterCODEC(
         uint16_t,
-        char*,
-        TIFFInitMethod
+        char *,
+        TIFFInitMethod,
     )
 
     void TIFFUnRegisterCODEC(
-        TIFFCodec*
+        TIFFCodec *,
     )
 
     int TIFFIsCODECConfigured(
-        uint16_t
+        uint16_t,
     )
 
-    TIFFCodec* TIFFGetConfiguredCODECs(
+    TIFFCodec *TIFFGetConfiguredCODECs()
+
+    void *_TIFFmalloc(
+        tmsize_t s,
     )
 
-    void* _TIFFmalloc(
-        tmsize_t s
-    )
-
-    void* _TIFFcalloc(
+    void *_TIFFcalloc(
         tmsize_t nmemb,
-        tmsize_t siz
+        tmsize_t siz,
     )
 
-    void* _TIFFrealloc(
-        void* p,
-        tmsize_t s
+    void *_TIFFrealloc(
+        void *p,
+        tmsize_t s,
     )
 
     void _TIFFmemset(
-        void* p,
+        void *p,
         int v,
-        tmsize_t c
+        tmsize_t c,
     )
 
     void _TIFFmemcpy(
-        void* d,
-        void* s,
-        tmsize_t c
+        void *d,
+        void *s,
+        tmsize_t c,
     )
 
     int _TIFFmemcmp(
-        void* p1,
-        void* p2,
-        tmsize_t c
+        void *p1,
+        void *p2,
+        tmsize_t c,
     )
 
     void _TIFFfree(
-        void* p
+        void *p,
     )
 
     int TIFFGetTagListCount(
-        TIFF*
+        TIFF *,
     )
 
     uint32_t TIFFGetTagListEntry(
-        TIFF*,
-        int tag_index
+        TIFF *,
+        int tag_index,
     )
 
     ctypedef struct TIFFField:
@@ -392,74 +429,74 @@ cdef extern from 'tiffio.h' nogil:
     ctypedef struct TIFFFieldArray:
         pass
 
-    TIFFField* TIFFFindField(
-        TIFF*,
+    TIFFField *TIFFFindField(
+        TIFF *,
         uint32_t,
-        TIFFDataType
+        TIFFDataType,
     )
 
-    TIFFField* TIFFFieldWithTag(
-        TIFF*,
-        uint32_t
+    TIFFField *TIFFFieldWithTag(
+        TIFF *,
+        uint32_t,
     )
 
-    TIFFField* TIFFFieldWithName(
-        TIFF*,
-        char*
+    TIFFField *TIFFFieldWithName(
+        TIFF *,
+        char *,
     )
 
     uint32_t TIFFFieldTag(
-        TIFFField*
+        TIFFField *,
     )
 
-    char* TIFFFieldName(
-        TIFFField*
+    char *TIFFFieldName(
+        TIFFField *,
     )
 
     TIFFDataType TIFFFieldDataType(
-        TIFFField*
+        TIFFField *,
     )
 
     int TIFFFieldPassCount(
-        TIFFField*
+        TIFFField *,
     )
 
     int TIFFFieldReadCount(
-        TIFFField*
+        TIFFField *,
     )
 
     int TIFFFieldWriteCount(
-        TIFFField*
+        TIFFField *,
     )
 
     int TIFFFieldSetGetSize(
-        const TIFFField*
+        const TIFFField *,
     )
 
     int TIFFFieldSetGetCountSize(
-        const TIFFField*
+        const TIFFField *,
     )
 
     int TIFFFieldIsAnonymous(
-        const TIFFField*
+        const TIFFField *,
     )
 
     ctypedef int (*TIFFVSetMethod)(
-        TIFF*,
+        TIFF *,
         uint32_t,
-        va_list
+        va_list,
     ) nogil
 
     ctypedef int (*TIFFVGetMethod)(
-        TIFF*,
+        TIFF *,
         uint32_t,
-        va_list
+        va_list,
     ) nogil
 
     ctypedef void (*TIFFPrintMethod)(
-        TIFF*,
-        FILE*,
-        long
+        TIFF *,
+        FILE *,
+        long,
     ) nogil
 
     ctypedef struct TIFFTagMethods:
@@ -467,596 +504,606 @@ cdef extern from 'tiffio.h' nogil:
         TIFFVGetMethod vgetfield
         TIFFPrintMethod printdir
 
-    TIFFTagMethods* TIFFAccessTagMethods(
-        TIFF*
+    TIFFTagMethods *TIFFAccessTagMethods(
+        TIFF *,
     )
 
-    void* TIFFGetClientInfo(
-        TIFF*,
-        char*
+    void *TIFFGetClientInfo(
+        TIFF *,
+        char *,
     )
 
     void TIFFSetClientInfo(
-        TIFF*,
-        void*,
-        char*
+        TIFF *,
+        void *,
+        char *,
     )
 
     void TIFFCleanup(
-        TIFF* tif
+        TIFF *tif,
     )
 
     void TIFFClose(
-        TIFF* tif
+        TIFF *tif,
     )
 
     int TIFFFlush(
-        TIFF* tif
+        TIFF *tif,
     )
 
     int TIFFFlushData(
-        TIFF* tif
+        TIFF *tif,
     )
 
+    # fmt: off
     int TIFFGetField(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t tag,
         ...
     )
+    # fmt: on
 
     int TIFFVGetField(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t tag,
-        va_list ap
+        va_list ap,
     )
 
+    # fmt: off
     int TIFFGetFieldDefaulted(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t tag,
         ...
     )
+    # fmt: on
 
     int TIFFVGetFieldDefaulted(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t tag,
-        va_list ap
+        va_list ap,
     )
 
     int TIFFReadDirectory(
-        TIFF* tif
+        TIFF *tif,
     )
 
     int TIFFReadCustomDirectory(
-        TIFF* tif,
+        TIFF *tif,
         toff_t diroff,
-        TIFFFieldArray* infoarray
+        TIFFFieldArray *infoarray,
     )
 
     int TIFFReadEXIFDirectory(
-        TIFF* tif,
-        toff_t diroff
+        TIFF *tif,
+        toff_t diroff,
+    )
+
+    int TIFFReadGPSDirectory(
+        TIFF *tif,
+        toff_t diroff,
     )
 
     uint64_t TIFFScanlineSize64(
-        TIFF* tif
+        TIFF *tif,
     )
 
     tmsize_t TIFFScanlineSize(
-        TIFF* tif
+        TIFF *tif,
     )
 
     uint64_t TIFFRasterScanlineSize64(
-        TIFF* tif
+        TIFF *tif,
     )
 
     tmsize_t TIFFRasterScanlineSize(
-        TIFF* tif
+        TIFF *tif,
     )
 
     uint64_t TIFFStripSize64(
-        TIFF* tif
+        TIFF *tif,
     )
 
     tmsize_t TIFFStripSize(
-        TIFF* tif
+        TIFF *tif,
     )
 
     uint64_t TIFFRawStripSize64(
-        TIFF* tif,
-        uint32_t strip
+        TIFF *tif,
+        uint32_t strip,
     )
 
     tmsize_t TIFFRawStripSize(
-        TIFF* tif,
-        uint32_t strip
+        TIFF *tif,
+        uint32_t strip,
     )
 
     uint64_t TIFFVStripSize64(
-        TIFF* tif,
-        uint32_t nrows
+        TIFF *tif,
+        uint32_t nrows,
     )
 
     tmsize_t TIFFVStripSize(
-        TIFF* tif,
-        uint32_t nrows
+        TIFF *tif,
+        uint32_t nrows,
     )
 
     uint64_t TIFFTileRowSize64(
-        TIFF* tif
+        TIFF *tif,
     )
 
     tmsize_t TIFFTileRowSize(
-        TIFF* tif
+        TIFF *tif,
     )
 
     uint64_t TIFFTileSize64(
-        TIFF* tif
+        TIFF *tif,
     )
 
     tmsize_t TIFFTileSize(
-        TIFF* tif
+        TIFF *tif,
     )
 
     uint64_t TIFFVTileSize64(
-        TIFF* tif,
-        uint32_t nrows
+        TIFF *tif,
+        uint32_t nrows,
     )
 
     tmsize_t TIFFVTileSize(
-        TIFF* tif,
-        uint32_t nrows
+        TIFF *tif,
+        uint32_t nrows,
     )
 
     uint32_t TIFFDefaultStripSize(
-        TIFF* tif,
-        uint32_t request
+        TIFF *tif,
+        uint32_t request,
     )
 
     void TIFFDefaultTileSize(
-        TIFF*,
-        uint32_t*,
-        uint32_t*
+        TIFF *,
+        uint32_t *,
+        uint32_t *,
     )
 
     int TIFFFileno(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFSetFileno(
-        TIFF*,
-        int
+        TIFF *,
+        int,
     )
 
     thandle_t TIFFClientdata(
-        TIFF*
+        TIFF *,
     )
 
     thandle_t TIFFSetClientdata(
-        TIFF*,
-        thandle_t
+        TIFF *,
+        thandle_t,
     )
 
     int TIFFGetMode(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFSetMode(
-        TIFF*,
-        int
+        TIFF *,
+        int,
     )
 
     int TIFFIsTiled(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFIsByteSwapped(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFIsUpSampled(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFIsMSB2LSB(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFIsBigEndian(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFIsBigTIFF(
-        TIFF*
+        TIFF *,
     )
 
     TIFFReadWriteProc TIFFGetReadProc(
-        TIFF*
+        TIFF *,
     )
 
     TIFFReadWriteProc TIFFGetWriteProc(
-        TIFF*
+        TIFF *,
     )
 
     TIFFSeekProc TIFFGetSeekProc(
-        TIFF*
+        TIFF *,
     )
 
     TIFFCloseProc TIFFGetCloseProc(
-        TIFF*
+        TIFF *,
     )
 
     TIFFSizeProc TIFFGetSizeProc(
-        TIFF*
+        TIFF *,
     )
 
     TIFFMapFileProc TIFFGetMapFileProc(
-        TIFF*
+        TIFF *,
     )
 
     TIFFUnmapFileProc TIFFGetUnmapFileProc(
-        TIFF*
+        TIFF *,
     )
 
     uint32_t TIFFCurrentRow(
-        TIFF*
+        TIFF *,
     )
 
     tdir_t TIFFCurrentDirectory(
-        TIFF*
+        TIFF *,
     )
 
     tdir_t TIFFNumberOfDirectories(
-        TIFF*
+        TIFF *,
     )
 
     uint64_t TIFFCurrentDirOffset(
-        TIFF*
+        TIFF *,
     )
 
     uint32_t TIFFCurrentStrip(
-        TIFF*
+        TIFF *,
     )
 
     uint32_t TIFFCurrentTile(
-        TIFF* tif
+        TIFF *tif,
     )
 
     int TIFFReadBufferSetup(
-        TIFF* tif,
-        void* bp,
-        tmsize_t size
+        TIFF *tif,
+        void *bp,
+        tmsize_t size,
     )
 
     int TIFFWriteBufferSetup(
-        TIFF* tif,
-        void* bp,
-        tmsize_t size
+        TIFF *tif,
+        void *bp,
+        tmsize_t size,
     )
 
     int TIFFSetupStrips(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFWriteCheck(
-        TIFF*,
+        TIFF *,
         int,
-        char*
+        char *,
     )
 
     void TIFFFreeDirectory(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFCreateDirectory(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFCreateCustomDirectory(
-        TIFF*,
-        TIFFFieldArray*
+        TIFF *,
+        TIFFFieldArray *,
     )
 
     int TIFFCreateEXIFDirectory(
-        TIFF*
+        TIFF *,
+    )
+
+    int TIFFCreateGPSDirectory(
+        TIFF *,
     )
 
     int TIFFLastDirectory(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFSetDirectory(
-        TIFF*,
-        tdir_t
+        TIFF *,
+        tdir_t,
     )
 
     int TIFFSetSubDirectory(
-        TIFF*,
-        uint64_t
+        TIFF *,
+        uint64_t,
     )
 
     int TIFFUnlinkDirectory(
-        TIFF*,
-        tdir_t
+        TIFF *,
+        tdir_t,
     )
 
+    # fmt: off
     int TIFFSetField(
-        TIFF*,
+        TIFF *,
         uint32_t,
         ...
     )
+    # fmt: on
 
     int TIFFVSetField(
-        TIFF*,
+        TIFF *,
         uint32_t,
-        va_list
+        va_list,
     )
 
     int TIFFUnsetField(
-        TIFF*,
-        uint32_t
+        TIFF *,
+        uint32_t,
     )
 
     int TIFFWriteDirectory(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFWriteCustomDirectory(
-        TIFF*,
-        uint64_t*
+        TIFF *,
+        uint64_t *,
     )
 
     int TIFFCheckpointDirectory(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFRewriteDirectory(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFDeferStrileArrayWriting(
-        TIFF*
+        TIFF *,
     )
 
     int TIFFForceStrileArrayWriting(
-        TIFF*
+        TIFF *,
     )
 
     void TIFFPrintDirectory(
-        TIFF*,
-        FILE*,
-        long
+        TIFF *,
+        FILE *,
+        long,
     )
 
     int TIFFReadScanline(
-        TIFF* tif,
-        void* buf,
+        TIFF *tif,
+        void *buf,
         uint32_t row,
-        uint16_t sample
+        uint16_t sample,
     )
 
     int TIFFWriteScanline(
-        TIFF* tif,
-        void* buf,
+        TIFF *tif,
+        void *buf,
         uint32_t row,
-        uint16_t sample
+        uint16_t sample,
     )
 
     int TIFFReadRGBAImage(
-        TIFF*,
+        TIFF *,
         uint32_t,
         uint32_t,
-        uint32_t*,
-        int
+        uint32_t *,
+        int,
     )
 
     int TIFFReadRGBAImageOriented(
-        TIFF*,
+        TIFF *,
         uint32_t,
         uint32_t,
-        uint32_t*,
+        uint32_t *,
         int,
-        int
+        int,
     )
 
     int TIFFReadRGBAStrip(
-        TIFF*,
+        TIFF *,
         uint32_t,
-        uint32_t*
+        uint32_t *,
     )
 
     int TIFFReadRGBATile(
-        TIFF*,
+        TIFF *,
         uint32_t,
         uint32_t,
-        uint32_t*
+        uint32_t *,
     )
 
     int TIFFReadRGBAStripExt(
-        TIFF*,
+        TIFF *,
         uint32_t,
-        uint32_t*,
-        int stop_on_error
+        uint32_t *,
+        int stop_on_error,
     )
 
     int TIFFReadRGBATileExt(
-        TIFF*,
+        TIFF *,
         uint32_t,
         uint32_t,
-        uint32_t*,
-        int stop_on_error
+        uint32_t *,
+        int stop_on_error,
     )
 
     int TIFFRGBAImageOK(
-        TIFF*,
-        char[1024]
+        TIFF *,
+        char[1024],
     )
 
     int TIFFRGBAImageBegin(
-        TIFFRGBAImage*,
-        TIFF*,
+        TIFFRGBAImage *,
+        TIFF *,
         int,
-        char[1024]
+        char[1024],
     )
 
     int TIFFRGBAImageGet(
-        TIFFRGBAImage*,
-        uint32_t*,
+        TIFFRGBAImage *,
+        uint32_t *,
         uint32_t,
-        uint32_t
+        uint32_t,
     )
 
     void TIFFRGBAImageEnd(
-        TIFFRGBAImage*
+        TIFFRGBAImage *,
     )
 
-    char* TIFFFileName(
-        TIFF*
+    char *TIFFFileName(
+        TIFF *,
     )
 
-    char* TIFFSetFileName(
-        TIFF*,
-        char*
+    char *TIFFSetFileName(
+        TIFF *,
+        char *,
     )
 
+    # fmt: off
     void TIFFError(
-        char*,
-        char*
+        const char *,
+        const char *,
+        ...
     )
 
     void TIFFErrorExt(
         thandle_t,
-        char*,
-        char*
+        const char *,
+        const char *,
+        ...
     )
 
     void TIFFWarning(
-        char*,
-        char*
+        const char *,
+        const char *,
+        ...
     )
 
     void TIFFWarningExt(
         thandle_t,
-        char*,
-        char*
+        const char *,
+        const char *,
+        ...
     )
+    # fmt: on
 
     TIFFErrorHandler TIFFSetErrorHandler(
-        TIFFErrorHandler
+        TIFFErrorHandler,
     )
 
     TIFFErrorHandlerExt TIFFSetErrorHandlerExt(
-        TIFFErrorHandlerExt
+        TIFFErrorHandlerExt,
     )
 
     TIFFErrorHandler TIFFSetWarningHandler(
-        TIFFErrorHandler
+        TIFFErrorHandler,
     )
 
     TIFFErrorHandlerExt TIFFSetWarningHandlerExt(
-        TIFFErrorHandlerExt
+        TIFFErrorHandlerExt,
     )
 
-    TIFFErrorHandlerExt TIFFWarningExtR(
-        TIFF*,
-        const char*,
-        const char*,
+    # fmt: off
+    void TIFFWarningExtR(
+        TIFF *,
+        const char *,
+        const char *,
         ...
     )
 
-    TIFFErrorHandlerExt TIFFErrorExtR(
-        TIFF*,
-        const char*,
-        const char*,
+    void TIFFErrorExtR(
+        TIFF *,
+        const char *,
+        const char *,
         ...
     )
+    # fmt: on
 
     ctypedef struct TIFFOpenOptions:
         pass
 
-    TIFFOpenOptions* TIFFOpenOptionsAlloc()
+    TIFFOpenOptions *TIFFOpenOptionsAlloc()
 
     void TIFFOpenOptionsFree(
-        TIFFOpenOptions*
+        TIFFOpenOptions *,
     )
 
     void TIFFOpenOptionsSetMaxSingleMemAlloc(
-        TIFFOpenOptions* opts,
-        tmsize_t max_single_mem_alloc
+        TIFFOpenOptions *opts,
+        tmsize_t max_single_mem_alloc,
     )
 
     void TIFFOpenOptionsSetMaxCumulatedMemAlloc(
-        TIFFOpenOptions* opts,
-        tmsize_t max_cumulated_mem_alloc
+        TIFFOpenOptions *opts,
+        tmsize_t max_cumulated_mem_alloc,
     )
 
     void TIFFOpenOptionsSetWarnAboutUnknownTags(
-        TIFFOpenOptions* opts,
-        int warn_about_unknown_tags
+        TIFFOpenOptions *opts,
+        int warn_about_unknown_tags,
     )
 
     void TIFFOpenOptionsSetErrorHandlerExtR(
-        TIFFOpenOptions* opts,
+        TIFFOpenOptions *opts,
         TIFFErrorHandlerExtR handler,
-        void* errorhandler_user_data
+        void *errorhandler_user_data,
     )
 
     void TIFFOpenOptionsSetWarningHandlerExtR(
-        TIFFOpenOptions* opts,
+        TIFFOpenOptions *opts,
         TIFFErrorHandlerExtR handler,
-        void* warnhandler_user_data
+        void *warnhandler_user_data,
     )
 
-    TIFF* TIFFOpen(
-        const char*,
-        const char*
+    TIFF *TIFFOpen(
+        const char *,
+        const char *,
     )
 
-    TIFF* TIFFOpenExt(
-        const char*,
-        const char*,
-        TIFFOpenOptions* opts
+    TIFF *TIFFOpenExt(
+        const char *,
+        const char *,
+        TIFFOpenOptions *opts,
     )
 
-    TIFF* TIFFOpenW(
-        const wchar_t*,
-        const char*
+    TIFF *TIFFOpenW(
+        const wchar_t *,
+        const char *,
     )
 
-    TIFF* TIFFOpenWExt(
-        const wchar_t*,
-        const char*,
-        TIFFOpenOptions* opts
+    TIFF *TIFFOpenWExt(
+        const wchar_t *,
+        const char *,
+        TIFFOpenOptions *opts,
     )
 
-    TIFF* TIFFFdOpen(
+    TIFF *TIFFFdOpen(
         int,
-        const char*,
-        const char*
+        const char *,
+        const char *,
     )
 
-    TIFF* TIFFFdOpenExt(
+    TIFF *TIFFFdOpenExt(
         int,
-        const char*,
-        const char*,
-        TIFFOpenOptions* opts
+        const char *,
+        const char *,
+        TIFFOpenOptions *opts,
     )
 
-    TIFF* TIFFClientOpen(
-        const char*,
-        const char*,
-        thandle_t,
-        TIFFReadWriteProc,
-        TIFFReadWriteProc,
-        TIFFSeekProc,
-        TIFFCloseProc,
-        TIFFSizeProc,
-        TIFFMapFileProc,
-        TIFFUnmapFileProc
-    )
-
-    TIFF* TIFFClientOpenExt(
-        const char*,
-        const char*,
+    TIFF *TIFFClientOpen(
+        const char *,
+        const char *,
         thandle_t,
         TIFFReadWriteProc,
         TIFFReadWriteProc,
@@ -1065,315 +1112,398 @@ cdef extern from 'tiffio.h' nogil:
         TIFFSizeProc,
         TIFFMapFileProc,
         TIFFUnmapFileProc,
-        TIFFOpenOptions* opts
+    )
+
+    TIFF *TIFFClientOpenExt(
+        const char *,
+        const char *,
+        thandle_t,
+        TIFFReadWriteProc,
+        TIFFReadWriteProc,
+        TIFFSeekProc,
+        TIFFCloseProc,
+        TIFFSizeProc,
+        TIFFMapFileProc,
+        TIFFUnmapFileProc,
+        TIFFOpenOptions *opts,
     )
 
     TIFFExtendProc TIFFSetTagExtender(
-        TIFFExtendProc
+        TIFFExtendProc,
     )
 
     uint32_t TIFFComputeTile(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t x,
         uint32_t y,
         uint32_t z,
-        uint16_t s
+        uint16_t s,
     )
 
     int TIFFCheckTile(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t x,
         uint32_t y,
         uint32_t z,
-        uint16_t s
+        uint16_t s,
     )
 
     uint32_t TIFFNumberOfTiles(
-        TIFF*
+        TIFF *,
     )
 
     tmsize_t TIFFReadTile(
-        TIFF* tif,
-        void* buf,
+        TIFF *tif,
+        void *buf,
         uint32_t x,
         uint32_t y,
         uint32_t z,
-        uint16_t s
+        uint16_t s,
     )
 
     tmsize_t TIFFWriteTile(
-        TIFF* tif,
-        void* buf,
+        TIFF *tif,
+        void *buf,
         uint32_t x,
         uint32_t y,
         uint32_t z,
-        uint16_t s
+        uint16_t s,
     )
 
     uint32_t TIFFComputeStrip(
-        TIFF*,
+        TIFF *,
         uint32_t,
-        uint16_t
+        uint16_t,
     )
 
     uint32_t TIFFNumberOfStrips(
-        TIFF*
+        TIFF *,
     )
 
     tmsize_t TIFFReadEncodedStrip(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t strip,
-        void* buf,
-        tmsize_t size
+        void *buf,
+        tmsize_t size,
     )
 
     tmsize_t TIFFReadRawStrip(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t strip,
-        void* buf,
-        tmsize_t size
+        void *buf,
+        tmsize_t size,
     )
 
     tmsize_t TIFFReadEncodedTile(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t tile,
-        void* buf,
-        tmsize_t size
+        void *buf,
+        tmsize_t size,
     )
 
     tmsize_t TIFFReadRawTile(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t tile,
-        void* buf,
-        tmsize_t size
+        void *buf,
+        tmsize_t size,
     )
 
     int TIFFReadFromUserBuffer(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t strile,
-        void* inbuf,
+        void *inbuf,
         tmsize_t insize,
-        void* outbuf,
-        tmsize_t outsize
+        void *outbuf,
+        tmsize_t outsize,
     )
 
     tmsize_t TIFFWriteEncodedStrip(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t strip,
-        void* data,
-        tmsize_t cc
+        void *data,
+        tmsize_t cc,
     )
 
     tmsize_t TIFFWriteRawStrip(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t strip,
-        void* data,
-        tmsize_t cc
+        void *data,
+        tmsize_t cc,
     )
 
     tmsize_t TIFFWriteEncodedTile(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t tile,
-        void* data,
-        tmsize_t cc
+        void *data,
+        tmsize_t cc,
     )
 
     tmsize_t TIFFWriteRawTile(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t tile,
-        void* data,
-        tmsize_t cc
+        void *data,
+        tmsize_t cc,
     )
 
     uint64_t TIFFGetMaxCompressionRatio(
-        TIFF *tif
+        TIFF *tif,
     )
 
     int TIFFDataWidth(
-        TIFFDataType
+        TIFFDataType,
+    )
+
+    int TIFFRationalIsValid(
+        TIFFRational r,
+    )
+
+    int TIFFSRationalIsValid(
+        TIFFSRational r,
+    )
+
+    TIFFRationalStatus TIFFRationalToDouble(
+        TIFFRational r,
+        double *value,
+    )
+
+    TIFFRationalStatus TIFFSRationalToDouble(
+        TIFFSRational r,
+        double *value,
+    )
+
+    TIFFRationalStatus TIFFRationalToFloat(
+        TIFFRational r,
+        float *value,
+    )
+
+    TIFFRationalStatus TIFFSRationalToFloat(
+        TIFFSRational r,
+        float *value,
+    )
+
+    TIFFRationalStatus TIFFRationalFromDouble(
+        double value,
+        TIFFRational *r,
+    )
+
+    TIFFRationalStatus TIFFSRationalFromDouble(
+        double value,
+        TIFFSRational *r,
+    )
+
+    TIFFRationalStatus TIFFRationalReduce(
+        TIFFRational r,
+        TIFFRational *out,
+    )
+
+    TIFFRationalStatus TIFFSRationalReduce(
+        TIFFSRational r,
+        TIFFSRational *out,
+    )
+
+    TIFFRationalStatus TIFFRationalCompare(
+        TIFFRational a,
+        TIFFRational b,
+        int *result,
+    )
+
+    TIFFRationalStatus TIFFSRationalCompare(
+        TIFFSRational a,
+        TIFFSRational b,
+        int *result,
+    )
+
+    TIFFRationalStatus TIFFRationalToSRational(
+        TIFFRational r,
+        TIFFSRational *out,
+    )
+
+    TIFFRationalStatus TIFFSRationalToRational(
+        TIFFSRational r,
+        TIFFRational *out,
     )
 
     void TIFFSetWriteOffset(
-        TIFF* tif,
-        toff_t off
+        TIFF *tif,
+        toff_t off,
     )
 
     void TIFFSwabShort(
-        uint16_t*
+        uint16_t *,
     )
 
     void TIFFSwabLong(
-        uint32_t*
+        uint32_t *,
     )
 
     void TIFFSwabLong8(
-        uint64_t*
+        uint64_t *,
     )
 
     void TIFFSwabFloat(
-        float*
+        float *,
     )
 
     void TIFFSwabDouble(
-        double*
+        double *,
     )
 
     void TIFFSwabArrayOfShort(
-        uint16_t* wp,
-        tmsize_t n
+        uint16_t *wp,
+        tmsize_t n,
     )
 
     void TIFFSwabArrayOfTriples(
-        uint8_t* tp,
-        tmsize_t n
+        uint8_t *tp,
+        tmsize_t n,
     )
 
     void TIFFSwabArrayOfLong(
-        uint32_t* lp,
-        tmsize_t n
+        uint32_t *lp,
+        tmsize_t n,
     )
 
     void TIFFSwabArrayOfLong8(
-        uint64_t* lp,
-        tmsize_t n
+        uint64_t *lp,
+        tmsize_t n,
     )
 
     void TIFFSwabArrayOfFloat(
-        float* fp,
-        tmsize_t n
+        float *fp,
+        tmsize_t n,
     )
 
     void TIFFSwabArrayOfDouble(
-        double* dp,
-        tmsize_t n
+        double *dp,
+        tmsize_t n,
     )
 
     void TIFFReverseBits(
-        uint8_t* cp,
-        tmsize_t n
+        uint8_t *cp,
+        tmsize_t n,
     )
 
-    unsigned char* TIFFGetBitRevTable(
-        int
-    )
+    unsigned char *TIFFGetBitRevTable(int)
 
     uint64_t TIFFGetStrileOffset(
-        TIFF* tif,
-        uint32_t strile
+        TIFF *tif,
+        uint32_t strile,
     )
 
     uint64_t TIFFGetStrileByteCount(
-        TIFF* tif,
-        uint32_t strile
+        TIFF *tif,
+        uint32_t strile,
     )
 
     uint64_t TIFFGetStrileOffsetWithErr(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t strile,
-        int* pbErr
+        int *pbErr,
     )
 
     uint64_t TIFFGetStrileByteCountWithErr(
-        TIFF* tif,
+        TIFF *tif,
         uint32_t strile,
-        int* pbErr
+        int *pbErr,
     )
 
-    double LogL16toY(
-        int
-    )
+    double LogL16toY(int)
 
-    double LogL10toY(
-        int
-    )
+    double LogL10toY(int)
 
     void XYZtoRGB24(
-        float*,
-        uint8_t*
+        float *,
+        uint8_t *,
     )
 
     int uv_decode(
-        double*,
-        double*,
-        int
+        double *,
+        double *,
+        int,
     )
 
     void LogLuv24toXYZ(
         uint32_t,
-        float*
+        float *,
     )
 
     void LogLuv32toXYZ(
         uint32_t,
-        float*
+        float *,
     )
 
     int LogL16fromY(
         double,
-        int
+        int,
     )
 
     int LogL10fromY(
         double,
-        int
+        int,
     )
 
     int uv_encode(
         double,
         double,
-        int
+        int,
     )
 
     uint32_t LogLuv24fromXYZ(
-        float*,
-        int
+        float *,
+        int,
     )
 
     uint32_t LogLuv32fromXYZ(
-        float*,
-        int
+        float *,
+        int,
     )
 
     int TIFFCIELabToRGBInit(
-        TIFFCIELabToRGB*,
-        TIFFDisplay*,
-        float*
+        TIFFCIELabToRGB *,
+        TIFFDisplay *,
+        float *,
     )
 
     void TIFFCIELabToXYZ(
-        TIFFCIELabToRGB*,
+        TIFFCIELabToRGB *,
         uint32_t,
         int32_t,
         int32_t,
-        float*,
-        float*,
-        float*
+        float *,
+        float *,
+        float *,
     )
 
     void TIFFXYZToRGB(
-        TIFFCIELabToRGB*,
+        TIFFCIELabToRGB *,
         float,
         float,
         float,
-        uint32_t*,
-        uint32_t*,
-        uint32_t*
+        uint32_t *,
+        uint32_t *,
+        uint32_t *,
+    )
+
+    TIFFYCbCrToRGB *TIFFYCbCrToRGBAlloc()
+
+    void TIFFYCbCrToRGBFree(
+        TIFFYCbCrToRGB *,
     )
 
     int TIFFYCbCrToRGBInit(
-        TIFFYCbCrToRGB*,
-        float*,
-        float*
+        TIFFYCbCrToRGB *,
+        float *,
+        float *,
     )
 
     void TIFFYCbCrtoRGB(
-        TIFFYCbCrToRGB*,
+        TIFFYCbCrToRGB *,
         uint32_t,
         int32_t,
         int32_t,
-        uint32_t*,
-        uint32_t*,
-        uint32_t*
+        uint32_t *,
+        uint32_t *,
+        uint32_t *,
     )
 
     # ctypedef struct TIFFFieldInfo:
@@ -1393,88 +1523,91 @@ cdef extern from 'tiffio.h' nogil:
     # )
 
     int TIFFTAG_SUBFILETYPE
-    int     FILETYPE_REDUCEDIMAGE
-    int     FILETYPE_PAGE
-    int     FILETYPE_MASK
+    int FILETYPE_REDUCEDIMAGE
+    int FILETYPE_PAGE
+    int FILETYPE_MASK
     int TIFFTAG_OSUBFILETYPE
-    int     OFILETYPE_IMAGE
-    int     OFILETYPE_REDUCEDIMAGE
-    int     OFILETYPE_PAGE
+    int OFILETYPE_IMAGE
+    int OFILETYPE_REDUCEDIMAGE
+    int OFILETYPE_PAGE
     int TIFFTAG_IMAGEWIDTH
     int TIFFTAG_IMAGELENGTH
     int TIFFTAG_BITSPERSAMPLE
     int TIFFTAG_COMPRESSION
-    int     COMPRESSION_NONE
-    int     COMPRESSION_CCITTRLE
-    int     COMPRESSION_CCITTFAX3
-    int     COMPRESSION_CCITT_T4
-    int     COMPRESSION_CCITTFAX4
-    int     COMPRESSION_CCITT_T6
-    int     COMPRESSION_LZW
-    int     COMPRESSION_OJPEG
-    int     COMPRESSION_JPEG
-    int     COMPRESSION_T85
-    int     COMPRESSION_T43
-    int     COMPRESSION_NEXT
-    int     COMPRESSION_CCITTRLEW
-    int     COMPRESSION_PACKBITS
-    int     COMPRESSION_THUNDERSCAN
-    int     COMPRESSION_IT8CTPAD
-    int     COMPRESSION_IT8LW
-    int     COMPRESSION_IT8MP
-    int     COMPRESSION_IT8BL
-    int     COMPRESSION_PIXARFILM
-    int     COMPRESSION_PIXARLOG
-    int     COMPRESSION_DEFLATE
-    int     COMPRESSION_ADOBE_DEFLATE
-    int     COMPRESSION_DCS
-    int     COMPRESSION_JBIG
-    int     COMPRESSION_SGILOG
-    int     COMPRESSION_SGILOG24
-    int     COMPRESSION_JP2000
-    int     COMPRESSION_LERC
-    int     COMPRESSION_LZMA
-    int     COMPRESSION_ZSTD
-    int     COMPRESSION_WEBP
-    int     COMPRESSION_JXL
-    int     COMPRESSION_JXL_DNG_1_7
+    int COMPRESSION_NONE
+    int COMPRESSION_CCITTRLE
+    int COMPRESSION_CCITTFAX3
+    int COMPRESSION_CCITT_T4
+    int COMPRESSION_CCITTFAX4
+    int COMPRESSION_CCITT_T6
+    int COMPRESSION_LZW
+    int COMPRESSION_OJPEG
+    int COMPRESSION_JPEG
+    int COMPRESSION_T85
+    int COMPRESSION_T43
+    int COMPRESSION_NEXT
+    int COMPRESSION_CCITTRLEW
+    int COMPRESSION_PACKBITS
+    int COMPRESSION_THUNDERSCAN
+    int COMPRESSION_IT8CTPAD
+    int COMPRESSION_IT8LW
+    int COMPRESSION_IT8MP
+    int COMPRESSION_IT8BL
+    int COMPRESSION_PIXARFILM
+    int COMPRESSION_PIXARLOG
+    int COMPRESSION_DEFLATE
+    int COMPRESSION_ADOBE_DEFLATE
+    int COMPRESSION_DCS
+    int COMPRESSION_APERIO_JP2000_MIL
+    int COMPRESSION_JP2000_BIOFORMATS
+    int COMPRESSION_APERIO_JP2000_KAKADU
+    int COMPRESSION_JBIG
+    int COMPRESSION_SGILOG
+    int COMPRESSION_SGILOG24
+    int COMPRESSION_JP2000
+    int COMPRESSION_LERC
+    int COMPRESSION_LZMA
+    int COMPRESSION_ZSTD
+    int COMPRESSION_WEBP
+    int COMPRESSION_JXL
+    int COMPRESSION_JXL_DNG_1_7
     int TIFFTAG_PHOTOMETRIC
-    int     PHOTOMETRIC_MINISWHITE
-    int     PHOTOMETRIC_MINISBLACK
-    int     PHOTOMETRIC_RGB
-    int     PHOTOMETRIC_PALETTE
-    int     PHOTOMETRIC_MASK
-    int     PHOTOMETRIC_SEPARATED
-    int     PHOTOMETRIC_YCBCR
-    int     PHOTOMETRIC_CIELAB
-    int     PHOTOMETRIC_ICCLAB
-    int     PHOTOMETRIC_ITULAB
-    int     PHOTOMETRIC_CFA
-    int     PHOTOMETRIC_LOGL
-    int     PHOTOMETRIC_LOGLUV
+    int PHOTOMETRIC_MINISWHITE
+    int PHOTOMETRIC_MINISBLACK
+    int PHOTOMETRIC_RGB
+    int PHOTOMETRIC_PALETTE
+    int PHOTOMETRIC_MASK
+    int PHOTOMETRIC_SEPARATED
+    int PHOTOMETRIC_YCBCR
+    int PHOTOMETRIC_CIELAB
+    int PHOTOMETRIC_ICCLAB
+    int PHOTOMETRIC_ITULAB
+    int PHOTOMETRIC_CFA
+    int PHOTOMETRIC_LOGL
+    int PHOTOMETRIC_LOGLUV
     int TIFFTAG_THRESHHOLDING
-    int     THRESHHOLD_BILEVEL
-    int     THRESHHOLD_HALFTONE
-    int     THRESHHOLD_ERRORDIFFUSE
+    int THRESHHOLD_BILEVEL
+    int THRESHHOLD_HALFTONE
+    int THRESHHOLD_ERRORDIFFUSE
     int TIFFTAG_CELLWIDTH
     int TIFFTAG_CELLLENGTH
     int TIFFTAG_FILLORDER
-    int     FILLORDER_MSB2LSB
-    int     FILLORDER_LSB2MSB
+    int FILLORDER_MSB2LSB
+    int FILLORDER_LSB2MSB
     int TIFFTAG_DOCUMENTNAME
     int TIFFTAG_IMAGEDESCRIPTION
     int TIFFTAG_MAKE
     int TIFFTAG_MODEL
     int TIFFTAG_STRIPOFFSETS
     int TIFFTAG_ORIENTATION
-    int     ORIENTATION_TOPLEFT
-    int     ORIENTATION_TOPRIGHT
-    int     ORIENTATION_BOTRIGHT
-    int     ORIENTATION_BOTLEFT
-    int     ORIENTATION_LEFTTOP
-    int     ORIENTATION_RIGHTTOP
-    int     ORIENTATION_RIGHTBOT
-    int     ORIENTATION_LEFTBOT
+    int ORIENTATION_TOPLEFT
+    int ORIENTATION_TOPRIGHT
+    int ORIENTATION_BOTRIGHT
+    int ORIENTATION_BOTLEFT
+    int ORIENTATION_LEFTTOP
+    int ORIENTATION_RIGHTTOP
+    int ORIENTATION_RIGHTBOT
+    int ORIENTATION_LEFTBOT
     int TIFFTAG_SAMPLESPERPIXEL
     int TIFFTAG_ROWSPERSTRIP
     int TIFFTAG_STRIPBYTECOUNTS
@@ -1483,48 +1616,48 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFTAG_XRESOLUTION
     int TIFFTAG_YRESOLUTION
     int TIFFTAG_PLANARCONFIG
-    int     PLANARCONFIG_CONTIG
-    int     PLANARCONFIG_SEPARATE
+    int PLANARCONFIG_CONTIG
+    int PLANARCONFIG_SEPARATE
     int TIFFTAG_PAGENAME
     int TIFFTAG_XPOSITION
     int TIFFTAG_YPOSITION
     int TIFFTAG_FREEOFFSETS
     int TIFFTAG_FREEBYTECOUNTS
     int TIFFTAG_GRAYRESPONSEUNIT
-    int     GRAYRESPONSEUNIT_10S
-    int     GRAYRESPONSEUNIT_100S
-    int     GRAYRESPONSEUNIT_1000S
-    int     GRAYRESPONSEUNIT_10000S
-    int     GRAYRESPONSEUNIT_100000S
+    int GRAYRESPONSEUNIT_10S
+    int GRAYRESPONSEUNIT_100S
+    int GRAYRESPONSEUNIT_1000S
+    int GRAYRESPONSEUNIT_10000S
+    int GRAYRESPONSEUNIT_100000S
     int TIFFTAG_GRAYRESPONSECURVE
     int TIFFTAG_GROUP3OPTIONS
     int TIFFTAG_T4OPTIONS
-    int     GROUP3OPT_2DENCODING
-    int     GROUP3OPT_UNCOMPRESSED
-    int     GROUP3OPT_FILLBITS
+    int GROUP3OPT_2DENCODING
+    int GROUP3OPT_UNCOMPRESSED
+    int GROUP3OPT_FILLBITS
     int TIFFTAG_GROUP4OPTIONS
     int TIFFTAG_T6OPTIONS
-    int     GROUP4OPT_UNCOMPRESSED
+    int GROUP4OPT_UNCOMPRESSED
     int TIFFTAG_RESOLUTIONUNIT
-    int     RESUNIT_NONE
-    int     RESUNIT_INCH
-    int     RESUNIT_CENTIMETER
+    int RESUNIT_NONE
+    int RESUNIT_INCH
+    int RESUNIT_CENTIMETER
     int TIFFTAG_PAGENUMBER
     int TIFFTAG_COLORRESPONSEUNIT
-    int     COLORRESPONSEUNIT_10S
-    int     COLORRESPONSEUNIT_100S
-    int     COLORRESPONSEUNIT_1000S
-    int     COLORRESPONSEUNIT_10000S
-    int     COLORRESPONSEUNIT_100000S
+    int COLORRESPONSEUNIT_10S
+    int COLORRESPONSEUNIT_100S
+    int COLORRESPONSEUNIT_1000S
+    int COLORRESPONSEUNIT_10000S
+    int COLORRESPONSEUNIT_100000S
     int TIFFTAG_TRANSFERFUNCTION
     int TIFFTAG_SOFTWARE
     int TIFFTAG_DATETIME
     int TIFFTAG_ARTIST
     int TIFFTAG_HOSTCOMPUTER
     int TIFFTAG_PREDICTOR
-    int     PREDICTOR_NONE
-    int     PREDICTOR_HORIZONTAL
-    int     PREDICTOR_FLOATINGPOINT
+    int PREDICTOR_NONE
+    int PREDICTOR_HORIZONTAL
+    int PREDICTOR_FLOATINGPOINT
     int TIFFTAG_WHITEPOINT
     int TIFFTAG_PRIMARYCHROMATICITIES
     int TIFFTAG_COLORMAP
@@ -1535,29 +1668,29 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFTAG_TILEBYTECOUNTS
     int TIFFTAG_BADFAXLINES
     int TIFFTAG_CLEANFAXDATA
-    int     CLEANFAXDATA_CLEAN
-    int     CLEANFAXDATA_REGENERATED
-    int     CLEANFAXDATA_UNCLEAN
+    int CLEANFAXDATA_CLEAN
+    int CLEANFAXDATA_REGENERATED
+    int CLEANFAXDATA_UNCLEAN
     int TIFFTAG_CONSECUTIVEBADFAXLINES
     int TIFFTAG_SUBIFD
     int TIFFTAG_INKSET
-    int     INKSET_CMYK
-    int     INKSET_MULTIINK
+    int INKSET_CMYK
+    int INKSET_MULTIINK
     int TIFFTAG_INKNAMES
     int TIFFTAG_NUMBEROFINKS
     int TIFFTAG_DOTRANGE
     int TIFFTAG_TARGETPRINTER
     int TIFFTAG_EXTRASAMPLES
-    int     EXTRASAMPLE_UNSPECIFIED
-    int     EXTRASAMPLE_ASSOCALPHA
-    int     EXTRASAMPLE_UNASSALPHA
+    int EXTRASAMPLE_UNSPECIFIED
+    int EXTRASAMPLE_ASSOCALPHA
+    int EXTRASAMPLE_UNASSALPHA
     int TIFFTAG_SAMPLEFORMAT
-    int     SAMPLEFORMAT_UINT
-    int     SAMPLEFORMAT_INT
-    int     SAMPLEFORMAT_IEEEFP
-    int     SAMPLEFORMAT_VOID
-    int     SAMPLEFORMAT_COMPLEXINT
-    int     SAMPLEFORMAT_COMPLEXIEEEFP
+    int SAMPLEFORMAT_UINT
+    int SAMPLEFORMAT_INT
+    int SAMPLEFORMAT_IEEEFP
+    int SAMPLEFORMAT_VOID
+    int SAMPLEFORMAT_COMPLEXINT
+    int SAMPLEFORMAT_COMPLEXIEEEFP
     int TIFFTAG_SMINSAMPLEVALUE
     int TIFFTAG_SMAXSAMPLEVALUE
     int TIFFTAG_CLIPPATH
@@ -1568,30 +1701,30 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFTAG_OPIPROXY
     int TIFFTAG_GLOBALPARAMETERSIFD
     int TIFFTAG_PROFILETYPE
-    int     PROFILETYPE_UNSPECIFIED
-    int     PROFILETYPE_G3_FAX
+    int PROFILETYPE_UNSPECIFIED
+    int PROFILETYPE_G3_FAX
     int TIFFTAG_FAXPROFILE
-    int     FAXPROFILE_S
-    int     FAXPROFILE_F
-    int     FAXPROFILE_J
-    int     FAXPROFILE_C
-    int     FAXPROFILE_L
-    int     FAXPROFILE_M
+    int FAXPROFILE_S
+    int FAXPROFILE_F
+    int FAXPROFILE_J
+    int FAXPROFILE_C
+    int FAXPROFILE_L
+    int FAXPROFILE_M
     int TIFFTAG_CODINGMETHODS
-    int     CODINGMETHODS_T4_1D
-    int     CODINGMETHODS_T4_2D
-    int     CODINGMETHODS_T6
-    int     CODINGMETHODS_T85
-    int     CODINGMETHODS_T42
-    int     CODINGMETHODS_T43
+    int CODINGMETHODS_T4_1D
+    int CODINGMETHODS_T4_2D
+    int CODINGMETHODS_T6
+    int CODINGMETHODS_T85
+    int CODINGMETHODS_T42
+    int CODINGMETHODS_T43
     int TIFFTAG_VERSIONYEAR
     int TIFFTAG_MODENUMBER
     int TIFFTAG_DECODE
     int TIFFTAG_IMAGEBASECOLOR
     int TIFFTAG_T82OPTIONS
     int TIFFTAG_JPEGPROC
-    int     JPEGPROC_BASELINE
-    int     JPEGPROC_LOSSLESS
+    int JPEGPROC_BASELINE
+    int JPEGPROC_LOSSLESS
     int TIFFTAG_JPEGIFOFFSET
     int TIFFTAG_JPEGIFBYTECOUNT
     int TIFFTAG_JPEGRESTARTINTERVAL
@@ -1603,8 +1736,8 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFTAG_YCBCRCOEFFICIENTS
     int TIFFTAG_YCBCRSUBSAMPLING
     int TIFFTAG_YCBCRPOSITIONING
-    int     YCBCRPOSITION_CENTERED
-    int     YCBCRPOSITION_COSITED
+    int YCBCRPOSITION_CENTERED
+    int YCBCRPOSITION_COSITED
     int TIFFTAG_REFERENCEBLACKWHITE
     int TIFFTAG_STRIPROWCOUNTS
     int TIFFTAG_XMLPACKET
@@ -1628,20 +1761,21 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFTAG_WRITERSERIALNUMBER
     int TIFFTAG_CFAREPEATPATTERNDIM
     int TIFFTAG_CFAPATTERN
+    int TIFFTAG_BATTERYLEVEL
     int TIFFTAG_COPYRIGHT
-    int	TIFFTAG_MD_FILETAG
-    int	TIFFTAG_MD_SCALEPIXEL
-    int	TIFFTAG_MD_COLORTABLE
-    int	TIFFTAG_MD_LABNAME
-    int	TIFFTAG_MD_SAMPLEINFO
-    int	TIFFTAG_MD_PREPDATE
-    int	TIFFTAG_MD_PREPTIME
-    int	TIFFTAG_MD_FILEUNITS
+    int TIFFTAG_MD_FILETAG
+    int TIFFTAG_MD_SCALEPIXEL
+    int TIFFTAG_MD_COLORTABLE
+    int TIFFTAG_MD_LABNAME
+    int TIFFTAG_MD_SAMPLEINFO
+    int TIFFTAG_MD_PREPDATE
+    int TIFFTAG_MD_PREPTIME
+    int TIFFTAG_MD_FILEUNITS
     int TIFFTAG_RICHTIFFIPTC
-    int	TIFFTAG_INGR_PACKET_DATA_TAG
-    int	TIFFTAG_INGR_FLAG_REGISTERS
-    int	TIFFTAG_IRASB_TRANSORMATION_MATRIX
-    int	TIFFTAG_MODELTIEPOINTTAG
+    int TIFFTAG_INGR_PACKET_DATA_TAG
+    int TIFFTAG_INGR_FLAG_REGISTERS
+    int TIFFTAG_IRASB_TRANSORMATION_MATRIX
+    int TIFFTAG_MODELTIEPOINTTAG
     int TIFFTAG_IT8SITE
     int TIFFTAG_IT8COLORSEQUENCE
     int TIFFTAG_IT8HEADER
@@ -1675,12 +1809,12 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFTAG_FEDEX_EDR
     int TIFFTAG_IMAGESOURCEDATA
     int TIFFTAG_INTEROPERABILITYIFD
-    int	TIFFTAG_GDAL_METADATA
-    int	TIFFTAG_GDAL_NODATA
-    int	TIFFTAG_OCE_SCANJOB_DESCRIPTION
-    int	TIFFTAG_OCE_APPLICATION_SELECTOR
-    int	TIFFTAG_OCE_IDENTIFICATION_NUMBER
-    int	TIFFTAG_OCE_IMAGELOGIC_CHARACTERISTICS
+    int TIFFTAG_GDAL_METADATA
+    int TIFFTAG_GDAL_NODATA
+    int TIFFTAG_OCE_SCANJOB_DESCRIPTION
+    int TIFFTAG_OCE_APPLICATION_SELECTOR
+    int TIFFTAG_OCE_IDENTIFICATION_NUMBER
+    int TIFFTAG_OCE_IMAGELOGIC_CHARACTERISTICS
     int TIFFTAG_LERC_PARAMETERS
     int TIFFTAG_DNGVERSION
     int TIFFTAG_DNGBACKWARDVERSION
@@ -1834,45 +1968,45 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFTAG_EP_SUBJECTLOCATION
 
     int TIFFTAG_RPCCOEFFICIENT
-    int	TIFFTAG_ALIAS_LAYER_METADATA
+    int TIFFTAG_ALIAS_LAYER_METADATA
     int TIFFTAG_TIFF_RSID
     int TIFFTAG_GEO_METADATA
     int TIFFTAG_EXTRACAMERAPROFILES
     int TIFFTAG_DCSHUESHIFTVALUES
     # pseudo tags
     int TIFFTAG_FAXMODE
-    int     FAXMODE_CLASSIC
-    int     FAXMODE_NORTC
-    int     FAXMODE_NOEOL
-    int     FAXMODE_BYTEALIGN
-    int     FAXMODE_WORDALIGN
-    int     FAXMODE_CLASSF_NORTC
+    int FAXMODE_CLASSIC
+    int FAXMODE_NORTC
+    int FAXMODE_NOEOL
+    int FAXMODE_BYTEALIGN
+    int FAXMODE_WORDALIGN
+    int FAXMODE_CLASSF
     int TIFFTAG_JPEGQUALITY
     int TIFFTAG_JPEGCOLORMODE
-    int     JPEGCOLORMODE_RAW
-    int     JPEGCOLORMODE_RGB
+    int JPEGCOLORMODE_RAW
+    int JPEGCOLORMODE_RGB
     int TIFFTAG_JPEGTABLESMODE
-    int     JPEGTABLESMODE_QUANT
-    int     JPEGTABLESMODE_HUFF
+    int JPEGTABLESMODE_QUANT
+    int JPEGTABLESMODE_HUFF
     int TIFFTAG_FAXFILLFUNC
     int TIFFTAG_PIXARLOGDATAFMT
-    int     PIXARLOGDATAFMT_8BIT
-    int     PIXARLOGDATAFMT_8BITABGR
-    int     PIXARLOGDATAFMT_11BITLOG
-    int     PIXARLOGDATAFMT_12BITPICIO
-    int     PIXARLOGDATAFMT_16BIT
-    int     PIXARLOGDATAFMT_FLOAT
+    int PIXARLOGDATAFMT_8BIT
+    int PIXARLOGDATAFMT_8BITABGR
+    int PIXARLOGDATAFMT_11BITLOG
+    int PIXARLOGDATAFMT_12BITPICIO
+    int PIXARLOGDATAFMT_16BIT
+    int PIXARLOGDATAFMT_FLOAT
     int TIFFTAG_DCSIMAGERTYPE
-    int     DCSIMAGERMODEL_M3
-    int     DCSIMAGERMODEL_M5
-    int     DCSIMAGERMODEL_M6
-    int     DCSIMAGERFILTER_IR
-    int     DCSIMAGERFILTER_MONO
-    int     DCSIMAGERFILTER_CFA
-    int     DCSIMAGERFILTER_OTHER
+    int DCSIMAGERMODEL_M3
+    int DCSIMAGERMODEL_M5
+    int DCSIMAGERMODEL_M6
+    int DCSIMAGERFILTER_IR
+    int DCSIMAGERFILTER_MONO
+    int DCSIMAGERFILTER_CFA
+    int DCSIMAGERFILTER_OTHER
     int TIFFTAG_DCSINTERPMODE
-    int     DCSINTERPMODE_NORMAL
-    int     DCSINTERPMODE_PREVIEW
+    int DCSINTERPMODE_NORMAL
+    int DCSINTERPMODE_PREVIEW
     int TIFFTAG_DCSBALANCEARRAY
     int TIFFTAG_DCSCORRECTMATRIX
     int TIFFTAG_DCSGAMMA
@@ -1882,28 +2016,41 @@ cdef extern from 'tiffio.h' nogil:
     int TIFFTAG_PIXARLOGQUALITY
     int TIFFTAG_DCSCLIPRECTANGLE
     int TIFFTAG_SGILOGDATAFMT
-    int     SGILOGDATAFMT_FLOAT
-    int     SGILOGDATAFMT_16BIT
-    int     SGILOGDATAFMT_RAW
-    int     SGILOGDATAFMT_8BIT
+    int SGILOGDATAFMT_FLOAT
+    int SGILOGDATAFMT_16BIT
+    int SGILOGDATAFMT_RAW
+    int SGILOGDATAFMT_8BIT
     int TIFFTAG_SGILOGENCODE
-    int     SGILOGENCODE_NODITHER
-    int     SGILOGENCODE_RANDITHER
+    int SGILOGENCODE_NODITHER
+    int SGILOGENCODE_RANDITHER
     int TIFFTAG_LZMAPRESET
     int TIFFTAG_PERSAMPLE
-    int     PERSAMPLE_MERGED
-    int     PERSAMPLE_MULTI
+    int PERSAMPLE_MERGED
+    int PERSAMPLE_MULTI
     int TIFFTAG_ZSTD_LEVEL
     int TIFFTAG_LERC_VERSION
-    int     LERC_VERSION_2_4
+    int LERC_VERSION_2_4
+    int LERC_VERSION_2_5
+    int LERC_VERSION_2_6
     int TIFFTAG_LERC_ADD_COMPRESSION
-    int     LERC_ADD_COMPRESSION_NONE
-    int     LERC_ADD_COMPRESSION_DEFLATE
-    int     LERC_ADD_COMPRESSION_ZSTD
+    int LERC_ADD_COMPRESSION_NONE
+    int LERC_ADD_COMPRESSION_DEFLATE
+    int LERC_ADD_COMPRESSION_ZSTD
     int TIFFTAG_LERC_MAXZERROR
     int TIFFTAG_WEBP_LEVEL
     int TIFFTAG_WEBP_LOSSLESS
     int TIFFTAG_WEBP_LOSSLESS_EXACT
+    int TIFFTAG_DEFLATE_SUBCODEC
+    int DEFLATE_SUBCODEC_ZLIB
+    int DEFLATE_SUBCODEC_LIBDEFLATE
+    int TIFFTAG_JPEG2000_PSNR
+    int TIFFTAG_JPEG2000_RATIO
+    int TIFFTAG_JXL_LOSSYNESS
+    int JXL_LOSSLESS
+    int JXL_LOSSY
+    int TIFFTAG_JXL_EFFORT
+    int TIFFTAG_JXL_DISTANCE
+    int TIFFTAG_JXL_ALPHA_DISTANCE
 
     int EXIFTAG_EXPOSURETIME
     int EXIFTAG_FNUMBER
@@ -2020,3 +2167,4 @@ cdef extern from 'tiffio.h' nogil:
     int GPSTAG_AREAINFORMATION
     int GPSTAG_DATESTAMP
     int GPSTAG_DIFFERENTIAL
+    int GPSTAG_GPSHPOSITIONINGERROR
