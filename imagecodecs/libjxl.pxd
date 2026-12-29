@@ -50,6 +50,7 @@ cdef extern from 'jxl/types.h' nogil:
 
     ctypedef char[4] JxlBoxType
 
+
 cdef extern from 'jxl/codestream_header.h' nogil:
 
     ctypedef enum JxlOrientation:
@@ -158,6 +159,7 @@ cdef extern from 'jxl/codestream_header.h' nogil:
         JXL_BOOL is_last
         JxlLayerInfo layer_info
 
+
 cdef extern from 'jxl/color_encoding.h' nogil:
 
     ctypedef enum JxlColorSpace:
@@ -209,20 +211,21 @@ cdef extern from 'jxl/color_encoding.h' nogil:
 
 cdef extern from 'jxl/memory_manager.h' nogil:
 
-    ctypedef void* (*jpegxl_alloc_func)(
-        void* opaque,
-        size_t size
+    ctypedef void * (*jpegxl_alloc_func)(
+        void *opaque,
+        size_t size,
     ) nogil
 
     ctypedef void (*jpegxl_free_func)(
-        void* opaque,
-        void* address
+        void *opaque,
+        void *address,
     ) nogil
 
     ctypedef struct JxlMemoryManager:
-        void* opaque
+        void *opaque
         jpegxl_alloc_func alloc
         jpegxl_free_func free
+
 
 cdef extern from 'jxl/parallel_runner.h' nogil:
 
@@ -231,88 +234,91 @@ cdef extern from 'jxl/parallel_runner.h' nogil:
     int JXL_PARALLEL_RET_RUNNER_ERROR
 
     ctypedef JxlParallelRetCode (*JxlParallelRunInit)(
-        void* jpegxl_opaque,
-        size_t num_threads
+        void *jpegxl_opaque,
+        size_t num_threads,
     ) nogil
 
     ctypedef void (*JxlParallelRunFunction)(
-        void* jpegxl_opaque,
+        void *jpegxl_opaque,
         uint32_t value,
-        size_t thread_id
+        size_t thread_id,
     ) nogil
 
     ctypedef JxlParallelRetCode (*JxlParallelRunner)(
-        void* runner_opaque,
-        void* jpegxl_opaque,
+        void *runner_opaque,
+        void *jpegxl_opaque,
         JxlParallelRunInit init,
         JxlParallelRunFunction func,
         uint32_t start_range,
-        uint32_t end_range
+        uint32_t end_range,
     ) nogil
+
 
 cdef extern from 'jxl/thread_parallel_runner.h' nogil:
 
     JxlParallelRetCode JxlThreadParallelRunner(
-        void* runner_opaque,
-        void* jpegxl_opaque,
+        void *runner_opaque,
+        void *jpegxl_opaque,
         JxlParallelRunInit init,
         JxlParallelRunFunction func,
         uint32_t start_range,
-        uint32_t end_range
+        uint32_t end_range,
     )
 
-    void* JxlThreadParallelRunnerCreate(
-        const JxlMemoryManager* memory_manager,
-        size_t num_worker_threads
+    void *JxlThreadParallelRunnerCreate(
+        const JxlMemoryManager *memory_manager,
+        size_t num_worker_threads,
     )
 
     void JxlThreadParallelRunnerDestroy(
-        void* runner_opaque
+        void *runner_opaque,
     )
 
     size_t JxlThreadParallelRunnerDefaultNumWorkerThreads()
 
+
 cdef extern from 'jxl/resizable_parallel_runner.h' nogil:
 
     JxlParallelRetCode JxlResizableParallelRunner(
-        void* runner_opaque,
-        void* jpegxl_opaque,
+        void *runner_opaque,
+        void *jpegxl_opaque,
         JxlParallelRunInit init,
         JxlParallelRunFunction func,
         uint32_t start_range,
-        uint32_t end_range
+        uint32_t end_range,
     )
 
-    void* JxlResizableParallelRunnerCreate(
-        const JxlMemoryManager* memory_manager
+    void *JxlResizableParallelRunnerCreate(
+        const JxlMemoryManager *memory_manager,
     )
 
     void JxlResizableParallelRunnerSetThreads(
-        void* runner_opaque,
-        size_t num_threads
+        void *runner_opaque,
+        size_t num_threads,
     )
 
     uint32_t JxlResizableParallelRunnerSuggestThreads(
         uint64_t xsize,
-        uint64_t ysize
+        uint64_t ysize,
     )
 
     void JxlResizableParallelRunnerDestroy(
-        void* runner_opaque
+        void *runner_opaque,
     )
+
 
 cdef extern from 'jxl/cms_interface.h' nogil:
 
     ctypedef JXL_BOOL (*jpegxl_cms_set_fields_from_icc_func)(
-        void* user_data,
-        const uint8_t* icc_data,
+        void *user_data,
+        const uint8_t *icc_data,
         size_t icc_size,
-        JxlColorEncoding* c,
-        JXL_BOOL* cmyk
+        JxlColorEncoding *c,
+        JXL_BOOL *cmyk,
     ) nogil
 
     ctypedef struct icc_t:
-        const uint8_t* data
+        const uint8_t *data
         size_t size
 
     ctypedef struct JxlColorProfile:
@@ -320,54 +326,57 @@ cdef extern from 'jxl/cms_interface.h' nogil:
         JxlColorEncoding color_encoding
         size_t num_channels
 
-    ctypedef void* (*jpegxl_cms_init_func)(
-        void* init_data,
+    ctypedef void * (*jpegxl_cms_init_func)(
+        void *init_data,
         size_t num_threads,
         size_t pixels_per_thread,
-        const JxlColorProfile* input_profile,
-        const JxlColorProfile* output_profile,
-        float intensity_target
+        const JxlColorProfile *input_profile,
+        const JxlColorProfile *output_profile,
+        float intensity_target,
     ) nogil
 
-    ctypedef float* (*jpegxl_cms_get_buffer_func)(
-        void* user_data,
-        size_t thread
+    ctypedef float * (*jpegxl_cms_get_buffer_func)(
+        void *user_data,
+        size_t thread,
     ) nogil
 
     ctypedef JXL_BOOL (*jpegxl_cms_run_func)(
-        void* user_data, size_t thread,
-        const float* input_buffer,
-        float* output_buffer,
-        size_t num_pixels
+        void *user_data,
+        size_t thread,
+        const float *input_buffer,
+        float *output_buffer,
+        size_t num_pixels,
     ) nogil
 
     ctypedef void (*jpegxl_cms_destroy_func)(
-        void*
+        void *,
     ) nogil
 
     ctypedef struct JxlCmsInterface:
-        void* set_fields_data
+        void *set_fields_data
         jpegxl_cms_set_fields_from_icc_func set_fields_from_icc
-        void* init_data
+        void *init_data
         jpegxl_cms_init_func init
         jpegxl_cms_get_buffer_func get_src_buf
         jpegxl_cms_get_buffer_func get_dst_buf
         jpegxl_cms_run_func run
         jpegxl_cms_destroy_func destroy
 
+
 cdef extern from 'jxl/cms.h' nogil:
 
-    const JxlCmsInterface* JxlGetDefaultCms()
+    const JxlCmsInterface *JxlGetDefaultCms()
+
 
 cdef extern from 'jxl/stats.h' nogil:
 
     ctypedef struct JxlEncoderStats:
         pass
 
-    JxlEncoderStats* JxlEncoderStatsCreate()
+    JxlEncoderStats *JxlEncoderStatsCreate()
 
     void JxlEncoderStatsDestroy(
-        JxlEncoderStats* stats
+        JxlEncoderStats *stats,
     )
 
     ctypedef enum JxlEncoderStatsKey:
@@ -400,14 +409,15 @@ cdef extern from 'jxl/stats.h' nogil:
         JXL_ENC_NUM_STATS
 
     size_t JxlEncoderStatsGet(
-        const JxlEncoderStats* stats,
-        JxlEncoderStatsKey key
+        const JxlEncoderStats *stats,
+        JxlEncoderStatsKey key,
     )
 
     void JxlEncoderStatsMerge(
-        JxlEncoderStats* stats,
-        const JxlEncoderStats* other
+        JxlEncoderStats *stats,
+        const JxlEncoderStats *other,
     )
+
 
 cdef extern from 'jxl/decode.h' nogil:
 
@@ -420,23 +430,23 @@ cdef extern from 'jxl/decode.h' nogil:
         JXL_SIG_CONTAINER
 
     JxlSignature JxlSignatureCheck(
-        const uint8_t* buf,
-        size_t len
+        const uint8_t *buf,
+        size_t len,
     )
 
     ctypedef struct JxlDecoder:
         pass
 
-    JxlDecoder* JxlDecoderCreate(
-        const JxlMemoryManager* memory_manager
+    JxlDecoder *JxlDecoderCreate(
+        const JxlMemoryManager *memory_manager,
     )
 
     void JxlDecoderReset(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     void JxlDecoderDestroy(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     ctypedef enum JxlDecoderStatus:
@@ -467,87 +477,87 @@ cdef extern from 'jxl/decode.h' nogil:
         kGroups
 
     void JxlDecoderRewind(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     void JxlDecoderSkipFrames(
-        JxlDecoder* dec,
-        size_t amount
+        JxlDecoder *dec,
+        size_t amount,
     )
 
     JxlDecoderStatus JxlDecoderSkipCurrentFrame(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     JxlDecoderStatus JxlDecoderSetParallelRunner(
-        JxlDecoder* dec,
+        JxlDecoder *dec,
         JxlParallelRunner parallel_runner,
-        void* parallel_runner_opaque
+        void *parallel_runner_opaque,
     )
 
     size_t JxlDecoderSizeHintBasicInfo(
-        const JxlDecoder* dec
+        const JxlDecoder *dec,
     )
 
     JxlDecoderStatus JxlDecoderSubscribeEvents(
-        JxlDecoder* dec,
-        int events_wanted
+        JxlDecoder *dec,
+        int events_wanted,
     )
 
     JxlDecoderStatus JxlDecoderSetKeepOrientation(
-        JxlDecoder* dec,
-        JXL_BOOL keep_orientation
+        JxlDecoder *dec,
+        JXL_BOOL keep_orientation,
     )
 
     JxlDecoderStatus JxlDecoderSetUnpremultiplyAlpha(
-        JxlDecoder* dec,
-        JXL_BOOL unpremul_alpha
+        JxlDecoder *dec,
+        JXL_BOOL unpremul_alpha,
     )
 
     JxlDecoderStatus JxlDecoderSetRenderSpotcolors(
-        JxlDecoder* dec,
-        JXL_BOOL render_spotcolors
+        JxlDecoder *dec,
+        JXL_BOOL render_spotcolors,
     )
 
     JxlDecoderStatus JxlDecoderSetCoalescing(
-        JxlDecoder* dec,
-        JXL_BOOL coalescing
+        JxlDecoder *dec,
+        JXL_BOOL coalescing,
     )
 
     JxlDecoderStatus JxlDecoderProcessInput(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     JxlDecoderStatus JxlDecoderSetInput(
-        JxlDecoder* dec,
-        const uint8_t* data,
-        size_t size
+        JxlDecoder *dec,
+        const uint8_t *data,
+        size_t size,
     )
 
     size_t JxlDecoderReleaseInput(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     void JxlDecoderCloseInput(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     JxlDecoderStatus JxlDecoderGetBasicInfo(
-        const JxlDecoder* dec,
-        JxlBasicInfo* info
+        const JxlDecoder *dec,
+        JxlBasicInfo *info,
     )
 
     JxlDecoderStatus JxlDecoderGetExtraChannelInfo(
-        const JxlDecoder* dec,
+        const JxlDecoder *dec,
         size_t index,
-        JxlExtraChannelInfo* info
+        JxlExtraChannelInfo *info,
     )
 
     JxlDecoderStatus JxlDecoderGetExtraChannelName(
-        const JxlDecoder* dec,
+        const JxlDecoder *dec,
         size_t index,
-        char* name,
-        size_t size
+        char *name,
+        size_t size,
     )
 
     ctypedef enum JxlColorProfileTarget:
@@ -555,205 +565,206 @@ cdef extern from 'jxl/decode.h' nogil:
         JXL_COLOR_PROFILE_TARGET_DATA
 
     JxlDecoderStatus JxlDecoderGetColorAsEncodedProfile(
-        const JxlDecoder* dec,
+        const JxlDecoder *dec,
         JxlColorProfileTarget target,
-        JxlColorEncoding* color_encoding
+        JxlColorEncoding *color_encoding,
     )
 
     JxlDecoderStatus JxlDecoderGetICCProfileSize(
-        const JxlDecoder* dec,
+        const JxlDecoder *dec,
         JxlColorProfileTarget target,
-        size_t* size
+        size_t *size,
     )
 
     JxlDecoderStatus JxlDecoderGetColorAsICCProfile(
-        const JxlDecoder* dec,
+        const JxlDecoder *dec,
         JxlColorProfileTarget target,
-        uint8_t* icc_profile,
-        size_t size
+        uint8_t *icc_profile,
+        size_t size,
     )
 
     JxlDecoderStatus JxlDecoderSetPreferredColorProfile(
-        JxlDecoder* dec,
-        const JxlColorEncoding* color_encoding
+        JxlDecoder *dec,
+        const JxlColorEncoding *color_encoding,
     )
 
     JxlDecoderStatus JxlDecoderSetDesiredIntensityTarget(
-        JxlDecoder* dec,
-        float desired_intensity_target
+        JxlDecoder *dec,
+        float desired_intensity_target,
     )
 
     JxlDecoderStatus JxlDecoderSetOutputColorProfile(
-        JxlDecoder* dec,
-        const JxlColorEncoding* color_encoding,
-        const uint8_t* icc_data,
-        size_t icc_size
+        JxlDecoder *dec,
+        const JxlColorEncoding *color_encoding,
+        const uint8_t *icc_data,
+        size_t icc_size,
     )
 
     JxlDecoderStatus JxlDecoderSetCms(
-        JxlDecoder* dec,
-        JxlCmsInterface cms
+        JxlDecoder *dec,
+        JxlCmsInterface cms,
     )
 
     JxlDecoderStatus JxlDecoderPreviewOutBufferSize(
-        const JxlDecoder* dec,
-        const JxlPixelFormat* format,
-        size_t* size
+        const JxlDecoder *dec,
+        const JxlPixelFormat *format,
+        size_t *size,
     )
 
     JxlDecoderStatus JxlDecoderSetPreviewOutBuffer(
-        JxlDecoder* dec,
-        const JxlPixelFormat* format,
-        void* buffer,
-        size_t size
+        JxlDecoder *dec,
+        const JxlPixelFormat *format,
+        void *buffer,
+        size_t size,
     )
 
     JxlDecoderStatus JxlDecoderGetFrameHeader(
-        const JxlDecoder* dec,
-        JxlFrameHeader* header
+        const JxlDecoder *dec,
+        JxlFrameHeader *header,
     )
 
     JxlDecoderStatus JxlDecoderGetFrameName(
-        const JxlDecoder* dec,
-        char* name,
-        size_t size
+        const JxlDecoder *dec,
+        char *name,
+        size_t size,
     )
 
     JxlDecoderStatus JxlDecoderGetExtraChannelBlendInfo(
-        const JxlDecoder* dec,
+        const JxlDecoder *dec,
         size_t index,
-        JxlBlendInfo* blend_info
+        JxlBlendInfo *blend_info,
     )
 
     JxlDecoderStatus JxlDecoderImageOutBufferSize(
-        const JxlDecoder* dec,
-        const JxlPixelFormat* format,
-        size_t* size
+        const JxlDecoder *dec,
+        const JxlPixelFormat *format,
+        size_t *size,
     )
 
     JxlDecoderStatus JxlDecoderSetImageOutBuffer(
-        JxlDecoder* dec,
-        const JxlPixelFormat* format,
-        void* buffer,
-        size_t size
+        JxlDecoder *dec,
+        const JxlPixelFormat *format,
+        void *buffer,
+        size_t size,
     )
 
     ctypedef void (*JxlImageOutCallback)(
-        void* opaque,
+        void *opaque,
         size_t x,
         size_t y,
         size_t num_pixels,
-        const void* pixels
+        const void *pixels,
     ) nogil
 
-    ctypedef void* (*JxlImageOutInitCallback)(
-        void* init_opaque,
+    ctypedef void * (*JxlImageOutInitCallback)(
+        void *init_opaque,
         size_t num_threads,
-        size_t num_pixels_per_thread
+        size_t num_pixels_per_thread,
     ) nogil
 
     ctypedef void (*JxlImageOutRunCallback)(
-        void* run_opaque,
+        void *run_opaque,
         size_t thread_id,
         size_t x,
         size_t y,
         size_t num_pixels,
-        const void* pixels
+        const void *pixels,
     ) nogil
 
     ctypedef void (*JxlImageOutDestroyCallback)(
-        void* run_opaque
+        void *run_opaque,
     ) nogil
 
     JxlDecoderStatus JxlDecoderSetImageOutCallback(
-        JxlDecoder* dec,
-        const JxlPixelFormat* format,
+        JxlDecoder *dec,
+        const JxlPixelFormat *format,
         JxlImageOutCallback callback,
-        void* opaque
+        void *opaque,
     ) nogil
 
     JxlDecoderStatus JxlDecoderSetMultithreadedImageOutCallback(
-        JxlDecoder* dec,
-        const JxlPixelFormat* format,
+        JxlDecoder *dec,
+        const JxlPixelFormat *format,
         JxlImageOutInitCallback init_callback,
         JxlImageOutRunCallback run_callback,
         JxlImageOutDestroyCallback destroy_callback,
-        void* init_opaque
+        void *init_opaque,
     ) nogil
 
     JxlDecoderStatus JxlDecoderExtraChannelBufferSize(
-        const JxlDecoder* dec,
-        const JxlPixelFormat* format,
-        size_t* size,
-        uint32_t index
+        const JxlDecoder *dec,
+        const JxlPixelFormat *format,
+        size_t *size,
+        uint32_t index,
     )
 
     JxlDecoderStatus JxlDecoderSetExtraChannelBuffer(
-        JxlDecoder* dec,
-        const JxlPixelFormat* format,
-        void* buffer,
+        JxlDecoder *dec,
+        const JxlPixelFormat *format,
+        void *buffer,
         size_t size,
-        uint32_t index
+        uint32_t index,
     )
 
     JxlDecoderStatus JxlDecoderSetJPEGBuffer(
-        JxlDecoder* dec,
-        uint8_t* data,
-        size_t size
+        JxlDecoder *dec,
+        uint8_t *data,
+        size_t size,
     )
 
     size_t JxlDecoderReleaseJPEGBuffer(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     JxlDecoderStatus JxlDecoderSetBoxBuffer(
-        JxlDecoder* dec,
-        uint8_t* data,
-        size_t size
+        JxlDecoder *dec,
+        uint8_t *data,
+        size_t size,
     )
 
     size_t JxlDecoderReleaseBoxBuffer(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     JxlDecoderStatus JxlDecoderSetDecompressBoxes(
-        JxlDecoder* dec,
-        JXL_BOOL decompress
+        JxlDecoder *dec,
+        JXL_BOOL decompress,
     )
 
     JxlDecoderStatus JxlDecoderGetBoxType(
-        JxlDecoder* dec,
+        JxlDecoder *dec,
         JxlBoxType type,
-        JXL_BOOL decompressed
+        JXL_BOOL decompressed,
     )
 
     JxlDecoderStatus JxlDecoderGetBoxSizeRaw(
-        const JxlDecoder* dec,
-        uint64_t* size
+        const JxlDecoder *dec,
+        uint64_t *size,
     )
 
     JxlDecoderStatus JxlDecoderGetBoxSizeContents(
-        const JxlDecoder* dec,
-        uint64_t* size
+        const JxlDecoder *dec,
+        uint64_t *size,
     )
 
     JxlDecoderStatus JxlDecoderSetProgressiveDetail(
-        JxlDecoder* dec,
-        JxlProgressiveDetail detail
+        JxlDecoder *dec,
+        JxlProgressiveDetail detail,
     )
 
     size_t JxlDecoderGetIntendedDownsamplingRatio(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     JxlDecoderStatus JxlDecoderFlushImage(
-        JxlDecoder* dec
+        JxlDecoder *dec,
     )
 
     JxlDecoderStatus JxlDecoderSetImageOutBitDepth(
-        JxlDecoder* dec,
-        const JxlBitDepth* bit_depth
+        JxlDecoder *dec,
+        const JxlBitDepth *bit_depth,
     )
+
 
 cdef extern from 'jxl/encode.h' nogil:
 
@@ -825,368 +836,370 @@ cdef extern from 'jxl/encode.h' nogil:
         JXL_ENC_FRAME_SETTING_JPEG_RECON_LFS
         JXL_ENC_FRAME_SETTING_FILL_ENUM
 
-    JxlEncoder* JxlEncoderCreate(
-        const JxlMemoryManager* memory_manager
+    JxlEncoder *JxlEncoderCreate(
+        const JxlMemoryManager *memory_manager,
     )
 
     void JxlEncoderReset(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     void JxlEncoderDestroy(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     void JxlEncoderSetCms(
-        JxlEncoder* enc,
-        JxlCmsInterface cms
+        JxlEncoder *enc,
+        JxlCmsInterface cms,
     )
 
     JxlEncoderStatus JxlEncoderSetParallelRunner(
-        JxlEncoder* enc,
+        JxlEncoder *enc,
         JxlParallelRunner parallel_runner,
-        void* parallel_runner_opaque
+        void *parallel_runner_opaque,
     )
 
     JxlEncoderError JxlEncoderGetError(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     JxlEncoderStatus JxlEncoderProcessOutput(
-        JxlEncoder* enc,
-        uint8_t** next_out,
-        size_t* avail_out
+        JxlEncoder *enc,
+        uint8_t **next_out,
+        size_t *avail_out,
     )
 
     JxlEncoderStatus JxlEncoderSetFrameHeader(
-        JxlEncoderFrameSettings* frame_settings,
-        const JxlFrameHeader* frame_header
+        JxlEncoderFrameSettings *frame_settings,
+        const JxlFrameHeader *frame_header,
     )
 
     JxlEncoderStatus JxlEncoderSetExtraChannelBlendInfo(
-        JxlEncoderFrameSettings* frame_settings,
+        JxlEncoderFrameSettings *frame_settings,
         size_t index,
-        const JxlBlendInfo* blend_info
+        const JxlBlendInfo *blend_info,
     )
 
     JxlEncoderStatus JxlEncoderSetFrameName(
-        JxlEncoderFrameSettings* frame_settings,
-        const char* frame_name
+        JxlEncoderFrameSettings *frame_settings,
+        const char *frame_name,
     )
 
     JxlEncoderStatus JxlEncoderSetFrameBitDepth(
-        JxlEncoderFrameSettings* frame_settings,
-        const JxlBitDepth* bit_depth
+        JxlEncoderFrameSettings *frame_settings,
+        const JxlBitDepth *bit_depth,
     )
 
     JxlEncoderStatus JxlEncoderAddJPEGFrame(
-        const JxlEncoderFrameSettings* frame_settings,
-        const uint8_t* buffer,
-        size_t size
+        const JxlEncoderFrameSettings *frame_settings,
+        const uint8_t *buffer,
+        size_t size,
     )
 
     JxlEncoderStatus JxlEncoderAddImageFrame(
-        const JxlEncoderFrameSettings* frame_settings,
-        const JxlPixelFormat* pixel_format,
-        const void* buffer,
-        size_t size
+        const JxlEncoderFrameSettings *frame_settings,
+        const JxlPixelFormat *pixel_format,
+        const void *buffer,
+        size_t size,
     )
 
     struct JxlEncoderOutputProcessor:
-        void* opaque
+        void *opaque
 
-        void* (*get_buffer)(
-            void* opaque,
-            size_t* size
+        void * (*get_buffer)(
+            void *opaque,
+            size_t *size,
         ) nogil
 
         void (*release_buffer)(
-            void* opaque,
-            size_t written_bytes
+            void *opaque,
+            size_t written_bytes,
         ) nogil
 
         void (*seek)(
-            void* opaque,
-            uint64_t position
+            void *opaque,
+            uint64_t position,
         ) nogil
 
         void (*set_finalized_position)(
-            void* opaque,
-            uint64_t finalized_position
+            void *opaque,
+            uint64_t finalized_position,
         ) nogil
 
     JxlEncoderStatus JxlEncoderSetOutputProcessor(
-        JxlEncoder* enc,
-        JxlEncoderOutputProcessor output_processor
+        JxlEncoder *enc,
+        JxlEncoderOutputProcessor output_processor,
     )
 
     JxlEncoderStatus JxlEncoderFlushInput(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     struct JxlChunkedFrameInputSource:
-        void* opaque
+        void *opaque
 
         void (*get_color_channels_pixel_format)(
-            void* opaque,
-            JxlPixelFormat* pixel_format
+            void *opaque,
+            JxlPixelFormat *pixel_format,
         )
 
-        const void* (*get_color_channel_data_at)(
-            void* opaque,
+        const void * (*get_color_channel_data_at)(
+            void *opaque,
             size_t xpos,
             size_t ypos,
             size_t xsize,
             size_t ysize,
-            size_t* row_offset
+            size_t *row_offset,
         ) nogil
 
         void (*get_extra_channel_pixel_format)(
-            void* opaque,
+            void *opaque,
             size_t ec_index,
-            JxlPixelFormat* pixel_format
+            JxlPixelFormat *pixel_format,
         ) nogil
 
-        const void* (*get_extra_channel_data_at)(
-            void* opaque,
+        const void * (*get_extra_channel_data_at)(
+            void *opaque,
             size_t ec_index,
             size_t xpos,
             size_t ypos,
             size_t xsize,
             size_t ysize,
-            size_t* row_offset
+            size_t *row_offset,
         ) nogil
 
         void (*release_buffer)(
-            void* opaque,
-            const void* buf
+            void *opaque,
+            const void *buf,
         ) nogil
 
     JxlEncoderStatus JxlEncoderAddChunkedFrame(
-        const JxlEncoderFrameSettings* frame_settings,
+        const JxlEncoderFrameSettings *frame_settings,
         JXL_BOOL is_last_frame,
-        JxlChunkedFrameInputSource chunked_frame_input
+        JxlChunkedFrameInputSource chunked_frame_input,
     )
 
     JxlEncoderStatus JxlEncoderSetExtraChannelBuffer(
-        const JxlEncoderFrameSettings* frame_settings,
-        const JxlPixelFormat* pixel_format,
-        const void* buffer,
+        const JxlEncoderFrameSettings *frame_settings,
+        const JxlPixelFormat *pixel_format,
+        const void *buffer,
         size_t size,
-        uint32_t index
+        uint32_t index,
     )
 
     JxlEncoderStatus JxlEncoderAddBox(
-        JxlEncoder* enc,
+        JxlEncoder *enc,
         const JxlBoxType type,
-        const uint8_t* contents,
+        const uint8_t *contents,
         size_t size,
-        JXL_BOOL compress_box
+        JXL_BOOL compress_box,
     )
 
     JxlEncoderStatus JxlEncoderUseBoxes(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     void JxlEncoderCloseBoxes(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     void JxlEncoderCloseFrames(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     void JxlEncoderCloseInput(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     JxlEncoderStatus JxlEncoderSetColorEncoding(
-        JxlEncoder* enc,
-        const JxlColorEncoding* color
+        JxlEncoder *enc,
+        const JxlColorEncoding *color,
     )
 
     JxlEncoderStatus JxlEncoderSetICCProfile(
-        JxlEncoder* enc,
-        const uint8_t* icc_profile,
-        size_t size
+        JxlEncoder *enc,
+        const uint8_t *icc_profile,
+        size_t size,
     )
 
     void JxlEncoderInitBasicInfo(
-        JxlBasicInfo* info
+        JxlBasicInfo *info,
     )
 
     void JxlEncoderInitFrameHeader(
-        JxlFrameHeader* frame_header
+        JxlFrameHeader *frame_header,
     )
 
     void JxlEncoderInitBlendInfo(
-        JxlBlendInfo* blend_info
+        JxlBlendInfo *blend_info,
     )
 
     JxlEncoderStatus JxlEncoderSetBasicInfo(
-        JxlEncoder* enc,
-        const JxlBasicInfo* info
+        JxlEncoder *enc,
+        const JxlBasicInfo *info,
     )
 
     JxlEncoderStatus JxlEncoderSetUpsamplingMode(
-        JxlEncoder* enc,
+        JxlEncoder *enc,
         int64_t factor,
-        int64_t mode
+        int64_t mode,
     )
 
     void JxlEncoderInitExtraChannelInfo(
         JxlExtraChannelType type,
-        JxlExtraChannelInfo* info
+        JxlExtraChannelInfo *info,
     )
 
     JxlEncoderStatus JxlEncoderSetExtraChannelInfo(
-        JxlEncoder* enc,
+        JxlEncoder *enc,
         size_t index,
-        const JxlExtraChannelInfo* info
+        const JxlExtraChannelInfo *info,
     )
 
     JxlEncoderStatus JxlEncoderSetExtraChannelName(
-        JxlEncoder* enc,
+        JxlEncoder *enc,
         size_t index,
-        const char* name,
-        size_t size
+        const char *name,
+        size_t size,
     )
 
     JxlEncoderStatus JxlEncoderFrameSettingsSetOption(
-        JxlEncoderFrameSettings* frame_settings,
+        JxlEncoderFrameSettings *frame_settings,
         JxlEncoderFrameSettingId option,
-        int64_t value
+        int64_t value,
     )
 
     JxlEncoderStatus JxlEncoderFrameSettingsSetFloatOption(
-        JxlEncoderFrameSettings* frame_settings,
+        JxlEncoderFrameSettings *frame_settings,
         JxlEncoderFrameSettingId option,
-        float value
+        float value,
     )
 
     JxlEncoderStatus JxlEncoderUseContainer(
-        JxlEncoder* enc,
-        JXL_BOOL use_container
+        JxlEncoder *enc,
+        JXL_BOOL use_container,
     )
 
     JxlEncoderStatus JxlEncoderStoreJPEGMetadata(
-        JxlEncoder* enc,
-        JXL_BOOL store_jpeg_metadata
+        JxlEncoder *enc,
+        JXL_BOOL store_jpeg_metadata,
     )
 
     JxlEncoderStatus JxlEncoderSetCodestreamLevel(
-        JxlEncoder* enc,
-        int level
+        JxlEncoder *enc,
+        int level,
     )
 
     int JxlEncoderGetRequiredCodestreamLevel(
-        const JxlEncoder* enc
+        const JxlEncoder *enc,
     )
 
     JxlEncoderStatus JxlEncoderSetFrameLossless(
-        JxlEncoderFrameSettings* frame_settings,
-        JXL_BOOL lossless
+        JxlEncoderFrameSettings *frame_settings,
+        JXL_BOOL lossless,
     )
 
     JxlEncoderStatus JxlEncoderSetFrameDistance(
-        JxlEncoderFrameSettings* frame_settings,
-        float distance
+        JxlEncoderFrameSettings *frame_settings,
+        float distance,
     )
 
     JxlEncoderStatus JxlEncoderSetExtraChannelDistance(
-        JxlEncoderFrameSettings* frame_settings,
+        JxlEncoderFrameSettings *frame_settings,
         size_t index,
-        float distance
+        float distance,
     )
 
     float JxlEncoderDistanceFromQuality(
-        float quality
+        float quality,
     )
 
-    JxlEncoderFrameSettings* JxlEncoderFrameSettingsCreate(
-        JxlEncoder* enc,
-        const JxlEncoderFrameSettings* source
+    JxlEncoderFrameSettings *JxlEncoderFrameSettingsCreate(
+        JxlEncoder *enc,
+        const JxlEncoderFrameSettings *source,
     )
 
     void JxlColorEncodingSetToSRGB(
-        JxlColorEncoding* color_encoding,
-        JXL_BOOL is_gray
+        JxlColorEncoding *color_encoding,
+        JXL_BOOL is_gray,
     )
 
     void JxlColorEncodingSetToLinearSRGB(
-        JxlColorEncoding* color_encoding,
-        JXL_BOOL is_gray
+        JxlColorEncoding *color_encoding,
+        JXL_BOOL is_gray,
     )
 
     void JxlEncoderAllowExpertOptions(
-        JxlEncoder* enc
+        JxlEncoder *enc,
     )
 
     ctypedef void (*JxlDebugImageCallback)(
-        void* opaque,
-        const char* label,
+        void *opaque,
+        const char *label,
         size_t xsize,
         size_t ysize,
-        const JxlColorEncoding* color,
-        const uint16_t* pixels
+        const JxlColorEncoding *color,
+        const uint16_t *pixels,
     ) nogil
 
     void JxlEncoderSetDebugImageCallback(
-        JxlEncoderFrameSettings* frame_settings,
+        JxlEncoderFrameSettings *frame_settings,
         JxlDebugImageCallback callback,
-        void* opaque
+        void *opaque,
     )
 
     void JxlEncoderCollectStats(
-        JxlEncoderFrameSettings* frame_settings,
-        JxlEncoderStats* stats
+        JxlEncoderFrameSettings *frame_settings,
+        JxlEncoderStats *stats,
     )
+
 
 cdef extern from 'jxl/gain_map.h' nogil:
 
     ctypedef struct JxlGainMapBundle:
         uint8_t jhgm_version
         uint16_t gain_map_metadata_size
-        const uint8_t* gain_map_metadata
+        const uint8_t *gain_map_metadata
         JXL_BOOL has_color_encoding
         JxlColorEncoding color_encoding
         uint32_t alt_icc_size
-        const uint8_t* alt_icc
+        const uint8_t *alt_icc
         uint32_t gain_map_size
-        const uint8_t* gain_map
+        const uint8_t *gain_map
 
     JXL_BOOL JxlGainMapGetBundleSize(
-        const JxlGainMapBundle* map_bundle,
-        size_t* bundle_size
+        const JxlGainMapBundle *map_bundle,
+        size_t *bundle_size,
     )
 
     JXL_BOOL JxlGainMapWriteBundle(
-        const JxlGainMapBundle* map_bundle,
-        uint8_t* output_buffer,
+        const JxlGainMapBundle *map_bundle,
+        uint8_t *output_buffer,
         size_t output_buffer_size,
-        size_t* bytes_written
+        size_t *bytes_written,
     )
 
     JXL_BOOL JxlGainMapReadBundle(
-        JxlGainMapBundle* map_bundle,
-        const uint8_t* input_buffer,
+        JxlGainMapBundle *map_bundle,
+        const uint8_t *input_buffer,
         size_t input_buffer_size,
-        size_t* bytes_read
+        size_t *bytes_read,
     )
+
 
 cdef extern from 'jxl/compressed_icc.h' nogil:
     JXL_BOOL JxlICCProfileEncode(
-        const JxlMemoryManager* memory_manager,
-        const uint8_t* icc,
+        const JxlMemoryManager *memory_manager,
+        const uint8_t *icc,
         size_t icc_size,
-        uint8_t** compressed_icc,
-        size_t* compressed_icc_size
+        uint8_t **compressed_icc,
+        size_t *compressed_icc_size,
     )
 
     JXL_BOOL JxlICCProfileDecode(
-        const JxlMemoryManager* memory_manager,
-        const uint8_t* compressed_icc,
+        const JxlMemoryManager *memory_manager,
+        const uint8_t *compressed_icc,
         size_t compressed_icc_size,
-        uint8_t** icc,
-        size_t* icc_size
+        uint8_t **icc,
+        size_t *icc_size,
     )
