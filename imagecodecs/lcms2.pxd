@@ -356,9 +356,9 @@ cdef extern from 'lcms2.h' nogil:
         cmsUInt32Number offset
         cmsUInt32Number size
 
-    ctypedef void* cmsHANDLE
-    ctypedef void* cmsHPROFILE
-    ctypedef void* cmsHTRANSFORM
+    ctypedef void *cmsHANDLE
+    ctypedef void *cmsHPROFILE
+    ctypedef void *cmsHTRANSFORM
 
     int cmsMAXCHANNELS
 
@@ -685,9 +685,9 @@ cdef extern from 'lcms2.h' nogil:
 
     ctypedef struct cmsMHC2Type:
         cmsUInt32Number CurveEntries
-        cmsFloat64Number* RedCurve
-        cmsFloat64Number* GreenCurve
-        cmsFloat64Number* BlueCurve
+        cmsFloat64Number *RedCurve
+        cmsFloat64Number *GreenCurve
+        cmsFloat64Number *BlueCurve
         cmsFloat64Number MinLuminance
         cmsFloat64Number PeakLuminance
         cmsFloat64Number[3][4] XYZ2XYZmatrix
@@ -695,50 +695,50 @@ cdef extern from 'lcms2.h' nogil:
     int cmsGetEncodedCMMversion()
 
     int cmsstrcasecmp(
-        const char* s1,
-        const char* s2
+        const char *s1,
+        const char *s2,
     )
 
     long int cmsfilelength(
-        FILE* f
+        FILE *f,
     )
 
     ctypedef struct _cmsContext_struct:
         pass
 
-    ctypedef _cmsContext_struct* cmsContext
+    ctypedef _cmsContext_struct *cmsContext
 
     cmsContext cmsCreateContext(
-        void* Plugin,
-        void* UserData
+        void *Plugin,
+        void *UserData,
     )
 
     void cmsDeleteContext(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
     cmsContext cmsDupContext(
         cmsContext ContextID,
-        void* NewUserData
+        void *NewUserData,
     )
 
-    void* cmsGetContextUserData(
-        cmsContext ContextID
+    void *cmsGetContextUserData(
+        cmsContext ContextID,
     )
 
     cmsBool cmsPlugin(
-        void* Plugin
+        void *Plugin,
     )
 
     cmsBool cmsPluginTHR(
         cmsContext ContextID,
-        void* Plugin
+        void *Plugin,
     )
 
     void cmsUnregisterPlugins()
 
     void cmsUnregisterPluginsTHR(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
     int cmsERROR_UNDEFINED
@@ -759,129 +759,129 @@ cdef extern from 'lcms2.h' nogil:
     ctypedef void (*cmsLogErrorHandlerFunction)(
         cmsContext ContextID,
         cmsUInt32Number ErrorCode,
-        const char* Text
+        const char *Text,
     ) nogil
 
     void cmsSetLogErrorHandler(
-        cmsLogErrorHandlerFunction Fn
+        cmsLogErrorHandlerFunction Fn,
     )
 
     void cmsSetLogErrorHandlerTHR(
         cmsContext ContextID,
-        cmsLogErrorHandlerFunction Fn
+        cmsLogErrorHandlerFunction Fn,
     )
 
-    const cmsCIEXYZ* cmsD50_XYZ()
+    const cmsCIEXYZ *cmsD50_XYZ()
 
-    const cmsCIExyY* cmsD50_xyY()
+    const cmsCIExyY *cmsD50_xyY()
 
     void cmsXYZ2xyY(
-        cmsCIExyY* Dest,
-        const cmsCIEXYZ* Source
+        cmsCIExyY *Dest,
+        const cmsCIEXYZ *Source,
     )
 
     void cmsxyY2XYZ(
-        cmsCIEXYZ* Dest,
-        const cmsCIExyY* Source
+        cmsCIEXYZ *Dest,
+        const cmsCIExyY *Source,
     )
 
     void cmsXYZ2Lab(
-        const cmsCIEXYZ* WhitePoint,
-        cmsCIELab* Lab,
-        const cmsCIEXYZ* xyz
+        const cmsCIEXYZ *WhitePoint,
+        cmsCIELab *Lab,
+        const cmsCIEXYZ *xyz,
     )
 
     void cmsLab2XYZ(
-        const cmsCIEXYZ* WhitePoint,
-        cmsCIEXYZ* xyz,
-        const cmsCIELab* Lab
+        const cmsCIEXYZ *WhitePoint,
+        cmsCIEXYZ *xyz,
+        const cmsCIELab *Lab,
     )
 
     void cmsLab2LCh(
-        cmsCIELCh* LCh,
-        const cmsCIELab* Lab
+        cmsCIELCh *LCh,
+        const cmsCIELab *Lab,
     )
 
     void cmsLCh2Lab(
-        cmsCIELab* Lab,
-        const cmsCIELCh* LCh
+        cmsCIELab *Lab,
+        const cmsCIELCh *LCh,
     )
 
     void cmsLabEncoded2Float(
-        cmsCIELab* Lab,
-        const cmsUInt16Number[3] wLab
+        cmsCIELab *Lab,
+        const cmsUInt16Number[3] wLab,
     )
 
     void cmsLabEncoded2FloatV2(
-        cmsCIELab* Lab,
-        const cmsUInt16Number[3] wLab
+        cmsCIELab *Lab,
+        const cmsUInt16Number[3] wLab,
     )
 
     void cmsFloat2LabEncoded(
         cmsUInt16Number[3] wLab,
-        const cmsCIELab* Lab
+        const cmsCIELab *Lab,
     )
 
     void cmsFloat2LabEncodedV2(
         cmsUInt16Number[3] wLab,
-        const cmsCIELab* Lab
+        const cmsCIELab *Lab,
     )
 
     void cmsXYZEncoded2Float(
-        cmsCIEXYZ* fxyz,
-        const cmsUInt16Number[3] XYZ
+        cmsCIEXYZ *fxyz,
+        const cmsUInt16Number[3] XYZ,
     )
 
     void cmsFloat2XYZEncoded(
         cmsUInt16Number[3] XYZ,
-        const cmsCIEXYZ* fXYZ
+        const cmsCIEXYZ *fXYZ,
     )
 
     cmsFloat64Number cmsDeltaE(
-        const cmsCIELab* Lab1,
-        const cmsCIELab* Lab2
+        const cmsCIELab *Lab1,
+        const cmsCIELab *Lab2,
     )
 
     cmsFloat64Number cmsCIE94DeltaE(
-        const cmsCIELab* Lab1,
-        const cmsCIELab* Lab2
+        const cmsCIELab *Lab1,
+        const cmsCIELab *Lab2,
     )
 
     cmsFloat64Number cmsBFDdeltaE(
-        const cmsCIELab* Lab1,
-        const cmsCIELab* Lab2
+        const cmsCIELab *Lab1,
+        const cmsCIELab *Lab2,
     )
 
     cmsFloat64Number cmsCMCdeltaE(
-        const cmsCIELab* Lab1,
-        const cmsCIELab* Lab2,
+        const cmsCIELab *Lab1,
+        const cmsCIELab *Lab2,
         cmsFloat64Number l,
-        cmsFloat64Number c
+        cmsFloat64Number c,
     )
 
     cmsFloat64Number cmsCIE2000DeltaE(
-        const cmsCIELab* Lab1,
-        const cmsCIELab* Lab2,
+        const cmsCIELab *Lab1,
+        const cmsCIELab *Lab2,
         cmsFloat64Number Kl,
         cmsFloat64Number Kc,
-        cmsFloat64Number Kh
+        cmsFloat64Number Kh,
     )
 
     cmsBool cmsWhitePointFromTemp(
-        cmsCIExyY* WhitePoint,
-        cmsFloat64Number TempK
+        cmsCIExyY *WhitePoint,
+        cmsFloat64Number TempK,
     )
 
     cmsBool cmsTempFromWhitePoint(
-        cmsFloat64Number* TempK,
-        const cmsCIExyY* WhitePoint
+        cmsFloat64Number *TempK,
+        const cmsCIExyY *WhitePoint,
     )
 
     cmsBool cmsAdaptToIlluminant(
-        cmsCIEXYZ* Result,
-        const cmsCIEXYZ* SourceWhitePt,
-        const cmsCIEXYZ* Illuminant,
-        const cmsCIEXYZ* Value
+        cmsCIEXYZ *Result,
+        const cmsCIEXYZ *SourceWhitePt,
+        const cmsCIEXYZ *Illuminant,
+        const cmsCIEXYZ *Value,
     )
 
     int AVG_SURROUND
@@ -900,23 +900,23 @@ cdef extern from 'lcms2.h' nogil:
 
     cmsHANDLE cmsCIECAM02Init(
         cmsContext ContextID,
-        const cmsViewingConditions* pVC
+        const cmsViewingConditions *pVC,
     )
 
     void cmsCIECAM02Done(
-        cmsHANDLE hModel
+        cmsHANDLE hModel,
     )
 
     void cmsCIECAM02Forward(
         cmsHANDLE hModel,
-        const cmsCIEXYZ* pIn,
-        cmsJCh* pOut
+        const cmsCIEXYZ *pIn,
+        cmsJCh *pOut,
     )
 
     void cmsCIECAM02Reverse(
         cmsHANDLE hModel,
-        const cmsJCh* pIn,
-        cmsCIEXYZ* pOut
+        const cmsJCh *pIn,
+        cmsCIEXYZ *pOut,
     )
 
     ctypedef struct cmsCurveSegment:
@@ -925,119 +925,117 @@ cdef extern from 'lcms2.h' nogil:
         cmsInt32Number Type
         cmsFloat64Number[10] Params
         cmsUInt32Number nGridPoints
-        cmsFloat32Number* SampledPoints
+        cmsFloat32Number *SampledPoints
 
     ctypedef struct cmsToneCurve:
         pass
 
-    cmsToneCurve* cmsBuildSegmentedToneCurve(
+    cmsToneCurve *cmsBuildSegmentedToneCurve(
         cmsContext ContextID,
         cmsUInt32Number nSegments,
-        const cmsCurveSegment[] Segments
+        const cmsCurveSegment[] Segments,
     )
 
-    cmsToneCurve* cmsBuildParametricToneCurve(
+    cmsToneCurve *cmsBuildParametricToneCurve(
         cmsContext ContextID,
         cmsInt32Number Type,
-        const cmsFloat64Number[] Params
+        const cmsFloat64Number[] Params,
     )
 
-    cmsToneCurve* cmsBuildGamma(
+    cmsToneCurve *cmsBuildGamma(
         cmsContext ContextID,
-        cmsFloat64Number Gamma
+        cmsFloat64Number Gamma,
     )
 
-    cmsToneCurve* cmsBuildTabulatedToneCurve16(
-        cmsContext ContextID,
-        cmsUInt32Number nEntries,
-        const cmsUInt16Number[] values
-    )
-
-    cmsToneCurve* cmsBuildTabulatedToneCurveFloat(
+    cmsToneCurve *cmsBuildTabulatedToneCurve16(
         cmsContext ContextID,
         cmsUInt32Number nEntries,
-        const cmsFloat32Number[] values
+        const cmsUInt16Number[] values,
+    )
+
+    cmsToneCurve *cmsBuildTabulatedToneCurveFloat(
+        cmsContext ContextID,
+        cmsUInt32Number nEntries,
+        const cmsFloat32Number[] values,
     )
 
     void cmsFreeToneCurve(
-        cmsToneCurve* Curve
+        cmsToneCurve *Curve,
     )
 
-    void cmsFreeToneCurveTriple(
-        (cmsToneCurve*)[3] Curve
+    void cmsFreeToneCurveTriple((cmsToneCurve *)[3] Curve)
+
+    cmsToneCurve *cmsDupToneCurve(
+        const cmsToneCurve *Src,
     )
 
-    cmsToneCurve* cmsDupToneCurve(
-        const cmsToneCurve* Src
+    cmsToneCurve *cmsReverseToneCurve(
+        const cmsToneCurve *InGamma,
     )
 
-    cmsToneCurve* cmsReverseToneCurve(
-        const cmsToneCurve* InGamma
-    )
-
-    cmsToneCurve* cmsReverseToneCurveEx(
+    cmsToneCurve *cmsReverseToneCurveEx(
         cmsUInt32Number nResultSamples,
-        const cmsToneCurve* InGamma
+        const cmsToneCurve *InGamma,
     )
 
-    cmsToneCurve* cmsJoinToneCurve(
+    cmsToneCurve *cmsJoinToneCurve(
         cmsContext ContextID,
-        const cmsToneCurve* X,
-        const cmsToneCurve* Y,
-        cmsUInt32Number nPoints
+        const cmsToneCurve *X,
+        const cmsToneCurve *Y,
+        cmsUInt32Number nPoints,
     )
 
     cmsBool cmsSmoothToneCurve(
-        cmsToneCurve* Tab,
-        cmsFloat64Number lambda_
+        cmsToneCurve *Tab,
+        cmsFloat64Number lambda_,
     )
 
     cmsFloat32Number cmsEvalToneCurveFloat(
-        const cmsToneCurve* Curve,
-        cmsFloat32Number v
+        const cmsToneCurve *Curve,
+        cmsFloat32Number v,
     )
 
     cmsUInt16Number cmsEvalToneCurve16(
-        const cmsToneCurve* Curve,
-        cmsUInt16Number v
+        const cmsToneCurve *Curve,
+        cmsUInt16Number v,
     )
 
     cmsBool cmsIsToneCurveMultisegment(
-        const cmsToneCurve* InGamma
+        const cmsToneCurve *InGamma,
     )
 
     cmsBool cmsIsToneCurveLinear(
-        const cmsToneCurve* Curve
+        const cmsToneCurve *Curve,
     )
 
     cmsBool cmsIsToneCurveMonotonic(
-        const cmsToneCurve* t
+        const cmsToneCurve *t,
     )
 
     cmsBool cmsIsToneCurveDescending(
-        const cmsToneCurve* t
+        const cmsToneCurve *t,
     )
 
     cmsInt32Number cmsGetToneCurveParametricType(
-        const cmsToneCurve* t
+        const cmsToneCurve *t,
     )
 
     cmsFloat64Number cmsEstimateGamma(
-        const cmsToneCurve* t,
-        cmsFloat64Number Precision
+        const cmsToneCurve *t,
+        cmsFloat64Number Precision,
     )
 
-    const cmsCurveSegment* cmsGetToneCurveSegment(
+    const cmsCurveSegment *cmsGetToneCurveSegment(
         cmsInt32Number n,
-        const cmsToneCurve* t
+        const cmsToneCurve *t,
     )
 
     cmsUInt32Number cmsGetToneCurveEstimatedTableEntries(
-        const cmsToneCurve* t
+        const cmsToneCurve *t,
     )
 
-    const cmsUInt16Number* cmsGetToneCurveEstimatedTable(
-        const cmsToneCurve* t
+    const cmsUInt16Number *cmsGetToneCurveEstimatedTable(
+        const cmsToneCurve *t,
     )
 
     ctypedef struct cmsPipeline:
@@ -1046,71 +1044,71 @@ cdef extern from 'lcms2.h' nogil:
     ctypedef struct cmsStage:
         pass
 
-    cmsPipeline* cmsPipelineAlloc(
+    cmsPipeline *cmsPipelineAlloc(
         cmsContext ContextID,
         cmsUInt32Number InputChannels,
-        cmsUInt32Number OutputChannels
+        cmsUInt32Number OutputChannels,
     )
 
     void cmsPipelineFree(
-        cmsPipeline* lut
+        cmsPipeline *lut,
     )
 
-    cmsPipeline* cmsPipelineDup(
-        const cmsPipeline* Orig
+    cmsPipeline *cmsPipelineDup(
+        const cmsPipeline *Orig,
     )
 
     cmsContext cmsGetPipelineContextID(
-        const cmsPipeline* lut
+        const cmsPipeline *lut,
     )
 
     cmsUInt32Number cmsPipelineInputChannels(
-        const cmsPipeline* lut
+        const cmsPipeline *lut,
     )
 
     cmsUInt32Number cmsPipelineOutputChannels(
-        const cmsPipeline* lut
+        const cmsPipeline *lut,
     )
 
     cmsUInt32Number cmsPipelineStageCount(
-        const cmsPipeline* lut
+        const cmsPipeline *lut,
     )
 
-    cmsStage* cmsPipelineGetPtrToFirstStage(
-        const cmsPipeline* lut
+    cmsStage *cmsPipelineGetPtrToFirstStage(
+        const cmsPipeline *lut,
     )
 
-    cmsStage* cmsPipelineGetPtrToLastStage(
-        const cmsPipeline* lut
+    cmsStage *cmsPipelineGetPtrToLastStage(
+        const cmsPipeline *lut,
     )
 
     void cmsPipelineEval16(
         const cmsUInt16Number[] In,
         cmsUInt16Number[] Out,
-        const cmsPipeline* lut
+        const cmsPipeline *lut,
     )
 
     void cmsPipelineEvalFloat(
         const cmsFloat32Number[] In,
         cmsFloat32Number[] Out,
-        const cmsPipeline* lut
+        const cmsPipeline *lut,
     )
 
     cmsBool cmsPipelineEvalReverseFloat(
         cmsFloat32Number[] Target,
         cmsFloat32Number[] Result,
         cmsFloat32Number[] Hint,
-        const cmsPipeline* lut
+        const cmsPipeline *lut,
     )
 
     cmsBool cmsPipelineCat(
-        cmsPipeline* l1,
-        const cmsPipeline* l2
+        cmsPipeline *l1,
+        const cmsPipeline *l2,
     )
 
     cmsBool cmsPipelineSetSaveAs8bitsFlag(
-        cmsPipeline* lut,
-        cmsBool On
+        cmsPipeline *lut,
+        cmsBool On,
     )
 
     ctypedef enum cmsStageLoc:
@@ -1118,236 +1116,234 @@ cdef extern from 'lcms2.h' nogil:
         cmsAT_END
 
     cmsBool cmsPipelineInsertStage(
-        cmsPipeline* lut,
+        cmsPipeline *lut,
         cmsStageLoc loc,
-        cmsStage* mpe
+        cmsStage *mpe,
     )
 
     void cmsPipelineUnlinkStage(
-        cmsPipeline* lut,
+        cmsPipeline *lut,
         cmsStageLoc loc,
-        cmsStage** mpe
+        cmsStage **mpe,
     )
 
     cmsBool cmsPipelineCheckAndRetreiveStages(
-        const cmsPipeline* Lut,
-        cmsUInt32Number n,
-        ...
+        const cmsPipeline *Lut, cmsUInt32Number n, ...
     )
 
-    cmsStage* cmsStageAllocIdentity(
-        cmsContext ContextID,
-        cmsUInt32Number nChannels
-    )
-
-    cmsStage* cmsStageAllocToneCurves(
+    cmsStage *cmsStageAllocIdentity(
         cmsContext ContextID,
         cmsUInt32Number nChannels,
-        (cmsToneCurve* const)[] Curves  # cmsToneCurve* const Curves[]
     )
 
-    cmsStage* cmsStageAllocMatrix(
+    cmsStage *cmsStageAllocToneCurves(
+        cmsContext ContextID,
+        cmsUInt32Number nChannels,
+        (cmsToneCurve *const)[] Curves,  # cmsToneCurve* const Curves[]
+    )
+
+    cmsStage *cmsStageAllocMatrix(
         cmsContext ContextID,
         cmsUInt32Number Rows,
         cmsUInt32Number Cols,
-        const cmsFloat64Number* Matrix,
-        const cmsFloat64Number* Offset
+        const cmsFloat64Number *Matrix,
+        const cmsFloat64Number *Offset,
     )
 
-    cmsStage* cmsStageAllocCLut16bit(
+    cmsStage *cmsStageAllocCLut16bit(
         cmsContext ContextID,
         cmsUInt32Number nGridPoints,
         cmsUInt32Number inputChan,
         cmsUInt32Number outputChan,
-        const cmsUInt16Number* Table
+        const cmsUInt16Number *Table,
     )
 
-    cmsStage* cmsStageAllocCLutFloat(
+    cmsStage *cmsStageAllocCLutFloat(
         cmsContext ContextID,
         cmsUInt32Number nGridPoints,
         cmsUInt32Number inputChan,
         cmsUInt32Number outputChan,
-        const cmsFloat32Number* Table
+        const cmsFloat32Number *Table,
     )
 
-    cmsStage* cmsStageAllocCLut16bitGranular(
+    cmsStage *cmsStageAllocCLut16bitGranular(
         cmsContext ContextID,
         const cmsUInt32Number[] clutPoints,
         cmsUInt32Number inputChan,
         cmsUInt32Number outputChan,
-        const cmsUInt16Number* Table
+        const cmsUInt16Number *Table,
     )
 
-    cmsStage* cmsStageAllocCLutFloatGranular(
+    cmsStage *cmsStageAllocCLutFloatGranular(
         cmsContext ContextID,
         const cmsUInt32Number[] clutPoints,
         cmsUInt32Number inputChan,
         cmsUInt32Number outputChan,
-        const cmsFloat32Number* Table
+        const cmsFloat32Number *Table,
     )
 
-    cmsStage* cmsStageDup(
-        cmsStage* mpe
+    cmsStage *cmsStageDup(
+        cmsStage *mpe,
     )
 
     void cmsStageFree(
-        cmsStage* mpe
+        cmsStage *mpe,
     )
 
-    cmsStage* cmsStageNext(
-        const cmsStage* mpe
+    cmsStage *cmsStageNext(
+        const cmsStage *mpe,
     )
 
     cmsUInt32Number cmsStageInputChannels(
-        const cmsStage* mpe
+        const cmsStage *mpe,
     )
 
     cmsUInt32Number cmsStageOutputChannels(
-        const cmsStage* mpe
+        const cmsStage *mpe,
     )
 
     cmsStageSignature cmsStageType(
-        const cmsStage* mpe
+        const cmsStage *mpe,
     )
 
-    void* cmsStageData(
-        const cmsStage* mpe
+    void *cmsStageData(
+        const cmsStage *mpe,
     )
 
     cmsContext cmsGetStageContextID(
-        const cmsStage* mpe
+        const cmsStage *mpe,
     )
 
-    ctypedef cmsInt32Number(* cmsSAMPLER16)(
+    ctypedef cmsInt32Number (*cmsSAMPLER16)(
         const cmsUInt16Number[] In,
         cmsUInt16Number[] Out,
-        void* Cargo
+        void *Cargo,
     ) nogil
 
-    ctypedef cmsInt32Number(* cmsSAMPLERFLOAT)(
+    ctypedef cmsInt32Number (*cmsSAMPLERFLOAT)(
         const cmsFloat32Number[] In,
         cmsFloat32Number[] Out,
-        void* Cargo
+        void *Cargo,
     ) nogil
 
     int SAMPLER_INSPECT
 
     cmsBool cmsStageSampleCLut16bit(
-        cmsStage* mpe,
+        cmsStage *mpe,
         cmsSAMPLER16 Sampler,
-        void* Cargo,
-        cmsUInt32Number dwFlags
+        void *Cargo,
+        cmsUInt32Number dwFlags,
     )
 
     cmsBool cmsStageSampleCLutFloat(
-        cmsStage* mpe,
+        cmsStage *mpe,
         cmsSAMPLERFLOAT Sampler,
-        void* Cargo,
-        cmsUInt32Number dwFlags
+        void *Cargo,
+        cmsUInt32Number dwFlags,
     )
 
     cmsBool cmsSliceSpace16(
         cmsUInt32Number nInputs,
         const cmsUInt32Number[] clutPoints,
         cmsSAMPLER16 Sampler,
-        void* Cargo
+        void *Cargo,
     )
 
     cmsBool cmsSliceSpaceFloat(
         cmsUInt32Number nInputs,
         const cmsUInt32Number[] clutPoints,
         cmsSAMPLERFLOAT Sampler,
-        void* Cargo
+        void *Cargo,
     )
 
     ctypedef struct cmsMLU:
         pass
 
-    char* cmsNoLanguage
-    char* cmsNoCountry
-    char* cmsV2Unicode
+    char *cmsNoLanguage
+    char *cmsNoCountry
+    char *cmsV2Unicode
 
-    cmsMLU* cmsMLUalloc(
+    cmsMLU *cmsMLUalloc(
         cmsContext ContextID,
-        cmsUInt32Number nItems
+        cmsUInt32Number nItems,
     )
 
     void cmsMLUfree(
-        cmsMLU* mlu
+        cmsMLU *mlu,
     )
 
-    cmsMLU* cmsMLUdup(
-        const cmsMLU* mlu
+    cmsMLU *cmsMLUdup(
+        const cmsMLU *mlu,
     )
 
     cmsBool cmsMLUsetASCII(
-        cmsMLU* mlu,
+        cmsMLU *mlu,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        const char* ASCIIString
+        const char *ASCIIString,
     )
 
     cmsBool cmsMLUsetWide(
-        cmsMLU* mlu,
+        cmsMLU *mlu,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        const wchar_t* WideString
+        const wchar_t *WideString,
     )
 
     cmsBool cmsMLUsetUTF8(
-        cmsMLU* mlu,
+        cmsMLU *mlu,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        const char* UTF8String
+        const char *UTF8String,
     )
 
     cmsUInt32Number cmsMLUgetASCII(
-        const cmsMLU* mlu,
+        const cmsMLU *mlu,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        char* Buffer,
-        cmsUInt32Number BufferSize
+        char *Buffer,
+        cmsUInt32Number BufferSize,
     )
 
     cmsUInt32Number cmsMLUgetWide(
-        const cmsMLU* mlu,
+        const cmsMLU *mlu,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        wchar_t* Buffer,
-        cmsUInt32Number BufferSize
+        wchar_t *Buffer,
+        cmsUInt32Number BufferSize,
     )
 
     cmsUInt32Number cmsMLUgetUTF8(
-        const cmsMLU* mlu,
+        const cmsMLU *mlu,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        char* Buffer,
-        cmsUInt32Number BufferSize
+        char *Buffer,
+        cmsUInt32Number BufferSize,
     )
 
     cmsBool cmsMLUgetTranslation(
-        const cmsMLU* mlu,
+        const cmsMLU *mlu,
         const char[3] LanguageCode,
         const char[3] CountryCode,
         char[3] ObtainedLanguage,
-        char[3] ObtainedCountry
+        char[3] ObtainedCountry,
     )
 
     cmsUInt32Number cmsMLUtranslationsCount(
-        const cmsMLU* mlu
+        const cmsMLU *mlu,
     )
 
     cmsBool cmsMLUtranslationsCodes(
-        const cmsMLU* mlu,
+        const cmsMLU *mlu,
         cmsUInt32Number idx,
         char[3] LanguageCode,
-        char[3] CountryCode
+        char[3] CountryCode,
     )
 
     ctypedef struct cmsUcrBg:
-        cmsToneCurve* Ucr
-        cmsToneCurve* Bg
-        cmsMLU* Desc
+        cmsToneCurve *Ucr
+        cmsToneCurve *Bg
+        cmsMLU *Desc
 
     int cmsPRINTER_DEFAULT_SCREENS
     int cmsFREQUENCE_UNITS_LINES_CM
@@ -1375,50 +1371,50 @@ cdef extern from 'lcms2.h' nogil:
     ctypedef struct cmsNAMEDCOLORLIST:
         pass
 
-    cmsNAMEDCOLORLIST* cmsAllocNamedColorList(
+    cmsNAMEDCOLORLIST *cmsAllocNamedColorList(
         cmsContext ContextID,
         cmsUInt32Number n,
         cmsUInt32Number ColorantCount,
-        const char* Prefix,
-        const char* Suffix
+        const char *Prefix,
+        const char *Suffix,
     )
 
     void cmsFreeNamedColorList(
-        cmsNAMEDCOLORLIST* v
+        cmsNAMEDCOLORLIST *v,
     )
 
-    cmsNAMEDCOLORLIST* cmsDupNamedColorList(
-        const cmsNAMEDCOLORLIST* v
+    cmsNAMEDCOLORLIST *cmsDupNamedColorList(
+        const cmsNAMEDCOLORLIST *v,
     )
 
     cmsBool cmsAppendNamedColor(
-        cmsNAMEDCOLORLIST* v,
-        const char* Name,
+        cmsNAMEDCOLORLIST *v,
+        const char *Name,
         cmsUInt16Number[3] PCS,
-        cmsUInt16Number[] Colorant
+        cmsUInt16Number[] Colorant,
     )
 
     cmsUInt32Number cmsNamedColorCount(
-        const cmsNAMEDCOLORLIST* v
+        const cmsNAMEDCOLORLIST *v,
     )
 
     cmsInt32Number cmsNamedColorIndex(
-        const cmsNAMEDCOLORLIST* v,
-        const char* Name
+        const cmsNAMEDCOLORLIST *v,
+        const char *Name,
     )
 
     cmsBool cmsNamedColorInfo(
-        const cmsNAMEDCOLORLIST* NamedColorList,
+        const cmsNAMEDCOLORLIST *NamedColorList,
         cmsUInt32Number nColor,
-        char* Name,
-        char* Prefix,
-        char* Suffix,
-        cmsUInt16Number* PCS,
-        cmsUInt16Number* Colorant
+        char *Name,
+        char *Prefix,
+        char *Suffix,
+        cmsUInt16Number *PCS,
+        cmsUInt16Number *Colorant,
     )
 
-    cmsNAMEDCOLORLIST* cmsGetNamedColorList(
-        cmsHTRANSFORM xform
+    cmsNAMEDCOLORLIST *cmsGetNamedColorList(
+        cmsHTRANSFORM xform,
     )
 
     ctypedef struct cmsPSEQDESC:
@@ -1427,119 +1423,119 @@ cdef extern from 'lcms2.h' nogil:
         cmsUInt64Number attributes
         cmsTechnologySignature technology
         cmsProfileID ProfileID
-        cmsMLU* Manufacturer
-        cmsMLU* Model
-        cmsMLU* Description
+        cmsMLU *Manufacturer
+        cmsMLU *Model
+        cmsMLU *Description
 
     ctypedef struct cmsSEQ:
         cmsUInt32Number n
         cmsContext ContextID
-        cmsPSEQDESC* seq
+        cmsPSEQDESC *seq
 
-    cmsSEQ* cmsAllocProfileSequenceDescription(
+    cmsSEQ *cmsAllocProfileSequenceDescription(
         cmsContext ContextID,
-        cmsUInt32Number n
+        cmsUInt32Number n,
     )
 
-    cmsSEQ* cmsDupProfileSequenceDescription(
-        const cmsSEQ* pseq
+    cmsSEQ *cmsDupProfileSequenceDescription(
+        const cmsSEQ *pseq,
     )
 
     void cmsFreeProfileSequenceDescription(
-        cmsSEQ* pseq
+        cmsSEQ *pseq,
     )
 
     ctypedef struct cmsDICTentry:
-        cmsDICTentry* Next
-        cmsMLU* DisplayName
-        cmsMLU* DisplayValue
-        wchar_t* Name
-        wchar_t* Value
+        cmsDICTentry *Next
+        cmsMLU *DisplayName
+        cmsMLU *DisplayValue
+        wchar_t *Name
+        wchar_t *Value
 
     cmsHANDLE cmsDictAlloc(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
     void cmsDictFree(
-        cmsHANDLE hDict
+        cmsHANDLE hDict,
     )
 
     cmsHANDLE cmsDictDup(
-        cmsHANDLE hDict
+        cmsHANDLE hDict,
     )
 
     cmsBool cmsDictAddEntry(
         cmsHANDLE hDict,
-        const wchar_t* Name,
-        const wchar_t* Value,
-        const cmsMLU* DisplayName,
-        const cmsMLU* DisplayValue
+        const wchar_t *Name,
+        const wchar_t *Value,
+        const cmsMLU *DisplayName,
+        const cmsMLU *DisplayValue,
     )
 
-    const cmsDICTentry* cmsDictGetEntryList(
-        cmsHANDLE hDict
+    const cmsDICTentry *cmsDictGetEntryList(
+        cmsHANDLE hDict,
     )
 
-    const cmsDICTentry* cmsDictNextEntry(
-        const cmsDICTentry* e
+    const cmsDICTentry *cmsDictNextEntry(
+        const cmsDICTentry *e,
     )
 
     cmsHPROFILE cmsCreateProfilePlaceholder(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
     cmsContext cmsGetProfileContextID(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsInt32Number cmsGetTagCount(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsTagSignature cmsGetTagSignature(
         cmsHPROFILE hProfile,
-        cmsUInt32Number n
+        cmsUInt32Number n,
     )
 
     cmsBool cmsIsTag(
         cmsHPROFILE hProfile,
-        cmsTagSignature sig
+        cmsTagSignature sig,
     )
 
-    void* cmsReadTag(
+    void *cmsReadTag(
         cmsHPROFILE hProfile,
-        cmsTagSignature sig
+        cmsTagSignature sig,
     )
 
     cmsBool cmsWriteTag(
         cmsHPROFILE hProfile,
         cmsTagSignature sig,
-        const void* data
+        const void *data,
     )
 
     cmsBool cmsLinkTag(
         cmsHPROFILE hProfile,
         cmsTagSignature sig,
-        cmsTagSignature dest
+        cmsTagSignature dest,
     )
 
     cmsTagSignature cmsTagLinkedTo(
         cmsHPROFILE hProfile,
-        cmsTagSignature sig
+        cmsTagSignature sig,
     )
 
     cmsUInt32Number cmsReadRawTag(
         cmsHPROFILE hProfile,
         cmsTagSignature sig,
-        void* Buffer,
-        cmsUInt32Number BufferSize
+        void *Buffer,
+        cmsUInt32Number BufferSize,
     )
 
     cmsBool cmsWriteRawTag(
         cmsHPROFILE hProfile,
         cmsTagSignature sig,
-        const void* data,
-        cmsUInt32Number Size
+        const void *data,
+        cmsUInt32Number Size,
     )
 
     int cmsEmbeddedProfileFalse
@@ -1548,117 +1544,117 @@ cdef extern from 'lcms2.h' nogil:
     int cmsUseWithEmbeddedDataOnly
 
     cmsUInt32Number cmsGetHeaderFlags(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     void cmsGetHeaderAttributes(
         cmsHPROFILE hProfile,
-        cmsUInt64Number* Flags
+        cmsUInt64Number *Flags,
     )
 
     void cmsGetHeaderProfileID(
         cmsHPROFILE hProfile,
-        cmsUInt8Number* ProfileID
+        cmsUInt8Number *ProfileID,
     )
 
     cmsBool cmsGetHeaderCreationDateTime(
         cmsHPROFILE hProfile,
-        tm* Dest
+        tm *Dest,
     )
 
     cmsUInt32Number cmsGetHeaderRenderingIntent(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsUInt32Number cmsGetHeaderCMM(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     void cmsSetHeaderFlags(
         cmsHPROFILE hProfile,
-        cmsUInt32Number Flags
+        cmsUInt32Number Flags,
     )
 
     cmsUInt32Number cmsGetHeaderManufacturer(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     void cmsSetHeaderManufacturer(
         cmsHPROFILE hProfile,
-        cmsUInt32Number manufacturer
+        cmsUInt32Number manufacturer,
     )
 
     cmsUInt32Number cmsGetHeaderCreator(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsUInt32Number cmsGetHeaderModel(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     void cmsSetHeaderModel(
         cmsHPROFILE hProfile,
-        cmsUInt32Number model
+        cmsUInt32Number model,
     )
 
     void cmsSetHeaderAttributes(
         cmsHPROFILE hProfile,
-        cmsUInt64Number Flags
+        cmsUInt64Number Flags,
     )
 
     void cmsSetHeaderProfileID(
         cmsHPROFILE hProfile,
-        cmsUInt8Number* ProfileID
+        cmsUInt8Number *ProfileID,
     )
 
     void cmsSetHeaderRenderingIntent(
         cmsHPROFILE hProfile,
-        cmsUInt32Number RenderingIntent
+        cmsUInt32Number RenderingIntent,
     )
 
     cmsColorSpaceSignature cmsGetPCS(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     void cmsSetPCS(
         cmsHPROFILE hProfile,
-        cmsColorSpaceSignature pcs
+        cmsColorSpaceSignature pcs,
     )
 
     cmsColorSpaceSignature cmsGetColorSpace(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     void cmsSetColorSpace(
         cmsHPROFILE hProfile,
-        cmsColorSpaceSignature sig
+        cmsColorSpaceSignature sig,
     )
 
     cmsProfileClassSignature cmsGetDeviceClass(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     void cmsSetDeviceClass(
         cmsHPROFILE hProfile,
-        cmsProfileClassSignature sig
+        cmsProfileClassSignature sig,
     )
 
     void cmsSetProfileVersion(
         cmsHPROFILE hProfile,
-        cmsFloat64Number Version
+        cmsFloat64Number Version,
     )
 
     cmsFloat64Number cmsGetProfileVersion(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsUInt32Number cmsGetEncodedICCversion(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     void cmsSetEncodedICCversion(
         cmsHPROFILE hProfile,
-        cmsUInt32Number Version
+        cmsUInt32Number Version,
     )
 
     int LCMS_USED_AS_INPUT
@@ -1668,45 +1664,45 @@ cdef extern from 'lcms2.h' nogil:
     cmsBool cmsIsIntentSupported(
         cmsHPROFILE hProfile,
         cmsUInt32Number Intent,
-        cmsUInt32Number UsedDirection
+        cmsUInt32Number UsedDirection,
     )
 
     cmsBool cmsIsMatrixShaper(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsBool cmsIsCLUT(
         cmsHPROFILE hProfile,
         cmsUInt32Number Intent,
-        cmsUInt32Number UsedDirection
+        cmsUInt32Number UsedDirection,
     )
 
     cmsColorSpaceSignature _cmsICCcolorSpace(
-        int OurNotation
+        int OurNotation,
     )
 
     int _cmsLCMScolorSpace(
-        cmsColorSpaceSignature ProfileSpace
+        cmsColorSpaceSignature ProfileSpace,
     )
 
     cmsUInt32Number cmsChannelsOf(
-        cmsColorSpaceSignature ColorSpace
+        cmsColorSpaceSignature ColorSpace,
     )
 
     cmsInt32Number cmsChannelsOfColorSpace(
-        cmsColorSpaceSignature ColorSpace
+        cmsColorSpaceSignature ColorSpace,
     )
 
     cmsUInt32Number cmsFormatterForColorspaceOfProfile(
         cmsHPROFILE hProfile,
         cmsUInt32Number nBytes,
-        cmsBool lIsFloat
+        cmsBool lIsFloat,
     )
 
     cmsUInt32Number cmsFormatterForPCSOfProfile(
         cmsHPROFILE hProfile,
         cmsUInt32Number nBytes,
-        cmsBool lIsFloat
+        cmsBool lIsFloat,
     )
 
     ctypedef enum cmsInfoType:
@@ -1720,8 +1716,8 @@ cdef extern from 'lcms2.h' nogil:
         cmsInfoType Info,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        wchar_t* Buffer,
-        cmsUInt32Number BufferSize
+        wchar_t *Buffer,
+        cmsUInt32Number BufferSize,
     )
 
     cmsUInt32Number cmsGetProfileInfoASCII(
@@ -1729,8 +1725,8 @@ cdef extern from 'lcms2.h' nogil:
         cmsInfoType Info,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        char* Buffer,
-        cmsUInt32Number BufferSize
+        char *Buffer,
+        cmsUInt32Number BufferSize,
     )
 
     cmsUInt32Number cmsGetProfileInfoUTF8(
@@ -1738,205 +1734,203 @@ cdef extern from 'lcms2.h' nogil:
         cmsInfoType Info,
         const char[3] LanguageCode,
         const char[3] CountryCode,
-        char* Buffer,
-        cmsUInt32Number BufferSize
+        char *Buffer,
+        cmsUInt32Number BufferSize,
     )
 
     ctypedef struct cmsIOHANDLER:
         pass
 
-    cmsIOHANDLER* cmsOpenIOhandlerFromFile(
+    cmsIOHANDLER *cmsOpenIOhandlerFromFile(
         cmsContext ContextID,
-        const char* FileName,
-        const char* AccessMode
+        const char *FileName,
+        const char *AccessMode,
     )
 
-    cmsIOHANDLER* cmsOpenIOhandlerFromStream(
+    cmsIOHANDLER *cmsOpenIOhandlerFromStream(
         cmsContext ContextID,
-        FILE* Stream
+        FILE *Stream,
     )
 
-    cmsIOHANDLER* cmsOpenIOhandlerFromMem(
+    cmsIOHANDLER *cmsOpenIOhandlerFromMem(
         cmsContext ContextID,
-        void* Buffer,
+        void *Buffer,
         cmsUInt32Number size,
-        const char* AccessMode
+        const char *AccessMode,
     )
 
-    cmsIOHANDLER* cmsOpenIOhandlerFromNULL(
-        cmsContext ContextID
+    cmsIOHANDLER *cmsOpenIOhandlerFromNULL(
+        cmsContext ContextID,
     )
 
-    cmsIOHANDLER* cmsGetProfileIOhandler(
-        cmsHPROFILE hProfile
+    cmsIOHANDLER *cmsGetProfileIOhandler(
+        cmsHPROFILE hProfile,
     )
 
     cmsBool cmsCloseIOhandler(
-        cmsIOHANDLER* io
+        cmsIOHANDLER *io,
     )
 
     cmsBool cmsMD5computeID(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsHPROFILE cmsOpenProfileFromFile(
-        const char* ICCProfile,
-        const char* sAccess
+        const char *ICCProfile,
+        const char *sAccess,
     )
 
     cmsHPROFILE cmsOpenProfileFromFileTHR(
         cmsContext ContextID,
-        const char* ICCProfile,
-        const char* sAccess
+        const char *ICCProfile,
+        const char *sAccess,
     )
 
     cmsHPROFILE cmsOpenProfileFromStream(
-        FILE* ICCProfile,
-        const char* sAccess
+        FILE *ICCProfile,
+        const char *sAccess,
     )
 
     cmsHPROFILE cmsOpenProfileFromStreamTHR(
         cmsContext ContextID,
-        FILE* ICCProfile,
-        const char* sAccess
+        FILE *ICCProfile,
+        const char *sAccess,
     )
 
     cmsHPROFILE cmsOpenProfileFromMem(
-        const void* MemPtr,
-        cmsUInt32Number dwSize
+        const void *MemPtr,
+        cmsUInt32Number dwSize,
     )
 
     cmsHPROFILE cmsOpenProfileFromMemTHR(
         cmsContext ContextID,
-        const void* MemPtr,
-        cmsUInt32Number dwSize
+        const void *MemPtr,
+        cmsUInt32Number dwSize,
     )
 
     cmsHPROFILE cmsOpenProfileFromIOhandlerTHR(
         cmsContext ContextID,
-        cmsIOHANDLER* io
+        cmsIOHANDLER *io,
     )
 
     cmsHPROFILE cmsOpenProfileFromIOhandler2THR(
         cmsContext ContextID,
-        cmsIOHANDLER* io,
-        cmsBool write
+        cmsIOHANDLER *io,
+        cmsBool write,
     )
 
     cmsBool cmsCloseProfile(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsBool cmsSaveProfileToFile(
         cmsHPROFILE hProfile,
-        const char* FileName
+        const char *FileName,
     )
 
     cmsBool cmsSaveProfileToStream(
         cmsHPROFILE hProfile,
-        FILE* Stream
+        FILE *Stream,
     )
 
     cmsBool cmsSaveProfileToMem(
         cmsHPROFILE hProfile,
-        void* MemPtr,
-        cmsUInt32Number* BytesNeeded
+        void *MemPtr,
+        cmsUInt32Number *BytesNeeded,
     )
 
     cmsUInt32Number cmsSaveProfileToIOhandler(
         cmsHPROFILE hProfile,
-        cmsIOHANDLER* io
+        cmsIOHANDLER *io,
     )
 
     cmsHPROFILE cmsCreateRGBProfileTHR(
         cmsContext ContextID,
-        const cmsCIExyY* WhitePoint,
-        const cmsCIExyYTRIPLE* Primaries,
-        (cmsToneCurve* const)[3] TransferFunction
+        const cmsCIExyY *WhitePoint,
+        const cmsCIExyYTRIPLE *Primaries,
+        (cmsToneCurve *const)[3] TransferFunction,
     )
 
     cmsHPROFILE cmsCreateRGBProfile(
-        const cmsCIExyY* WhitePoint,
-        const cmsCIExyYTRIPLE* Primaries,
-        (cmsToneCurve* const)[3] TransferFunction
+        const cmsCIExyY *WhitePoint,
+        const cmsCIExyYTRIPLE *Primaries,
+        (cmsToneCurve *const)[3] TransferFunction,
     )
 
     cmsHPROFILE cmsCreateGrayProfileTHR(
         cmsContext ContextID,
-        const cmsCIExyY* WhitePoint,
-        const cmsToneCurve* TransferFunction
+        const cmsCIExyY *WhitePoint,
+        const cmsToneCurve *TransferFunction,
     )
 
     cmsHPROFILE cmsCreateGrayProfile(
-        const cmsCIExyY* WhitePoint,
-        const cmsToneCurve* TransferFunction
+        const cmsCIExyY *WhitePoint,
+        const cmsToneCurve *TransferFunction,
     )
 
     cmsHPROFILE cmsCreateLinearizationDeviceLinkTHR(
         cmsContext ContextID,
         cmsColorSpaceSignature ColorSpace,
-        (cmsToneCurve*)[] TransferFunctions
+        (cmsToneCurve *)[] TransferFunctions,
     )
 
     cmsHPROFILE cmsCreateLinearizationDeviceLink(
         cmsColorSpaceSignature ColorSpace,
-        (cmsToneCurve*)[] TransferFunctions
+        (cmsToneCurve *)[] TransferFunctions,
     )
 
     cmsHPROFILE cmsCreateInkLimitingDeviceLinkTHR(
         cmsContext ContextID,
         cmsColorSpaceSignature ColorSpace,
-        cmsFloat64Number Limit
+        cmsFloat64Number Limit,
     )
 
     cmsHPROFILE cmsCreateInkLimitingDeviceLink(
         cmsColorSpaceSignature ColorSpace,
-        cmsFloat64Number Limit
+        cmsFloat64Number Limit,
     )
 
     cmsHPROFILE cmsCreateDeviceLinkFromCubeFile(
-        const char* cFileName
+        const char *cFileName,
     )
 
     cmsHPROFILE cmsCreateDeviceLinkFromCubeFileTHR(
         cmsContext ContextID,
-        const char* cFileName
+        const char *cFileName,
     )
 
     cmsHPROFILE cmsCreateLab2ProfileTHR(
         cmsContext ContextID,
-        const cmsCIExyY* WhitePoint
+        const cmsCIExyY *WhitePoint,
     )
 
     cmsHPROFILE cmsCreateLab2Profile(
-        const cmsCIExyY* WhitePoint
+        const cmsCIExyY *WhitePoint,
     )
 
     cmsHPROFILE cmsCreateLab4ProfileTHR(
         cmsContext ContextID,
-        const cmsCIExyY* WhitePoint
+        const cmsCIExyY *WhitePoint,
     )
 
     cmsHPROFILE cmsCreateLab4Profile(
-        const cmsCIExyY* WhitePoint
+        const cmsCIExyY *WhitePoint,
     )
 
     cmsHPROFILE cmsCreateXYZProfileTHR(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
-    cmsHPROFILE cmsCreateXYZProfile(
-    )
+    cmsHPROFILE cmsCreateXYZProfile()
 
     cmsHPROFILE cmsCreate_sRGBProfileTHR(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
-    cmsHPROFILE cmsCreate_sRGBProfile(
-    )
+    cmsHPROFILE cmsCreate_sRGBProfile()
 
     cmsHPROFILE cmsCreate_OkLabProfile(
-        cmsContext ctx
+        cmsContext ctx,
     )
 
     cmsHPROFILE cmsCreateBCHSWabstractProfileTHR(
@@ -1947,7 +1941,7 @@ cdef extern from 'lcms2.h' nogil:
         cmsFloat64Number Hue,
         cmsFloat64Number Saturation,
         cmsUInt32Number TempSrc,
-        cmsUInt32Number TempDest
+        cmsUInt32Number TempDest,
     )
 
     cmsHPROFILE cmsCreateBCHSWabstractProfile(
@@ -1957,20 +1951,19 @@ cdef extern from 'lcms2.h' nogil:
         cmsFloat64Number Hue,
         cmsFloat64Number Saturation,
         cmsUInt32Number TempSrc,
-        cmsUInt32Number TempDest
+        cmsUInt32Number TempDest,
     )
 
     cmsHPROFILE cmsCreateNULLProfileTHR(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
-    cmsHPROFILE cmsCreateNULLProfile(
-    )
+    cmsHPROFILE cmsCreateNULLProfile()
 
     cmsHPROFILE cmsTransform2DeviceLink(
         cmsHTRANSFORM hTransform,
         cmsFloat64Number Version,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     int INTENT_PERCEPTUAL
@@ -1987,15 +1980,15 @@ cdef extern from 'lcms2.h' nogil:
 
     cmsUInt32Number cmsGetSupportedIntents(
         cmsUInt32Number nMax,
-        cmsUInt32Number* Codes,
-        char** Descriptions
+        cmsUInt32Number *Codes,
+        char **Descriptions,
     )
 
     cmsUInt32Number cmsGetSupportedIntentsTHR(
         cmsContext ContextID,
         cmsUInt32Number nMax,
-        cmsUInt32Number* Codes,
-        char** Descriptions
+        cmsUInt32Number *Codes,
+        char **Descriptions,
     )
 
     int cmsFLAGS_NOCACHE
@@ -2025,7 +2018,7 @@ cdef extern from 'lcms2.h' nogil:
         cmsHPROFILE Output,
         cmsUInt32Number OutputFormat,
         cmsUInt32Number Intent,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsHTRANSFORM cmsCreateTransform(
@@ -2034,7 +2027,7 @@ cdef extern from 'lcms2.h' nogil:
         cmsHPROFILE Output,
         cmsUInt32Number OutputFormat,
         cmsUInt32Number Intent,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsHTRANSFORM cmsCreateProofingTransformTHR(
@@ -2046,7 +2039,7 @@ cdef extern from 'lcms2.h' nogil:
         cmsHPROFILE Proofing,
         cmsUInt32Number Intent,
         cmsUInt32Number ProofingIntent,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsHTRANSFORM cmsCreateProofingTransform(
@@ -2057,7 +2050,7 @@ cdef extern from 'lcms2.h' nogil:
         cmsHPROFILE Proofing,
         cmsUInt32Number Intent,
         cmsUInt32Number ProofingIntent,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsHTRANSFORM cmsCreateMultiprofileTransformTHR(
@@ -2067,7 +2060,7 @@ cdef extern from 'lcms2.h' nogil:
         cmsUInt32Number InputFormat,
         cmsUInt32Number OutputFormat,
         cmsUInt32Number Intent,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsHTRANSFORM cmsCreateMultiprofileTransform(
@@ -2076,7 +2069,7 @@ cdef extern from 'lcms2.h' nogil:
         cmsUInt32Number InputFormat,
         cmsUInt32Number OutputFormat,
         cmsUInt32Number Intent,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsHTRANSFORM cmsCreateExtendedTransform(
@@ -2090,99 +2083,99 @@ cdef extern from 'lcms2.h' nogil:
         cmsUInt32Number nGamutPCSposition,
         cmsUInt32Number InputFormat,
         cmsUInt32Number OutputFormat,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     void cmsDeleteTransform(
-        cmsHTRANSFORM hTransform
+        cmsHTRANSFORM hTransform,
     )
 
     void cmsDoTransform(
         cmsHTRANSFORM Transform,
-        const void* InputBuffer,
-        void* OutputBuffer,
-        cmsUInt32Number Size
+        const void *InputBuffer,
+        void *OutputBuffer,
+        cmsUInt32Number Size,
     )
 
     void cmsDoTransformStride(
         cmsHTRANSFORM Transform,
-        const void* InputBuffer,
-        void* OutputBuffer,
+        const void *InputBuffer,
+        void *OutputBuffer,
         cmsUInt32Number Size,
-        cmsUInt32Number Stride
+        cmsUInt32Number Stride,
     )
 
     void cmsDoTransformLineStride(
         cmsHTRANSFORM Transform,
-        const void* InputBuffer,
-        void* OutputBuffer,
+        const void *InputBuffer,
+        void *OutputBuffer,
         cmsUInt32Number PixelsPerLine,
         cmsUInt32Number LineCount,
         cmsUInt32Number BytesPerLineIn,
         cmsUInt32Number BytesPerLineOut,
         cmsUInt32Number BytesPerPlaneIn,
-        cmsUInt32Number BytesPerPlaneOut
+        cmsUInt32Number BytesPerPlaneOut,
     )
 
     void cmsSetAlarmCodes(
-        const cmsUInt16Number[] NewAlarm
+        const cmsUInt16Number[] NewAlarm,
     )
 
     void cmsGetAlarmCodes(
-        cmsUInt16Number[] NewAlarm
+        cmsUInt16Number[] NewAlarm,
     )
 
     void cmsSetAlarmCodesTHR(
         cmsContext ContextID,
-        const cmsUInt16Number[] AlarmCodes
+        const cmsUInt16Number[] AlarmCodes,
     )
 
     void cmsGetAlarmCodesTHR(
         cmsContext ContextID,
-        cmsUInt16Number[] AlarmCodes
+        cmsUInt16Number[] AlarmCodes,
     )
 
     cmsFloat64Number cmsSetAdaptationState(
-        cmsFloat64Number d
+        cmsFloat64Number d,
     )
 
     cmsFloat64Number cmsSetAdaptationStateTHR(
         cmsContext ContextID,
-        cmsFloat64Number d
+        cmsFloat64Number d,
     )
 
     cmsContext cmsGetTransformContextID(
-        cmsHTRANSFORM hTransform
+        cmsHTRANSFORM hTransform,
     )
 
     cmsUInt32Number cmsGetTransformInputFormat(
-        cmsHTRANSFORM hTransform
+        cmsHTRANSFORM hTransform,
     )
 
     cmsUInt32Number cmsGetTransformOutputFormat(
-        cmsHTRANSFORM hTransform
+        cmsHTRANSFORM hTransform,
     )
 
-    cmsPipeline* cmsGetTransformPipeline(
-        cmsHTRANSFORM hTransform
+    cmsPipeline *cmsGetTransformPipeline(
+        cmsHTRANSFORM hTransform,
     )
 
-    cmsPipeline* cmsGetTransformGamutCheckPipeline(
-        cmsHTRANSFORM hTransform
+    cmsPipeline *cmsGetTransformGamutCheckPipeline(
+        cmsHTRANSFORM hTransform,
     )
 
-    cmsNAMEDCOLORLIST* cmsGetTransformInputColorants(
-        cmsHTRANSFORM hTransform
+    cmsNAMEDCOLORLIST *cmsGetTransformInputColorants(
+        cmsHTRANSFORM hTransform,
     )
 
-    cmsNAMEDCOLORLIST* cmsGetTransformOutputColorants(
-        cmsHTRANSFORM hTransform
+    cmsNAMEDCOLORLIST *cmsGetTransformOutputColorants(
+        cmsHTRANSFORM hTransform,
     )
 
     cmsBool cmsChangeBuffersFormat(
         cmsHTRANSFORM hTransform,
         cmsUInt32Number InputFormat,
-        cmsUInt32Number OutputFormat
+        cmsUInt32Number OutputFormat,
     )
 
     ctypedef enum cmsPSResourceType:
@@ -2195,7 +2188,7 @@ cdef extern from 'lcms2.h' nogil:
         cmsHPROFILE hProfile,
         cmsUInt32Number Intent,
         cmsUInt32Number dwFlags,
-        cmsIOHANDLER* io
+        cmsIOHANDLER *io,
     )
 
     cmsUInt32Number cmsGetPostScriptCSA(
@@ -2203,8 +2196,8 @@ cdef extern from 'lcms2.h' nogil:
         cmsHPROFILE hProfile,
         cmsUInt32Number Intent,
         cmsUInt32Number dwFlags,
-        void* Buffer,
-        cmsUInt32Number dwBufferLen
+        void *Buffer,
+        cmsUInt32Number dwBufferLen,
     )
 
     cmsUInt32Number cmsGetPostScriptCRD(
@@ -2212,267 +2205,267 @@ cdef extern from 'lcms2.h' nogil:
         cmsHPROFILE hProfile,
         cmsUInt32Number Intent,
         cmsUInt32Number dwFlags,
-        void* Buffer,
-        cmsUInt32Number dwBufferLen
+        void *Buffer,
+        cmsUInt32Number dwBufferLen,
     )
 
     cmsHANDLE cmsIT8Alloc(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
     void cmsIT8Free(
-        cmsHANDLE hIT8
+        cmsHANDLE hIT8,
     )
 
     cmsUInt32Number cmsIT8TableCount(
-        cmsHANDLE hIT8
+        cmsHANDLE hIT8,
     )
 
     cmsInt32Number cmsIT8SetTable(
         cmsHANDLE hIT8,
-        cmsUInt32Number nTable
+        cmsUInt32Number nTable,
     )
 
     cmsHANDLE cmsIT8LoadFromFile(
         cmsContext ContextID,
-        const char* cFileName
+        const char *cFileName,
     )
 
     cmsHANDLE cmsIT8LoadFromMem(
         cmsContext ContextID,
-        const void* Ptr,
-        cmsUInt32Number len
+        const void *Ptr,
+        cmsUInt32Number len,
     )
 
     cmsBool cmsIT8SaveToFile(
         cmsHANDLE hIT8,
-        const char* cFileName
+        const char *cFileName,
     )
 
     cmsBool cmsIT8SaveToMem(
         cmsHANDLE hIT8,
-        void* MemPtr,
-        cmsUInt32Number* BytesNeeded
+        void *MemPtr,
+        cmsUInt32Number *BytesNeeded,
     )
 
-    const char* cmsIT8GetSheetType(
-        cmsHANDLE hIT8
+    const char *cmsIT8GetSheetType(
+        cmsHANDLE hIT8,
     )
 
     cmsBool cmsIT8SetSheetType(
         cmsHANDLE hIT8,
-        const char* Type
+        const char *Type,
     )
 
     cmsBool cmsIT8SetComment(
         cmsHANDLE hIT8,
-        const char* cComment
+        const char *cComment,
     )
 
     cmsBool cmsIT8SetPropertyStr(
         cmsHANDLE hIT8,
-        const char* cProp,
-        const char* Str
+        const char *cProp,
+        const char *Str,
     )
 
     cmsBool cmsIT8SetPropertyDbl(
         cmsHANDLE hIT8,
-        const char* cProp,
-        cmsFloat64Number Val
+        const char *cProp,
+        cmsFloat64Number Val,
     )
 
     cmsBool cmsIT8SetPropertyHex(
         cmsHANDLE hIT8,
-        const char* cProp,
-        cmsUInt32Number Val
+        const char *cProp,
+        cmsUInt32Number Val,
     )
 
     cmsBool cmsIT8SetPropertyMulti(
         cmsHANDLE hIT8,
-        const char* Key,
-        const char* SubKey,
-        const char* Buffer
+        const char *Key,
+        const char *SubKey,
+        const char *Buffer,
     )
 
     cmsBool cmsIT8SetPropertyUncooked(
         cmsHANDLE hIT8,
-        const char* Key,
-        const char* Buffer
+        const char *Key,
+        const char *Buffer,
     )
 
-    const char* cmsIT8GetProperty(
+    const char *cmsIT8GetProperty(
         cmsHANDLE hIT8,
-        const char* cProp
+        const char *cProp,
     )
 
     cmsFloat64Number cmsIT8GetPropertyDbl(
         cmsHANDLE hIT8,
-        const char* cProp
+        const char *cProp,
     )
 
-    const char* cmsIT8GetPropertyMulti(
+    const char *cmsIT8GetPropertyMulti(
         cmsHANDLE hIT8,
-        const char* Key,
-        const char* SubKey
+        const char *Key,
+        const char *SubKey,
     )
 
     cmsUInt32Number cmsIT8EnumProperties(
         cmsHANDLE hIT8,
-        char*** PropertyNames
+        char ***PropertyNames,
     )
 
     cmsUInt32Number cmsIT8EnumPropertyMulti(
         cmsHANDLE hIT8,
-        const char* cProp,
-        const char*** SubpropertyNames
+        const char *cProp,
+        const char ***SubpropertyNames,
     )
 
-    const char* cmsIT8GetDataRowCol(
+    const char *cmsIT8GetDataRowCol(
         cmsHANDLE hIT8,
         int row,
-        int col
+        int col,
     )
 
     cmsFloat64Number cmsIT8GetDataRowColDbl(
         cmsHANDLE hIT8,
         int row,
-        int col
+        int col,
     )
 
     cmsBool cmsIT8SetDataRowCol(
         cmsHANDLE hIT8,
         int row,
         int col,
-        const char* Val
+        const char *Val,
     )
 
     cmsBool cmsIT8SetDataRowColDbl(
         cmsHANDLE hIT8,
         int row,
         int col,
-        cmsFloat64Number Val
+        cmsFloat64Number Val,
     )
 
-    const char* cmsIT8GetData(
+    const char *cmsIT8GetData(
         cmsHANDLE hIT8,
-        const char* cPatch,
-        const char* cSample
+        const char *cPatch,
+        const char *cSample,
     )
 
     cmsFloat64Number cmsIT8GetDataDbl(
         cmsHANDLE hIT8,
-        const char* cPatch,
-        const char* cSample
+        const char *cPatch,
+        const char *cSample,
     )
 
     cmsBool cmsIT8SetData(
         cmsHANDLE hIT8,
-        const char* cPatch,
-        const char* cSample,
-        const char* Val
+        const char *cPatch,
+        const char *cSample,
+        const char *Val,
     )
 
     cmsBool cmsIT8SetDataDbl(
         cmsHANDLE hIT8,
-        const char* cPatch,
-        const char* cSample,
-        cmsFloat64Number Val
+        const char *cPatch,
+        const char *cSample,
+        cmsFloat64Number Val,
     )
 
     int cmsIT8FindDataFormat(
         cmsHANDLE hIT8,
-        const char* cSample
+        const char *cSample,
     )
 
     cmsBool cmsIT8SetDataFormat(
         cmsHANDLE hIT8,
         int n,
-        const char* Sample
+        const char *Sample,
     )
 
     int cmsIT8EnumDataFormat(
         cmsHANDLE hIT8,
-        char*** SampleNames
+        char ***SampleNames,
     )
 
-    const char* cmsIT8GetPatchName(
+    const char *cmsIT8GetPatchName(
         cmsHANDLE hIT8,
         int nPatch,
-        char* buffer
+        char *buffer,
     )
 
     int cmsIT8GetPatchByName(
         cmsHANDLE hIT8,
-        const char* cPatch
+        const char *cPatch,
     )
 
     int cmsIT8SetTableByLabel(
         cmsHANDLE hIT8,
-        const char* cSet,
-        const char* cField,
-        const char* ExpectedType
+        const char *cSet,
+        const char *cField,
+        const char *ExpectedType,
     )
 
     cmsBool cmsIT8SetIndexColumn(
         cmsHANDLE hIT8,
-        const char* cSample
+        const char *cSample,
     )
 
     void cmsIT8DefineDblFormat(
         cmsHANDLE hIT8,
-        const char* Formatter
+        const char *Formatter,
     )
 
     cmsHANDLE cmsGBDAlloc(
-        cmsContext ContextID
+        cmsContext ContextID,
     )
 
     void cmsGBDFree(
-        cmsHANDLE hGBD
+        cmsHANDLE hGBD,
     )
 
     cmsBool cmsGDBAddPoint(
         cmsHANDLE hGBD,
-        const cmsCIELab* Lab
+        const cmsCIELab *Lab,
     )
 
     cmsBool cmsGDBCompute(
         cmsHANDLE hGDB,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsBool cmsGDBCheckPoint(
         cmsHANDLE hGBD,
-        const cmsCIELab* Lab
+        const cmsCIELab *Lab,
     )
 
     cmsBool cmsDetectBlackPoint(
-        cmsCIEXYZ* BlackPoint,
+        cmsCIEXYZ *BlackPoint,
         cmsHPROFILE hProfile,
         cmsUInt32Number Intent,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsBool cmsDetectDestinationBlackPoint(
-        cmsCIEXYZ* BlackPoint,
+        cmsCIEXYZ *BlackPoint,
         cmsHPROFILE hProfile,
         cmsUInt32Number Intent,
-        cmsUInt32Number dwFlags
+        cmsUInt32Number dwFlags,
     )
 
     cmsFloat64Number cmsDetectTAC(
-        cmsHPROFILE hProfile
+        cmsHPROFILE hProfile,
     )
 
     cmsFloat64Number cmsDetectRGBProfileGamma(
         cmsHPROFILE hProfile,
-        cmsFloat64Number threshold
+        cmsFloat64Number threshold,
     )
 
     cmsBool cmsDesaturateLab(
-        cmsCIELab* Lab,
+        cmsCIELab *Lab,
         double amax,
         double amin,
         double bmax,
-        double bmin
+        double bmin,
     )
