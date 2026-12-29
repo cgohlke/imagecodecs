@@ -166,8 +166,8 @@ cdef extern from 'openjpeg.h' nogil:
         OPJ_CODEC_JPX
 
     ctypedef void (*opj_msg_callback)(
-        const char* msg,
-        void* client_data
+        const char *msg,
+        void *client_data,
     ) nogil
 
     ctypedef struct opj_poc_t:
@@ -217,8 +217,8 @@ cdef extern from 'openjpeg.h' nogil:
         int cp_disto_alloc
         int cp_fixed_alloc
         int cp_fixed_quality
-        int* cp_matrice
-        char* cp_comment
+        int *cp_matrice
+        char *cp_comment
         int csty
         OPJ_PROG_ORDER prog_order
         opj_poc_t[32] POC
@@ -266,7 +266,7 @@ cdef extern from 'openjpeg.h' nogil:
         char tp_flag
         char tcp_mct
         OPJ_BOOL jpip_on
-        void* mct_data
+        void *mct_data
         int max_cs_size
         OPJ_UINT16 rsiz
 
@@ -292,38 +292,38 @@ cdef extern from 'openjpeg.h' nogil:
         int jpwl_max_tiles
         unsigned int flags
 
-    ctypedef void* opj_codec_t
+    ctypedef void *opj_codec_t
 
     int OPJ_STREAM_READ
     int OPJ_STREAM_WRITE
 
     ctypedef OPJ_SIZE_T (*opj_stream_read_fn)(
-        void* p_buffer,
+        void *p_buffer,
         OPJ_SIZE_T p_nb_bytes,
-        void* p_user_data
+        void *p_user_data,
     ) nogil
 
     ctypedef OPJ_SIZE_T (*opj_stream_write_fn)(
-        void* p_buffer,
+        void *p_buffer,
         OPJ_SIZE_T p_nb_bytes,
-        void* p_user_data
+        void *p_user_data,
     ) nogil
 
     ctypedef OPJ_OFF_T (*opj_stream_skip_fn)(
         OPJ_OFF_T p_nb_bytes,
-        void* p_user_data
+        void *p_user_data,
     ) nogil
 
     ctypedef OPJ_BOOL (*opj_stream_seek_fn)(
         OPJ_OFF_T p_nb_bytes,
-        void* p_user_data
+        void *p_user_data,
     ) nogil
 
     ctypedef void (*opj_stream_free_user_data_fn)(
-        void* p_user_data
+        void *p_user_data,
     ) nogil
 
-    ctypedef void* opj_stream_t
+    ctypedef void *opj_stream_t
 
     ctypedef struct opj_image_comp_t:
         OPJ_UINT32 dx
@@ -337,7 +337,7 @@ cdef extern from 'openjpeg.h' nogil:
         OPJ_UINT32 sgnd
         OPJ_UINT32 resno_decoded
         OPJ_UINT32 factor
-        OPJ_INT32* data
+        OPJ_INT32 *data
         OPJ_UINT16 alpha
 
     ctypedef struct opj_image_t:
@@ -347,8 +347,8 @@ cdef extern from 'openjpeg.h' nogil:
         OPJ_UINT32 y1
         OPJ_UINT32 numcomps
         OPJ_COLOR_SPACE color_space
-        opj_image_comp_t* comps
-        OPJ_BYTE* icc_profile_buf
+        opj_image_comp_t *comps
+        OPJ_BYTE *icc_profile_buf
         OPJ_UINT32 icc_profile_len
 
     ctypedef struct opj_image_cmptparm_t:
@@ -390,14 +390,14 @@ cdef extern from 'openjpeg.h' nogil:
         int[33] ph
         int[33] pdx
         int[33] pdy
-        opj_packet_info_t* packet
+        opj_packet_info_t *packet
         int numpix
         double distotile
         int marknum
-        opj_marker_info_t* marker
+        opj_marker_info_t *marker
         int maxmarknum
         int num_tps
-        opj_tp_info_t* tp
+        opj_tp_info_t *tp
 
     ctypedef struct opj_codestream_info_t:
         double D_max
@@ -414,14 +414,14 @@ cdef extern from 'openjpeg.h' nogil:
         int th
         int numcomps
         int numlayers
-        int* numdecompos
+        int *numdecompos
         int marknum
-        opj_marker_info_t* marker
+        opj_marker_info_t *marker
         int maxmarknum
         int main_head_start
         int main_head_end
         int codestream_size
-        opj_tile_info_t* tile
+        opj_tile_info_t *tile
 
     ctypedef struct opj_tccp_info_t:
         OPJ_UINT32 compno
@@ -445,7 +445,7 @@ cdef extern from 'openjpeg.h' nogil:
         OPJ_PROG_ORDER prg
         OPJ_UINT32 numlayers
         OPJ_UINT32 mct
-        opj_tccp_info_t* tccp_info
+        opj_tccp_info_t *tccp_info
 
     ctypedef struct opj_codestream_info_v2_t:
         OPJ_UINT32 tx0
@@ -456,7 +456,7 @@ cdef extern from 'openjpeg.h' nogil:
         OPJ_UINT32 th
         OPJ_UINT32 nbcomps
         opj_tile_info_v2_t m_default_tile_info
-        opj_tile_info_v2_t* tile_info
+        opj_tile_info_v2_t *tile_info
 
     ctypedef struct opj_tp_index_t:
         OPJ_OFF_T start_pos
@@ -468,22 +468,22 @@ cdef extern from 'openjpeg.h' nogil:
         OPJ_UINT32 nb_tps
         OPJ_UINT32 current_nb_tps
         OPJ_UINT32 current_tpsno
-        opj_tp_index_t* tp_index
+        opj_tp_index_t *tp_index
         OPJ_UINT32 marknum
-        opj_marker_info_t* marker
+        opj_marker_info_t *marker
         OPJ_UINT32 maxmarknum
         OPJ_UINT32 nb_packet
-        opj_packet_info_t* packet_index
+        opj_packet_info_t *packet_index
 
     ctypedef struct opj_codestream_index_t:
         OPJ_OFF_T main_head_start
         OPJ_OFF_T main_head_end
         OPJ_UINT64 codestream_size
         OPJ_UINT32 marknum
-        opj_marker_info_t* marker
+        opj_marker_info_t *marker
         OPJ_UINT32 maxmarknum
         OPJ_UINT32 nb_of_tiles
-        opj_tile_index_t* tile_index
+        opj_tile_index_t *tile_index
 
     ctypedef struct opj_jp2_metadata_t:
         OPJ_INT32 not_used
@@ -491,301 +491,302 @@ cdef extern from 'openjpeg.h' nogil:
     ctypedef struct opj_jp2_index_t:
         OPJ_INT32 not_used
 
-    const char* opj_version()
+    const char *opj_version()
 
-    opj_image_t* opj_image_create(
+    opj_image_t *opj_image_create(
         OPJ_UINT32 numcmpts,
-        opj_image_cmptparm_t* cmptparms,
-        OPJ_COLOR_SPACE clrspc
+        opj_image_cmptparm_t *cmptparms,
+        OPJ_COLOR_SPACE clrspc,
     )
 
     void opj_image_destroy(
-        opj_image_t* image
+        opj_image_t *image,
     )
 
-    opj_image_t* opj_image_tile_create(
+    opj_image_t *opj_image_tile_create(
         OPJ_UINT32 numcmpts,
-        opj_image_cmptparm_t* cmptparms,
-        OPJ_COLOR_SPACE clrspc
+        opj_image_cmptparm_t *cmptparms,
+        OPJ_COLOR_SPACE clrspc,
     )
 
-    void* opj_image_data_alloc(
-        OPJ_SIZE_T size
+    void *opj_image_data_alloc(
+        OPJ_SIZE_T size,
     )
 
     void opj_image_data_free(
-        void* ptr
+        void *ptr,
     )
 
-    opj_stream_t* opj_stream_default_create(
-        OPJ_BOOL p_is_input
+    opj_stream_t *opj_stream_default_create(
+        OPJ_BOOL p_is_input,
     )
 
-    opj_stream_t* opj_stream_create(
+    opj_stream_t *opj_stream_create(
         OPJ_SIZE_T p_buffer_size,
-        OPJ_BOOL p_is_input
+        OPJ_BOOL p_is_input,
     )
 
     void opj_stream_destroy(
-        opj_stream_t* p_stream
+        opj_stream_t *p_stream,
     )
 
     void opj_stream_set_read_function(
-        opj_stream_t* p_stream,
-        opj_stream_read_fn p_function
+        opj_stream_t *p_stream,
+        opj_stream_read_fn p_function,
     )
 
     void opj_stream_set_write_function(
-        opj_stream_t* p_stream,
-        opj_stream_write_fn p_function
+        opj_stream_t *p_stream,
+        opj_stream_write_fn p_function,
     )
 
     void opj_stream_set_skip_function(
-        opj_stream_t* p_stream,
-        opj_stream_skip_fn p_function
+        opj_stream_t *p_stream,
+        opj_stream_skip_fn p_function,
     )
 
     void opj_stream_set_seek_function(
-        opj_stream_t* p_stream,
-        opj_stream_seek_fn p_function
+        opj_stream_t *p_stream,
+        opj_stream_seek_fn p_function,
     )
 
     void opj_stream_set_user_data(
-        opj_stream_t* p_stream,
-        void* p_data,
-        opj_stream_free_user_data_fn p_function
+        opj_stream_t *p_stream,
+        void *p_data,
+        opj_stream_free_user_data_fn p_function,
     )
 
     void opj_stream_set_user_data_length(
-        opj_stream_t* p_stream,
-        OPJ_UINT64 data_length
+        opj_stream_t *p_stream,
+        OPJ_UINT64 data_length,
     )
 
-    opj_stream_t* opj_stream_create_default_file_stream(
-        const char* fname,
-        OPJ_BOOL p_is_read_stream
+    opj_stream_t *opj_stream_create_default_file_stream(
+        const char *fname,
+        OPJ_BOOL p_is_read_stream,
     )
 
-    opj_stream_t* opj_stream_create_file_stream(
-        const char* fname,
+    opj_stream_t *opj_stream_create_file_stream(
+        const char *fname,
         OPJ_SIZE_T p_buffer_size,
-        OPJ_BOOL p_is_read_stream
+        OPJ_BOOL p_is_read_stream,
     )
 
     OPJ_BOOL opj_set_info_handler(
-        opj_codec_t* p_codec,
+        opj_codec_t *p_codec,
         opj_msg_callback p_callback,
-        void* p_user_data
+        void *p_user_data,
     )
 
     OPJ_BOOL opj_set_warning_handler(
-        opj_codec_t* p_codec,
+        opj_codec_t *p_codec,
         opj_msg_callback p_callback,
-        void* p_user_data
+        void *p_user_data,
     )
 
     OPJ_BOOL opj_set_error_handler(
-        opj_codec_t* p_codec,
+        opj_codec_t *p_codec,
         opj_msg_callback p_callback,
-        void* p_user_data
+        void *p_user_data,
     )
 
-    opj_codec_t* opj_create_decompress(
-        OPJ_CODEC_FORMAT format
+    opj_codec_t *opj_create_decompress(
+        OPJ_CODEC_FORMAT format,
     )
 
     void opj_destroy_codec(
-        opj_codec_t* p_codec
+        opj_codec_t *p_codec,
     )
 
     OPJ_BOOL opj_end_decompress(
-        opj_codec_t* p_codec,
-        opj_stream_t* p_stream
+        opj_codec_t *p_codec,
+        opj_stream_t *p_stream,
     )
 
     void opj_set_default_decoder_parameters(
-        opj_dparameters_t* parameters
+        opj_dparameters_t *parameters,
     )
 
     OPJ_BOOL opj_setup_decoder(
-        opj_codec_t* p_codec,
-        opj_dparameters_t* parameters
+        opj_codec_t *p_codec,
+        opj_dparameters_t *parameters,
     )
 
     OPJ_BOOL opj_decoder_set_strict_mode(
-        opj_codec_t* p_codec,
-        OPJ_BOOL strict
+        opj_codec_t *p_codec,
+        OPJ_BOOL strict,
     )
 
     OPJ_BOOL opj_codec_set_threads(
-        opj_codec_t* p_codec,
-        int num_threads
+        opj_codec_t *p_codec,
+        int num_threads,
     )
 
     OPJ_BOOL opj_read_header(
-        opj_stream_t* p_stream,
-        opj_codec_t* p_codec,
-        opj_image_t** p_image
+        opj_stream_t *p_stream,
+        opj_codec_t *p_codec,
+        opj_image_t **p_image,
     )
 
     OPJ_BOOL opj_set_decoded_components(
-        opj_codec_t* p_codec,
+        opj_codec_t *p_codec,
         OPJ_UINT32 numcomps,
-        const OPJ_UINT32* comps_indices,
-        OPJ_BOOL apply_color_transforms
+        const OPJ_UINT32 *comps_indices,
+        OPJ_BOOL apply_color_transforms,
     )
 
     OPJ_BOOL opj_set_decode_area(
-        opj_codec_t* p_codec,
-        opj_image_t* p_image,
+        opj_codec_t *p_codec,
+        opj_image_t *p_image,
         OPJ_INT32 p_start_x,
         OPJ_INT32 p_start_y,
         OPJ_INT32 p_end_x,
-        OPJ_INT32 p_end_y
+        OPJ_INT32 p_end_y,
     )
 
     OPJ_BOOL opj_decode(
-        opj_codec_t* p_decompressor,
-        opj_stream_t* p_stream,
-        opj_image_t* p_image
+        opj_codec_t *p_decompressor,
+        opj_stream_t *p_stream,
+        opj_image_t *p_image,
     )
 
     OPJ_BOOL opj_get_decoded_tile(
-        opj_codec_t* p_codec,
-        opj_stream_t* p_stream,
-        opj_image_t* p_image,
-        OPJ_UINT32 tile_index
+        opj_codec_t *p_codec,
+        opj_stream_t *p_stream,
+        opj_image_t *p_image,
+        OPJ_UINT32 tile_index,
     )
 
     OPJ_BOOL opj_set_decoded_resolution_factor(
-        opj_codec_t* p_codec,
-        OPJ_UINT32 res_factor
+        opj_codec_t *p_codec,
+        OPJ_UINT32 res_factor,
     )
 
     OPJ_BOOL opj_write_tile(
-        opj_codec_t* p_codec,
+        opj_codec_t *p_codec,
         OPJ_UINT32 p_tile_index,
-        OPJ_BYTE* p_data,
+        OPJ_BYTE *p_data,
         OPJ_UINT32 p_data_size,
-        opj_stream_t* p_stream
+        opj_stream_t *p_stream,
     )
 
     OPJ_BOOL opj_read_tile_header(
-        opj_codec_t* p_codec,
-        opj_stream_t* p_stream,
-        OPJ_UINT32* p_tile_index,
-        OPJ_UINT32* p_data_size,
-        OPJ_INT32* p_tile_x0,
-        OPJ_INT32* p_tile_y0,
-        OPJ_INT32* p_tile_x1,
-        OPJ_INT32* p_tile_y1,
-        OPJ_UINT32* p_nb_comps,
-        OPJ_BOOL* p_should_go_on
+        opj_codec_t *p_codec,
+        opj_stream_t *p_stream,
+        OPJ_UINT32 *p_tile_index,
+        OPJ_UINT32 *p_data_size,
+        OPJ_INT32 *p_tile_x0,
+        OPJ_INT32 *p_tile_y0,
+        OPJ_INT32 *p_tile_x1,
+        OPJ_INT32 *p_tile_y1,
+        OPJ_UINT32 *p_nb_comps,
+        OPJ_BOOL *p_should_go_on,
     )
 
     OPJ_BOOL opj_decode_tile_data(
-        opj_codec_t* p_codec,
+        opj_codec_t *p_codec,
         OPJ_UINT32 p_tile_index,
-        OPJ_BYTE* p_data,
+        OPJ_BYTE *p_data,
         OPJ_UINT32 p_data_size,
-        opj_stream_t* p_stream
+        opj_stream_t *p_stream,
     )
 
-    opj_codec_t* opj_create_compress(
-        OPJ_CODEC_FORMAT format
+    opj_codec_t *opj_create_compress(
+        OPJ_CODEC_FORMAT format,
     )
 
     void opj_set_default_encoder_parameters(
-        opj_cparameters_t* parameters
+        opj_cparameters_t *parameters,
     )
 
     OPJ_BOOL opj_setup_encoder(
-        opj_codec_t* p_codec,
-        opj_cparameters_t* parameters,
-        opj_image_t* image
+        opj_codec_t *p_codec,
+        opj_cparameters_t *parameters,
+        opj_image_t *image,
     )
 
     OPJ_BOOL opj_encoder_set_extra_options(
-        opj_codec_t* p_codec,
-        const char** p_options
+        opj_codec_t *p_codec,
+        const char **p_options,
     )
 
     OPJ_BOOL opj_start_compress(
-        opj_codec_t* p_codec,
-        opj_image_t* p_image,
-        opj_stream_t* p_stream
+        opj_codec_t *p_codec,
+        opj_image_t *p_image,
+        opj_stream_t *p_stream,
     )
 
     OPJ_BOOL opj_end_compress(
-        opj_codec_t* p_codec,
-        opj_stream_t* p_stream
+        opj_codec_t *p_codec,
+        opj_stream_t *p_stream,
     )
 
     OPJ_BOOL opj_encode(
-        opj_codec_t* p_codec,
-        opj_stream_t* p_stream
+        opj_codec_t *p_codec,
+        opj_stream_t *p_stream,
     )
 
     void opj_destroy_cstr_info(
-        opj_codestream_info_v2_t** cstr_info
+        opj_codestream_info_v2_t **cstr_info,
     )
 
     void opj_dump_codec(
-        opj_codec_t* p_codec,
+        opj_codec_t *p_codec,
         OPJ_INT32 info_flag,
-        FILE* output_stream
+        FILE *output_stream,
     )
 
-    opj_codestream_info_v2_t* opj_get_cstr_info(
-        opj_codec_t* p_codec
+    opj_codestream_info_v2_t *opj_get_cstr_info(
+        opj_codec_t *p_codec,
     )
 
-    opj_codestream_index_t* opj_get_cstr_index(
-        opj_codec_t* p_codec
+    opj_codestream_index_t *opj_get_cstr_index(
+        opj_codec_t *p_codec,
     )
 
     void opj_destroy_cstr_index(
-        opj_codestream_index_t** p_cstr_index
+        opj_codestream_index_t **p_cstr_index,
     )
 
-    opj_jp2_metadata_t* opj_get_jp2_metadata(
-        opj_codec_t* p_codec
+    opj_jp2_metadata_t *opj_get_jp2_metadata(
+        opj_codec_t *p_codec,
     )
 
-    opj_jp2_index_t* opj_get_jp2_index(
-        opj_codec_t* p_codec
+    opj_jp2_index_t *opj_get_jp2_index(
+        opj_codec_t *p_codec,
     )
 
     OPJ_BOOL opj_set_MCT(
-        opj_cparameters_t* parameters,
-        OPJ_FLOAT32* pEncodingMatrix,
-        OPJ_INT32* p_dc_shift,
-        OPJ_UINT32 pNbComp
+        opj_cparameters_t *parameters,
+        OPJ_FLOAT32 *pEncodingMatrix,
+        OPJ_INT32 *p_dc_shift,
+        OPJ_UINT32 pNbComp,
     )
 
     OPJ_BOOL opj_has_thread_support()
 
     int opj_get_num_cpus()
 
+
 cdef extern from 'color.h' nogil:
     # this header is not part of the public OpenJPEG interface
 
     void color_sycc_to_rgb(
-        opj_image_t* img
+        opj_image_t *img,
     )
 
     void color_apply_icc_profile(
-        opj_image_t* image
+        opj_image_t *image,
     )
 
     void color_cielab_to_rgb(
-        opj_image_t* image
+        opj_image_t *image,
     )
 
     void color_cmyk_to_rgb(
-        opj_image_t* image
+        opj_image_t *image,
     )
 
     void color_esycc_to_rgb(
-        opj_image_t* image
+        opj_image_t *image,
     )
