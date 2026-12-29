@@ -1,6 +1,6 @@
 # imagecodecs/imcd.pxd
 
-# Cython declarations for the `imcd 2026.11.11` library.
+# Cython declarations for the `imcd 2027.1.1` library.
 # https://github.com/cgohlke/imagecodecs
 
 from libc.stdint cimport uint8_t, uint16_t, uint32_t
@@ -8,7 +8,7 @@ from libc.stdint cimport uint8_t, uint16_t, uint32_t
 
 cdef extern from 'imcd.h' nogil:
 
-    char* IMCD_VERSION
+    char *IMCD_VERSION
 
     int IMCD_OK
     int IMCD_ERROR
@@ -29,44 +29,44 @@ cdef extern from 'imcd.h' nogil:
     int SSIZE_MAX
 
     ssize_t imcd_delta(
-        void* src,
+        void *src,
         const ssize_t srcsize,
         const ssize_t srcstride,
-        void* dst,
+        void *dst,
         const ssize_t dstsize,
         const ssize_t dststride,
         const ssize_t itemsize,
-        const bint decode
+        const bint decode,
     )
 
     ssize_t imcd_diff(
-        void* src,
+        void *src,
         const ssize_t srcsize,
         const ssize_t srcstride,
-        void* dst,
+        void *dst,
         const ssize_t dstsize,
         const ssize_t dststride,
         const ssize_t itemsize,
         const char itemtype,
-        const bint decode
+        const bint decode,
     )
 
     ssize_t imcd_xor(
-        void* src,
+        void *src,
         const ssize_t srcsize,
         const ssize_t srcstride,
-        void* dst,
+        void *dst,
         const ssize_t dstsize,
         const ssize_t dststride,
         const ssize_t itemsize,
-        const bint decode
+        const bint decode,
     )
 
     ssize_t imcd_byteshuffle(
-        void* src,
+        void *src,
         const ssize_t srcsize,
         const ssize_t srcstride,
-        void* dst,
+        void *dst,
         const ssize_t dstsize,
         const ssize_t dststride,
         const ssize_t itemsize,
@@ -77,199 +77,200 @@ cdef extern from 'imcd.h' nogil:
     )
 
     ssize_t imcd_bitorder(
-        uint8_t* src,
+        uint8_t *src,
         const ssize_t srcsize,
         const ssize_t srcstride,
         const ssize_t itemsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
-        const ssize_t dststride
+        const ssize_t dststride,
     )
 
     ssize_t imcd_packbits_decode_size(
-        const uint8_t* src,
-        const ssize_t srcsize
+        const uint8_t *src,
+        const ssize_t srcsize,
     )
 
     ssize_t imcd_packbits_encode_size(
-        const ssize_t srcsize
+        const ssize_t srcsize,
     )
 
     ssize_t imcd_packbits_decode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
-        const ssize_t dststride
+        const ssize_t dststride,
     )
 
     ssize_t imcd_packbits_encode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
-        const ssize_t dstsize
+        uint8_t *dst,
+        const ssize_t dstsize,
     )
 
     ssize_t imcd_packints_decode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
-        const int bps
+        const int bps,
     )
 
     ssize_t imcd_packints_encode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t dstsize,
-        const int bps
+        const int bps,
     )
 
     ssize_t imcd_packints_decode_lsb(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t items,
-        const int bps
+        const int bps,
     )
 
     ssize_t imcd_packints_encode_lsb(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t items,
-        const int bps
+        const int bps,
     )
 
     ssize_t imcd_packints_decode_msb(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t items,
-        const int bps
+        const int bps,
     )
 
     ssize_t imcd_packints_encode_msb(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t items,
-        const int bps
+        const int bps,
     )
 
     ssize_t imcd_float24_decode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
-        const int islittle
+        uint8_t *dst,
+        const int islittle,
     )
 
     ssize_t imcd_float24_encode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const int islittle,
-        int rounding
+        int rounding,
     )
 
     ssize_t imcd_bfloat16_decode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
-        const int islittle
+        uint8_t *dst,
+        const int islittle,
     )
 
     ssize_t imcd_bfloat16_encode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const int islittle,
-        int rounding
+        int rounding,
     )
 
     ssize_t imcd_eer_decode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
+        uint8_t *dst,
         const ssize_t height,
         const ssize_t width,
         const uint32_t skipbits,
         const uint32_t horzbits,
         const uint32_t vertbits,
-        const uint32_t superres
+        const uint32_t superres,
     )
 
     ssize_t imcd_eer_decode_u2(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint16_t* dst,
+        uint16_t *dst,
         const ssize_t height,
         const ssize_t width,
         const uint32_t skipbits,
         const uint32_t horzbits,
         const uint32_t vertbits,
-        const uint32_t superres
+        const uint32_t superres,
     )
 
     void imcd_swapbytes(
-        void* src,
+        void *src,
         const ssize_t srcsize,
-        const ssize_t itemsize
+        const ssize_t itemsize,
     )
 
     ctypedef struct imcd_lzw_handle_t:
         pass
 
-    imcd_lzw_handle_t* imcd_lzw_new()
+    imcd_lzw_handle_t *imcd_lzw_new()
 
     void imcd_lzw_del(
-        imcd_lzw_handle_t* handle
+        imcd_lzw_handle_t *handle,
     )
 
     ssize_t imcd_lzw_decode_size(
-        imcd_lzw_handle_t* handle,
-        const uint8_t* src,
-        const ssize_t srcsize
+        imcd_lzw_handle_t *handle,
+        const uint8_t *src,
+        const ssize_t srcsize,
     )
 
     ssize_t imcd_lzw_decode(
-        imcd_lzw_handle_t* handle,
-        const uint8_t* src,
+        imcd_lzw_handle_t *handle,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
-        const ssize_t dstsize
+        uint8_t *dst,
+        const ssize_t dstsize,
     )
 
     bint imcd_lzw_check(
-        const uint8_t* src,
-        const ssize_t size
+        const uint8_t *src,
+        const ssize_t size,
     )
 
     ssize_t imcd_lzw_encode_size(
-        const ssize_t srcsize
+        const ssize_t srcsize,
     )
 
     ssize_t imcd_lzw_encode(
-        const uint8_t* src,
+        const uint8_t *src,
         const ssize_t srcsize,
-        uint8_t* dst,
-        const ssize_t dstsize
+        uint8_t *dst,
+        const ssize_t dstsize,
     )
 
     ssize_t imcd_memsearch(
-        const char* src,
+        const char *src,
         const ssize_t srclen,
-        const char* needle,
-        const ssize_t needlelen
+        const char *needle,
+        const ssize_t needlelen,
     )
 
     ssize_t imcd_strsearch(
-        const char* src,
+        const char *src,
         const ssize_t srclen,
-        const char* needle,
-        const ssize_t needlelen
+        const char *needle,
+        const ssize_t needlelen,
     )
+
 
 cdef extern from 'fenv.h' nogil:
 
