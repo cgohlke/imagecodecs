@@ -15,7 +15,7 @@ typedef SSIZE_T ssize_t;
 #  include <sys/types.h>
 #endif
 
-#define CCITT_VERSION "2026.11.11"
+#define CCITT_VERSION "2027.1.1"
 
 #define CCITT_OK 0
 #define CCITT_ERROR -1
@@ -26,9 +26,7 @@ typedef SSIZE_T ssize_t;
 #define CCITT_OUTPUT_TOO_SMALL -6
 
 void
-ccitt_lut_init(
-    void
-);
+ccitt_lut_init(void);
 
 ssize_t
 ccitt_rle_decode_size(
