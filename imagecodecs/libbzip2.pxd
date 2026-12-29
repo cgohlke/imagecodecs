@@ -3,6 +3,7 @@
 # Cython declarations for the `libbzip2 1.0.8` library.
 # https://sourceware.org/bzip2/
 
+
 cdef extern from 'bzlib.h' nogil:
 
     int BZ_RUN
@@ -25,47 +26,54 @@ cdef extern from 'bzlib.h' nogil:
     int BZ_CONFIG_ERROR
 
     ctypedef struct bz_stream:
-        char* next_in
+        char *next_in
         unsigned int avail_in
         unsigned int total_in_lo32
         unsigned int total_in_hi32
-        char* next_out
+        char *next_out
         unsigned int avail_out
         unsigned int total_out_lo32
         unsigned int total_out_hi32
-        void* state
-        void* (*bzalloc)(void*, int, int) nogil
-        void (*bzfree)(void*, void*) nogil
-        void* opaque
+        void *state
+        void * (*bzalloc)(
+            void *,
+            int,
+            int,
+        ) nogil
+        void (*bzfree)(
+            void *,
+            void *,
+        ) nogil
+        void *opaque
 
     int BZ2_bzCompressInit(
-        bz_stream* strm,
+        bz_stream *strm,
         int blockSize100k,
         int verbosity,
-        int workFactor
+        int workFactor,
     )
 
     int BZ2_bzCompress(
-        bz_stream* strm,
-        int action
+        bz_stream *strm,
+        int action,
     )
 
     int BZ2_bzCompressEnd(
-        bz_stream* strm
+        bz_stream *strm,
     )
 
     int BZ2_bzDecompressInit(
-        bz_stream* strm,
+        bz_stream *strm,
         int verbosity,
-        int small
+        int small,
     )
 
     int BZ2_bzDecompress(
-        bz_stream* strm
+        bz_stream *strm,
     )
 
     int BZ2_bzDecompressEnd(
-        bz_stream* strm
+        bz_stream *strm,
     )
 
-    const char* BZ2_bzlibVersion()
+    const char *BZ2_bzlibVersion()
