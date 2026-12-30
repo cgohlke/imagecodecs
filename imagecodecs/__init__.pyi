@@ -1,6 +1,6 @@
 # imagecodecs/__init__.pyi
 
-# Copyright (c) 2023-2026, Christoph Gohlke
+# Copyright (c) 2023-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -28,6 +28,10 @@
 # CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
+
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
 # Public interface for the imagecodecs package.
 
@@ -714,16 +718,18 @@ __version__: str
 def __dir__() -> list[str]: ...
 def __getattr__(name: str, /) -> Any: ...
 @overload
-def version(astype: None = None) -> str: ...
+def version(astype: None = None, /) -> str: ...
 @overload
-def version(astype: type[str]) -> str: ...
+def version(astype: type[str], /) -> str: ...
 @overload
 def version(
     astype: type[tuple],  # type: ignore[type-arg]
+    /,
 ) -> tuple[str, ...]: ...
 @overload
 def version(
     astype: type[dict],  # type: ignore[type-arg]
+    /,
 ) -> dict[str, str]: ...
 def cython_version() -> str: ...
 def numpy_abi_version() -> str: ...
@@ -894,6 +900,7 @@ def apng_encode(
     primaries: EnumLike[APNG.COLOR_PRIMARIES] | None = None,
     transfer: EnumLike[APNG.TRANSFER_CHARACTERISTICS] | None = None,
     matrix: EnumLike[APNG.MATRIX_COEFFICIENTS] | None = None,
+    iccprofile: Buffer | None = None,
     out: BytesOut | None = None,
 ) -> BytesResult: ...
 def apng_decode(
@@ -1334,6 +1341,7 @@ class BLOSC2:
         LZ4HC = ...
         ZLIB = ...
         ZSTD = ...  # default
+        BLIZZ = ...
 
     class SPLIT(enum.IntEnum):
 
@@ -2383,8 +2391,10 @@ def jpeg2k_encode(
     /,
     level: int | None = None,
     *,
+    ratio: float | None = None,
     codecformat: EnumLike[JPEG2K.CODEC] | None = None,
     colorspace: EnumLike[JPEG2K.CLRSPC] | None = None,
+    subsampling: str | tuple[int, int] | None = None,
     extrasample: EnumLike[JPEG2K.EXTRA] | None = None,
     planar: bool | None = None,
     tile: tuple[int, int] | None = None,
@@ -2392,6 +2402,7 @@ def jpeg2k_encode(
     resolutions: int | None = None,
     reversible: bool | None = None,
     mct: bool = True,
+    iccprofile: Buffer | None = None,
     verbose: int | None = None,
     numthreads: int | None = None,
     out: BytesOut | None = None,
@@ -2402,6 +2413,8 @@ def jpeg2k_decode(
     *,
     planar: bool | None = None,
     skipres: int | None = None,
+    keepcolorspace: bool | None = None,
+    applyicc: bool | None = None,
     verbose: int | None = None,
     numthreads: int | None = None,
     out: NDArray[Any] | None = None,
@@ -2673,6 +2686,12 @@ class JPEGXL:
         THERMAL = ...
         OPTIONAL = ...
 
+    class EXTRA(enum.IntEnum):
+
+        UNSPECIFIED = ...
+        ASSOCALPHA = ...
+        UNASSALPHA = ...
+
     class WHITE_POINT(enum.IntEnum):
 
         D65 = ...
@@ -2709,17 +2728,21 @@ def jpegxl_encode(
     *,
     effort: int | None = None,
     distance: float | None = None,
+    extradistance: float | None = None,
     lossless: bool | None = None,
     decodingspeed: int | None = None,
     photometric: EnumLike[JPEGXL.COLOR_SPACE] | None = None,
     hasalpha: bool | None = None,
+    extrasample: EnumLike[JPEGXL.EXTRA] | None = None,
     bitspersample: int | None = None,
     # extrasamples: Sequence[JPEGXL.CHANNEL] | None = None,
     planar: bool | None = None,
+    frames: bool | None = None,
     primaries: EnumLike[JPEGXL.PRIMARIES] | None = None,
     transfer: EnumLike[JPEGXL.TRANSFER_FUNCTION] | None = None,
     whitepoint: EnumLike[JPEGXL.WHITE_POINT] | None = None,
     gamma: float | None = None,
+    iccprofile: Buffer | None = None,
     perceptualheuristics: bool | None = None,
     usecontainer: bool | None = None,
     numthreads: int | None = None,
@@ -2730,6 +2753,8 @@ def jpegxl_decode(
     /,
     index: int | None = None,
     *,
+    planar: bool | None = None,
+    hasalpha: bool | None = None,
     keeporientation: bool | None = None,
     primaries: EnumLike[JPEGXL.PRIMARIES] | None = None,
     transfer: EnumLike[JPEGXL.TRANSFER_FUNCTION] | None = None,
@@ -2742,7 +2767,6 @@ def jpegxl_encode_jpeg(
     data: Buffer,
     /,
     *,
-    usecontainer: bool | None = None,
     numthreads: int | None = None,
     out: BytesOut | None = None,
 ) -> BytesResult: ...
@@ -2757,6 +2781,8 @@ def jpegxl_info(
     data: Buffer,
     /,
     *,
+    planar: bool | None = None,
+    hasalpha: bool | None = None,
     keeporientation: bool | None = None,
     primaries: EnumLike[JPEGXL.PRIMARIES] | None = None,
     transfer: EnumLike[JPEGXL.TRANSFER_FUNCTION] | None = None,
@@ -2842,6 +2868,7 @@ def jpegxr_encode(
     photometric: EnumLike[JPEGXR.PI] | None = None,
     hasalpha: bool | None = None,
     resolution: tuple[float, float] | None = None,
+    iccprofile: Buffer | None = None,
     out: BytesOut | None = None,
 ) -> BytesResult: ...
 def jpegxr_decode(
@@ -3372,7 +3399,7 @@ def numpy_encode(
 def numpy_decode(
     data: Buffer,
     /,
-    index: int | None = None,
+    index: int | str = 0,
     *,
     out: NDArray[Any] | None = None,
     **kwargs: Any,
@@ -3718,6 +3745,7 @@ def png_encode(
     primaries: EnumLike[PNG.COLOR_PRIMARIES] | None = None,
     transfer: EnumLike[PNG.TRANSFER_CHARACTERISTICS] | None = None,
     matrix: EnumLike[PNG.MATRIX_COEFFICIENTS] | None = None,
+    iccprofile: Buffer | None = None,
     out: BytesOut | None = None,
 ) -> BytesResult: ...
 def png_decode(
@@ -4153,7 +4181,9 @@ class TIFF:
         WEBP = ...
         LERC = ...
         PIXARLOG = ...
-        # JXL = ...
+        JBIG = ...
+        JXL = ...
+        JP2000 = ...
 
     class PHOTOMETRIC(enum.IntEnum):
 
@@ -4218,7 +4248,7 @@ def tiff_check(data: Buffer, /) -> bool | None: ...
 def tiff_encode(
     data: ArrayLike,
     /,
-    level: int | None = None,
+    level: float | None = None,
     *,
     bigtiff: bool | None = None,
     byteorder: EnumLike[TIFF.ENDIAN] | None = None,
@@ -4425,6 +4455,7 @@ def webp_encode(
     lossless: bool | None = None,
     method: int | None = None,
     delay: int | None = None,
+    iccprofile: Buffer | None = None,
     numthreads: int | None = None,
     out: BytesOut | None = None,
 ) -> BytesResult: ...
