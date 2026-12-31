@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2018-2026, Christoph Gohlke
+# Copyright (c) 2018-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,9 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""LZMA (Lempel-Ziv-Markov Chain Algorithm) codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-"""
+"""LZMA codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -45,7 +47,19 @@ from liblzma cimport *
 
 
 class LZMA:
-    """LZMA codec constants."""
+    """LZMA lossless bytes-bytes compressor producing xz streams.
+
+    LZMA (Lempel-Ziv-Markov chain algorithm) encoded data is an xz stream
+    with an integrity check.
+    Decoding accepts concatenated xz streams but not legacy or raw LZMA data.
+
+    Implemented using the `liblzma`_ library.
+
+    Specified in The .xz File Format.
+
+    See also :py:class:`BZ2` and :py:class:`ZSTD`.
+
+    """
 
     available = True
 
@@ -59,30 +73,34 @@ class LZMA:
 
 
 class LzmaError(RuntimeError):
-    """LZMA codec exceptions."""
+    """LZMA codec exception."""
 
     def __init__(self, func, err):
-        msg = repr(err) if isinstance(err, str) else {
-            LZMA_OK: 'LZMA_OK',
-            LZMA_STREAM_END: 'LZMA_STREAM_END',
-            LZMA_NO_CHECK: 'LZMA_NO_CHECK',
-            LZMA_UNSUPPORTED_CHECK: 'LZMA_UNSUPPORTED_CHECK',
-            LZMA_GET_CHECK: 'LZMA_GET_CHECK',
-            LZMA_MEM_ERROR: 'LZMA_MEM_ERROR',
-            LZMA_MEMLIMIT_ERROR: 'LZMA_MEMLIMIT_ERROR',
-            LZMA_FORMAT_ERROR: 'LZMA_FORMAT_ERROR',
-            LZMA_OPTIONS_ERROR: 'LZMA_OPTIONS_ERROR',
-            LZMA_DATA_ERROR: 'LZMA_DATA_ERROR',
-            LZMA_BUF_ERROR: 'LZMA_BUF_ERROR',
-            LZMA_PROG_ERROR: 'LZMA_PROG_ERROR',
-            # LZMA_SEEK_NEEDED: 'LZMA_SEEK_NEEDED',  # version 3.4.0
-        }.get(err, f'unknown error {err!r}')
+        msg = (
+            repr(err)
+            if isinstance(err, str)
+            else {
+                LZMA_OK: 'LZMA_OK',
+                LZMA_STREAM_END: 'LZMA_STREAM_END',
+                LZMA_NO_CHECK: 'LZMA_NO_CHECK',
+                LZMA_UNSUPPORTED_CHECK: 'LZMA_UNSUPPORTED_CHECK',
+                LZMA_GET_CHECK: 'LZMA_GET_CHECK',
+                LZMA_MEM_ERROR: 'LZMA_MEM_ERROR',
+                LZMA_MEMLIMIT_ERROR: 'LZMA_MEMLIMIT_ERROR',
+                LZMA_FORMAT_ERROR: 'LZMA_FORMAT_ERROR',
+                LZMA_OPTIONS_ERROR: 'LZMA_OPTIONS_ERROR',
+                LZMA_DATA_ERROR: 'LZMA_DATA_ERROR',
+                LZMA_BUF_ERROR: 'LZMA_BUF_ERROR',
+                LZMA_PROG_ERROR: 'LZMA_PROG_ERROR',
+                # LZMA_SEEK_NEEDED: 'LZMA_SEEK_NEEDED',  # version 3.4.0
+            }.get(err, f'unknown error {err!r}')
+        )
         msg = f'{func} returned {msg}'
         super().__init__(msg)
 
 
 def lzma_version():
-    """Return liblzma library version string."""
+    """Return liblzma library version."""
     return 'liblzma {}.{}.{}'.format(
         LZMA_VERSION_MAJOR, LZMA_VERSION_MINOR, LZMA_VERSION_PATCH
     )
@@ -101,7 +119,28 @@ def lzma_encode(
     check=None,
     out=None,
 ):
-    """Return LZMA encoded data."""
+    """Return LZMA encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression preset from 0 to 9.
+            Defaults to ``6``.
+        check:
+            Integrity check type.
+            Defaults to :py:attr:`~LZMA.CHECK.CRC64`.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        LzmaError:
+            Encoding failed or the output is too small.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -127,18 +166,18 @@ def lzma_encode(
 
     try:
         with nogil:
-            memset(<void*> &strm, 0, sizeof(lzma_stream))
+            memset(<void*>&strm, 0, sizeof(lzma_stream))
             ret = lzma_easy_encoder(&strm, preset, check_)
             if ret != LZMA_OK:
                 raise LzmaError('lzma_easy_encoder', ret)
-            strm.next_in = <uint8_t*> src._data
-            strm.avail_in = <size_t> srcsize
-            strm.next_out = <uint8_t*> dst._data
-            strm.avail_out = <size_t> dstsize
+            strm.next_in = <uint8_t*>src._data
+            strm.avail_in = <size_t>srcsize
+            strm.next_out = <uint8_t*>dst._data
+            strm.avail_out = <size_t>dstsize
             ret = LZMA_OK
             while ret == LZMA_OK:
                 ret = lzma_code(&strm, LZMA_FINISH)
-            dstlen = dstsize - <ssize_t> strm.avail_out
+            dstlen = dstsize - <ssize_t>strm.avail_out
         if ret == LZMA_BUF_ERROR and strm.avail_out == 0:
             raise LzmaError('lzma_code', 'output too small')
         if ret != LZMA_STREAM_END:
@@ -156,7 +195,24 @@ def lzma_decode(
     *,
     out=None,
 ):
-    """Return decoded LZMA data."""
+    """Return decoded LZMA data.
+
+    Parameters:
+        data:
+            LZMA encoded data.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        LzmaError:
+            Decoding failed or the data is truncated.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -182,20 +238,20 @@ def lzma_decode(
 
     try:
         with nogil:
-            memset(<void*> &strm, 0, sizeof(lzma_stream))
+            memset(<void*>&strm, 0, sizeof(lzma_stream))
             if memlimit == 0:
                 memlimit = UINT64_MAX
             ret = lzma_stream_decoder(&strm, memlimit, LZMA_CONCATENATED)
             if ret != LZMA_OK:
                 raise LzmaError('lzma_stream_decoder', ret)
-            strm.next_in = <uint8_t*> src._data
-            strm.avail_in = <size_t> srcsize
-            strm.next_out = <uint8_t*> dst._data
-            strm.avail_out = <size_t> dstsize
+            strm.next_in = <uint8_t*>src._data
+            strm.avail_in = <size_t>srcsize
+            strm.next_out = <uint8_t*>dst._data
+            strm.avail_out = <size_t>dstsize
             ret = LZMA_OK
             while ret == LZMA_OK:
                 ret = lzma_code(&strm, LZMA_FINISH)
-            dstlen = dstsize - <ssize_t> strm.avail_out
+            dstlen = dstsize - <ssize_t>strm.avail_out
         if ret == LZMA_BUF_ERROR:
             # truncated output is allowed
             if strm.avail_out > 0:
@@ -210,7 +266,16 @@ def lzma_decode(
 
 
 def lzma_info(const uint8_t[::1] data not None, /):
-    """Return information about LZMA encoded data."""
+    """Return information about LZMA encoded data.
+
+    Parameters:
+        data:
+            LZMA encoded data.
+
+    Returns:
+        Decoded ``size``.
+
+    """
     return {'_codec': 'lzma', 'size': _lzma_uncompressed_size(data)}
 
 
@@ -219,7 +284,7 @@ cdef ssize_t _lzma_uncompressed_size(const uint8_t[::1] data) except -1:
     cdef:
         ssize_t size = data.shape[0]
         lzma_ret ret
-        lzma_index* index = NULL
+        lzma_index *index = NULL
         lzma_stream strm
         lzma_vli usize = 0
 
@@ -228,22 +293,22 @@ cdef ssize_t _lzma_uncompressed_size(const uint8_t[::1] data) except -1:
 
     try:
         with nogil:
-            memset(<void*> &strm, 0, sizeof(lzma_stream))
+            memset(<void*>&strm, 0, sizeof(lzma_stream))
             # parse indices of all concatenated streams and padding
             ret = lzma_file_info_decoder(
-                &strm, &index, UINT64_MAX, <uint64_t> size
+                &strm, &index, UINT64_MAX, <uint64_t>size
             )
             if ret != LZMA_OK:
                 raise LzmaError('lzma_file_info_decoder', ret)
-            strm.next_in = <uint8_t*> &data[0]
-            strm.avail_in = <size_t> size
+            strm.next_in = <uint8_t*>&data[0]
+            strm.avail_in = <size_t>size
             while True:
                 ret = lzma_code(&strm, LZMA_RUN)
                 if ret == LZMA_SEEK_NEEDED:
-                    if strm.seek_pos > <uint64_t> size:
+                    if strm.seek_pos > <uint64_t>size:
                         break
-                    strm.next_in = <uint8_t*> &data[0] + strm.seek_pos
-                    strm.avail_in = <size_t> (size - <ssize_t> strm.seek_pos)
+                    strm.next_in = <uint8_t*>&data[0] + strm.seek_pos
+                    strm.avail_in = <size_t>(size - <ssize_t>strm.seek_pos)
                 elif ret != LZMA_OK:
                     break
             if ret != LZMA_STREAM_END:
@@ -253,6 +318,6 @@ cdef ssize_t _lzma_uncompressed_size(const uint8_t[::1] data) except -1:
         lzma_end(&strm)
         lzma_index_end(index, NULL)
 
-    if usize > <lzma_vli> (SIZE_MAX >> 1):
+    if usize > <lzma_vli>(SIZE_MAX >> 1):
         raise ValueError(f'invalid uncompressed size {usize}')
-    return <ssize_t> usize
+    return <ssize_t>usize
