@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2018-2026, Christoph Gohlke
+# Copyright (c) 2018-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """SNAPPY codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,7 +47,19 @@ from snappy cimport *
 
 
 class SNAPPY:
-    """SNAPPY codec constants."""
+    """SNAPPY fast lossless bytes-bytes compressor producing raw Snappy
+    streams.
+
+    SNAPPY raw streams start with the decoded size, followed by literals and
+    copies. The Snappy framing format is not supported.
+
+    Implemented using the `snappy`_ library.
+
+    Specified in the Snappy compressed format description.
+
+    See also :py:class:`LZ4` and :py:class:`LZF`.
+
+    """
 
     available = True
 
@@ -56,7 +72,7 @@ class SNAPPY:
 
 
 class SnappyError(RuntimeError):
-    """SNAPPY codec exceptions."""
+    """SNAPPY codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -69,7 +85,7 @@ class SnappyError(RuntimeError):
 
 
 def snappy_version():
-    """Return Snappy library version string."""
+    """Return Snappy library version."""
     # SNAPPY_VERSION is defined in snappy-stubs-public.h C++ header only
     return 'snappy 1.3.1'
 
@@ -81,8 +97,7 @@ def snappy_check(const uint8_t[::1] data not None, /):
 
     with nogil:
         ret = snappy_validate_compressed_buffer(
-            <const char*> data._data,
-            <size_t> data.shape[0]
+            <const char*>data._data, <size_t>data.shape[0]
         )
     return ret == SNAPPY_OK
 
@@ -94,65 +109,83 @@ def snappy_encode(
     *,
     out=None,
 ):
-    """Return SNAPPY encoded data."""
+    """Return SNAPPY encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from minimum to maximum.
+            Defaults to :py:attr:`~SNAPPY.COMPRESSION_LEVEL.MIN`.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        MemoryError:
+            Buffer allocation failed.
+        SnappyError:
+            Encoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize
-        size_t output_length = snappy_max_compressed_length(<size_t> srcsize)
+        size_t output_length = snappy_max_compressed_length(<size_t>srcsize)
         int compression_level = _default_value(
             level,
             SNAPPY_MIN_COMPRESSION_LEVEL,
             SNAPPY_MIN_COMPRESSION_LEVEL,
-            SNAPPY_MAX_COMPRESSION_LEVEL
+            SNAPPY_MAX_COMPRESSION_LEVEL,
         )
         snappy_status ret = SNAPPY_OK
-        char* buffer = NULL
+        char *buffer = NULL
 
     out, dstsize, outgiven, outtype = _parse_output(out)
 
     if out is None:
         # override any provided output size
         if dstsize < 0:
-            dstsize = <ssize_t> output_length
+            dstsize = <ssize_t>output_length
         out = _create_output(outtype, dstsize)
 
     dst = out
     dstsize = dst.shape[0]
 
     with nogil:
-        if <size_t> dstsize < output_length:
+        if <size_t>dstsize < output_length:
             # snappy_compress requires at least
             # (32+len(data)+len(data)/6) bytes
-            buffer = <char*> malloc(output_length)
+            buffer = <char*>malloc(output_length)
             if buffer == NULL:
                 raise MemoryError('failed to allocate buffer')
             ret = snappy_compress_with_level(
-                <const char*> src._data,
-                <size_t> srcsize,
+                <const char*>src._data,
+                <size_t>srcsize,
                 compression_level,
                 buffer,
-                &output_length
+                &output_length,
             )
             if ret == SNAPPY_OK:
-                if <size_t> dstsize < output_length:
+                if <size_t>dstsize < output_length:
                     ret = SNAPPY_BUFFER_TOO_SMALL
                 else:
                     memcpy(
-                        <void*> dst._data,
-                        <const void*> buffer,
-                        output_length
+                        <void*>dst._data, <const void*>buffer, output_length
                     )
             free(buffer)
         else:
-            output_length = <size_t> dstsize
+            output_length = <size_t>dstsize
             ret = snappy_compress_with_level(
-                <const char*> src._data,
-                <size_t> srcsize,
+                <const char*>src._data,
+                <size_t>srcsize,
                 compression_level,
-                <char*> dst._data,
-                &output_length
+                <char*>dst._data,
+                &output_length,
             )
         if ret != SNAPPY_OK:
             raise SnappyError('snappy_compress_with_level', ret)
@@ -167,7 +200,24 @@ def snappy_decode(
     *,
     out=None,
 ):
-    """Return decoded SNAPPY data."""
+    """Return decoded SNAPPY data.
+
+    Parameters:
+        data:
+            Data to decode.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place.
+        SnappyError:
+            Decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -185,25 +235,23 @@ def snappy_decode(
         if dstsize < 0:
             with nogil:
                 ret = snappy_uncompressed_length(
-                    <const char*> src._data,
-                    <size_t> srcsize,
-                    &result
+                    <const char*>src._data, <size_t>srcsize, &result
                 )
             if ret != SNAPPY_OK:
                 raise SnappyError('snappy_uncompressed_length', ret)
-            dstsize = <ssize_t> result
+            dstsize = <ssize_t>result
         out = _create_output(outtype, dstsize)
 
     dst = _inplace_input(out) if outgiven else out
     dstsize = dst.shape[0]
-    output_length = <size_t> dstsize
+    output_length = <size_t>dstsize
 
     with nogil:
         ret = snappy_uncompress(
-            <const char*> src._data,
-            <size_t> srcsize,
-            <char*> dst._data,
-            &output_length
+            <const char*>src._data,
+            <size_t>srcsize,
+            <char*>dst._data,
+            &output_length,
         )
     if ret != SNAPPY_OK:
         raise SnappyError('snappy_uncompress', ret)
@@ -213,16 +261,23 @@ def snappy_decode(
 
 
 def snappy_info(const uint8_t[::1] data not None, /):
-    """Return information about SNAPPY encoded data."""
+    """Return information about SNAPPY encoded data.
+
+    Parameters:
+        data:
+            Encoded data.
+
+    Returns:
+        Decoded ``size``.
+
+    """
     cdef:
         size_t result
         snappy_status ret
 
     with nogil:
         ret = snappy_uncompressed_length(
-            <const char*> data._data,
-            <size_t> data.shape[0],
-            &result
+            <const char*>data._data, <size_t>data.shape[0], &result
         )
     if ret != SNAPPY_OK:
         raise SnappyError('snappy_uncompressed_length', ret)
