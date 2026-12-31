@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2018-2026, Christoph Gohlke
+# Copyright (c) 2018-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,11 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""JPEG (Joint Photographic Experts Group) codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-This implementation requires libjpeg-turbo > 3.
-
-"""
+"""JPEG codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -50,7 +50,22 @@ from libjpeg_turbo cimport *
 
 
 class JPEG:
-    """JPEG codec constants."""
+    """JPEG array-bytes codec for lossy and lossless JPEG images.
+
+    JPEG (Joint Photographic Experts Group) supports 8 and 12-bit lossy
+    and 2 to 16-bit lossless compression, as well as abbreviated streams
+    with separate tables, as stored in TIFF Compression 7.
+    JPEG streams can be transcoded, cropped, tiled, and merged without
+    re-encoding.
+
+    Implemented using the `libjpeg-turbo`_ and `jpeg_tools.c`_ libraries.
+
+    Specified in ITU-T T.81 and ISO/IEC 10918-1.
+
+    See also :py:class:`JPEGLI`, :py:class:`MOZJPEG`, :py:class:`LJPEG`,
+    :py:class:`JPEGSOF3`, and :py:class:`ULTRAHDR`.
+
+    """
 
     available = True
     legacy = False
@@ -80,15 +95,17 @@ class JPEG:
 
 
 class JpegError(RuntimeError):
-    """JPEG codec exceptions."""
+    """JPEG codec exception."""
 
 
 def jpeg_version():
-    """Return libjpeg-turbo library version string."""
+    """Return libjpeg-turbo library version."""
     ver = LIBJPEG_TURBO_VERSION_NUMBER
     return 'libjpeg_turbo {}.{}.{}/{:.1f}'.format(
-        ver // 1000000, ver % 1000000 // 1000, ver % 1000,
-        JPEG_LIB_VERSION / 10.0
+        ver // 1000000,
+        ver % 1000000 // 1000,
+        ver % 1000,
+        JPEG_LIB_VERSION / 10.0,
     )
 
 
@@ -125,60 +142,65 @@ def jpeg_encode(
 ):
     """Return JPEG encoded image.
 
-    If the encoded image does not fit into a provided `out` buffer, a new
-    bytes object is returned and the content of `out` is undefined.
+    If the encoded image does not fit into a provided ``out`` buffer, a new
+    bytes object is returned and the content of ``out`` is undefined.
 
     Parameters:
         data:
             Image to encode.
-            Must be uint8 or uint16 array of shape (height, width) or
-            (height, width, samples) with 1 to 4 samples.
+            Must be uint8 or uint16 array of shape (height, width)
+            or (height, width, samples) with 1 to 4 samples.
         level:
             Quality of lossy compression in range 0 to 100.
-            Defaults to 95.
+            Defaults to ``95``.
         colorspace:
-            Color space of `data`.
-            For example, 'GRAY', 'RGB', 'CMYK', 'YCbCr', 'YCCK', 'RGBA',
-            or 'BGR'.
-            Defaults to 'GRAY' for 1 sample, 'RGB' for 3 samples, and
-            unknown otherwise.
+            Color space of ``data``.
+            For example, ``'GRAY'``, ``'RGB'``, ``'CMYK'``, ``'YCbCr'``,
+            ``'YCCK'``, ``'RGBA'``, or ``'BGR'``.
+            Defaults to :py:attr:`~JPEG.CS.GRAYSCALE` for 1 sample,
+            :py:attr:`~JPEG.CS.RGB` for 3 samples, and unknown otherwise.
         outcolorspace:
             Color space of encoded JPEG components.
-            Defaults to 'GRAY' for grayscale input, same as `colorspace`
-            for CMYK or YCCK input, 'YCbCr' for other known color spaces,
+            Defaults to :py:attr:`~JPEG.CS.GRAYSCALE` for grayscale input,
+            same as ``colorspace`` for CMYK or YCCK input,
+            :py:attr:`~JPEG.CS.YCbCr` for other known color spaces,
             and unknown otherwise.
         subsampling:
-            Chroma subsampling: '444', '422', '420', '411', '440', or
-            (horizontal, vertical) factors of the luma component.
+            Chroma subsampling.
+            For example, ``'444'``, ``'422'``, ``'420'``, ``'411'``, ``'440'``,
+            or (horizontal, vertical) factors of the luma component.
             Applies only to YCbCr and YCCK output color spaces.
         optimize:
-            Enable optimized entropy coding when True.
+            Optimize entropy coding.
         smoothing:
-            Smoothing factor in range 0 to 100. Disabled by default.
+            Smoothing factor in range 0 to 100.
+            Disabled by default.
         lossless:
-            Encode losslessly when True.
+            Encode losslessly.
         predictor:
-            Lossless predictor in range 1 to 7. Defaults to 1.
+            Lossless predictor in range 1 to 7.
+            Defaults to ``1``.
         bitspersample:
-            Data precision in bits.
+            Number of bits per sample.
             Lossy compression supports 8 and 12, lossless 2 to 16.
-            Defaults to 8 for uint8 and 12 for uint16 data,
-            or 16 for lossless uint16 data.
+            Defaults to ``8`` for uint8 and ``12`` for uint16 data,
+            or ``16`` for lossless uint16 data.
         iccprofile:
             ICC profile to embed in APP2 markers.
         validate:
-            Unused. For compatibility only.
+            Unused.
+            For compatibility only.
         out:
             Optional output buffer.
 
     Returns:
-        JPEG encoded image as bytes or in `out`.
+        Encoded image, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If data shape, dtype, or parameters are invalid.
+            ``data`` shape, dtype, or parameters are invalid.
         JpegError:
-            If encoding fails.
+            Encoding failed.
 
     """
     cdef:
@@ -194,8 +216,8 @@ def jpeg_encode(
         J_COLOR_SPACE in_color_space = JCS_UNKNOWN
         J_COLOR_SPACE jpeg_color_space = JCS_UNKNOWN
         unsigned long outsize = 0
-        unsigned char* outbuffer = NULL
-        unsigned char* dstbuffer = NULL
+        unsigned char *outbuffer = NULL
+        unsigned char *dstbuffer = NULL
         char[200] msg  # JMSG_LENGTH_MAX
         int h_samp_factor = 0
         int v_samp_factor = 0
@@ -226,14 +248,19 @@ def jpeg_encode(
     else:
         data_precision = 8 if layout.itemsize == 1 else 12
 
-    if not (
-        layout.height > 0
-        and src.strides[src.ndim - 1] == src.itemsize
-        and (src.ndim == 2 or src.strides[1] == layout.samples * src.itemsize)
-    ):
-        raise ValueError('invalid data shape, strides, or dtype')
+    if layout.height <= 0:
+        raise ValueError('invalid data shape or dtype')
 
-    rowstride = src.strides[0]
+    if not (
+        src.strides[src.ndim - 1] == src.itemsize
+        and (
+            src.ndim == 2
+            or src.strides[src.ndim - 2] == layout.samples * src.itemsize
+        )
+    ):
+        src = numpy.ascontiguousarray(src)
+
+    rowstride = src.strides[0 if src.ndim == 2 else src.ndim - 3]
 
     if lossless:
         predictor_selection_value = 1 if predictor is None else predictor
@@ -243,17 +270,14 @@ def jpeg_encode(
             # data_precision = 12 if _check_range(src) else 16 (too slow)
             data_precision = 16
 
-    if (
-        bitspersample is not None
-        and not 2 <= data_precision <= 16
-    ):
+    if bitspersample is not None and not 2 <= data_precision <= 16:
         raise ValueError(f'invalid {bitspersample=}')
 
     if colorspace is not None:
         in_color_space = _jcs_colorspace(colorspace, True)
         if not (
             _JCS_COLORSPACE_SAMPLES[in_color_space]
-            & (1 << <int> layout.samples)
+            & (1 << <int>layout.samples)
         ):
             raise ValueError('invalid data shape')
     elif layout.samples == 1:
@@ -307,9 +331,9 @@ def jpeg_encode(
 
     if iccprofile is not None:
         icc_ = iccprofile
-        if <size_t> icc_.shape[0] > UINT32_MAX:
+        if <size_t>icc_.shape[0] > UINT32_MAX:
             raise ValueError('iccprofile too large')
-        iccsize = <unsigned int> icc_.shape[0]
+        iccsize = <unsigned int>icc_.shape[0]
 
     out, dstsize, outgiven, outtype = _parse_output(out)
 
@@ -319,8 +343,8 @@ def jpeg_encode(
     if out is not None:
         dst = out
         dstsize = dst.shape[0]
-        outsize = <unsigned long> dst.nbytes  # validates overflow
-        outbuffer = <unsigned char*> dst._data
+        outsize = <unsigned long>dst.nbytes  # validates overflow
+        outbuffer = <unsigned char*>dst._data
         dstbuffer = outbuffer
 
     with nogil:
@@ -332,7 +356,7 @@ def jpeg_encode(
         if setjmp(err.setjmp_buffer):
             # msg = err.pub.jpeg_message_table[err.pub.msg_code]
             msg[0] = b'\x00'
-            err.pub.format_message(<jpeg_common_struct*> &cinfo, &msg[0])
+            err.pub.format_message(<jpeg_common_struct*>&cinfo, &msg[0])
             if cinfo.dest != NULL:
                 # set outbuffer to the buffer currently used by jpeg_mem_dest
                 cinfo.dest.term_destination(&cinfo)
@@ -343,9 +367,9 @@ def jpeg_encode(
 
         jpeg_create_compress(&cinfo)
 
-        cinfo.image_height = <JDIMENSION> layout.height
-        cinfo.image_width = <JDIMENSION> layout.width
-        cinfo.input_components = <int> layout.samples
+        cinfo.image_height = <JDIMENSION>layout.height
+        cinfo.image_width = <JDIMENSION>layout.width
+        cinfo.input_components = <int>layout.samples
         cinfo.data_precision = data_precision
 
         if in_color_space != JCS_UNKNOWN:
@@ -363,7 +387,7 @@ def jpeg_encode(
             if smoothing_factor >= 0:
                 cinfo.smoothing_factor = smoothing_factor
             if optimize_coding >= 0:
-                cinfo.optimize_coding = <boolean> optimize_coding
+                cinfo.optimize_coding = <boolean>optimize_coding
             if h_samp_factor != 0:
                 cinfo.comp_info[0].h_samp_factor = h_samp_factor
                 cinfo.comp_info[0].v_samp_factor = v_samp_factor
@@ -380,39 +404,37 @@ def jpeg_encode(
         jpeg_start_compress(&cinfo, 1)
 
         if iccsize > 0:
-            jpeg_write_icc_profile(
-                &cinfo, <const JOCTET*> icc_._data, iccsize
-            )
+            jpeg_write_icc_profile(&cinfo, <const JOCTET*>icc_._data, iccsize)
 
         if cinfo.data_precision <= 8:
             while cinfo.next_scanline < cinfo.image_height:
-                rowpointer8 = <JSAMPROW> (
-                    <char*> src.data + cinfo.next_scanline * rowstride
+                rowpointer8 = <JSAMPROW>(
+                    <char*>src.data + cinfo.next_scanline * rowstride
                 )
                 jpeg_write_scanlines(&cinfo, &rowpointer8, 1)
         elif cinfo.data_precision <= 12:
             while cinfo.next_scanline < cinfo.image_height:
-                rowpointer12 = <J12SAMPROW> (
-                    <char*> src.data + cinfo.next_scanline * rowstride
+                rowpointer12 = <J12SAMPROW>(
+                    <char*>src.data + cinfo.next_scanline * rowstride
                 )
                 jpeg12_write_scanlines(&cinfo, &rowpointer12, 1)
         elif cinfo.data_precision <= 16:
             while cinfo.next_scanline < cinfo.image_height:
-                rowpointer16 = <J16SAMPROW> (
-                    <char*> src.data + cinfo.next_scanline * rowstride
+                rowpointer16 = <J16SAMPROW>(
+                    <char*>src.data + cinfo.next_scanline * rowstride
                 )
                 jpeg16_write_scanlines(&cinfo, &rowpointer16, 1)
 
         jpeg_finish_compress(&cinfo)
         jpeg_destroy_compress(&cinfo)
 
-    if out is None or outbuffer != <unsigned char*> dst._data:
+    if out is None or outbuffer != <unsigned char*>dst._data:
         # outbuffer was allocated in jpeg_mem_dest
         try:
             if out is not None and not outgiven:
                 raise ValueError(f'output too small {dstsize} < {outsize}')
             out = _create_output(
-                outtype, <ssize_t> outsize, <const char*> outbuffer
+                outtype, <ssize_t>outsize, <const char*>outbuffer
             )
         finally:
             free(outbuffer)
@@ -441,24 +463,26 @@ def jpeg_decode(
 
     Parameters:
         data:
-            JPEG encoded image, or entropy-coded data following `header`.
+            JPEG encoded image, or entropy-coded data following ``header``.
         tables:
             JPEG tables-only stream, for example, from TIFF JPEGTables tag.
         header:
-            JPEG header to prepend to `data`. An EOI marker is appended.
+            JPEG header to prepend to ``data``.
+            An EOI marker is appended.
         colorspace:
             Color space of encoded JPEG components.
-            For example, 'RGB', 'YCbCr', 'CMYK', or 'YCCK'.
+            For example, ``'RGB'``, ``'YCbCr'``, ``'CMYK'``, or ``'YCCK'``.
             Overrides the color space detected from markers.
         outcolorspace:
             Color space of decoded image.
-            For example, 'GRAY', 'RGB', 'CMYK', 'RGBA', or 'BGR'.
-            Defaults to `colorspace` if specified, else library default.
+            For example, ``'GRAY'``, ``'RGB'``, ``'CMYK'``, ``'RGBA'``,
+            or ``'BGR'``.
+            Defaults to ``colorspace`` if specified, else library default.
         fancyupsampling:
             Enable smooth upsampling of chroma components.
-            Defaults to True.
+            Defaults to ``True``.
         shape:
-            Image (height, width).
+            Image height and width.
             Only used to decode images larger than 65500 pixels with a
             patched libjpeg-turbo.
         scale:
@@ -475,9 +499,9 @@ def jpeg_decode(
 
     Raises:
         ValueError:
-            If parameters are invalid.
+            Parameters are invalid.
         JpegError:
-            If decoding fails.
+            Decoding failed.
 
     """
     cdef:
@@ -510,7 +534,7 @@ def jpeg_decode(
         data = b''.join((header, data, b'\xff\xd9'))
 
     src = data
-    srcsize = <size_t> src.shape[0]
+    srcsize = <size_t>src.shape[0]
 
     if srcsize > ULONG_MAX:
         raise ValueError(f'{srcsize=} > {ULONG_MAX}')
@@ -530,15 +554,15 @@ def jpeg_decode(
 
     if tables is not None:
         tables_ = tables
-        tablesize = <unsigned long> tables_.shape[0]
+        tablesize = <unsigned long>tables_.shape[0]
         if tables_.shape[0] > INT32_MAX:
             raise ValueError(f'table size > {INT32_MAX}')
 
     if shape is not None and (shape[0] >= 65500 or shape[1] >= 65500):
         # enable decoding of large (JPEG_MAX_DIMENSION <= 2^20) JPEG
         # when using a patched jibjpeg-turbo
-        height = <JDIMENSION> shape[0]
-        width = <JDIMENSION> shape[1]
+        height = <JDIMENSION>shape[0]
+        width = <JDIMENSION>shape[1]
 
     if scale is not None:
         if isinstance(scale, tuple | list):
@@ -555,7 +579,7 @@ def jpeg_decode(
         if setjmp(err.setjmp_buffer):
             # msg = err.pub.jpeg_message_table[err.pub.msg_code]
             msg[0] = b'\x00'
-            err.pub.format_message(<jpeg_common_struct*> &cinfo, &msg[0])
+            err.pub.format_message(<jpeg_common_struct*>&cinfo, &msg[0])
             jpeg_destroy_decompress(&cinfo)
             raise JpegError(msg.decode())
 
@@ -566,12 +590,12 @@ def jpeg_decode(
 
         if tablesize > 0:
             jpeg_mem_src(
-                &cinfo, <const unsigned char*> tables_._data, tablesize
+                &cinfo, <const unsigned char*>tables_._data, tablesize
             )
             jpeg_read_header(&cinfo, 0)  # == JPEG_HEADER_TABLES_ONLY
 
         jpeg_mem_src(
-            &cinfo, <const unsigned char*> src._data, <unsigned long> srcsize
+            &cinfo, <const unsigned char*>src._data, <unsigned long>srcsize
         )
 
         if _info:
@@ -609,7 +633,7 @@ def jpeg_decode(
                 shape = (
                     cinfo.output_height,
                     cinfo.output_width,
-                    cinfo.output_components
+                    cinfo.output_components,
                 )
             else:
                 shape = cinfo.output_height, cinfo.output_width
@@ -624,18 +648,18 @@ def jpeg_decode(
             rowstride = dst.strides[0] // dst.itemsize
 
         if cinfo.data_precision <= 8:
-            rowpointer8 = <JSAMPROW> dst.data
+            rowpointer8 = <JSAMPROW>dst.data
             while cinfo.output_scanline < cinfo.output_height:
                 jpeg_read_scanlines(&cinfo, &rowpointer8, 1)
                 rowpointer8 += rowstride
         elif cinfo.data_precision <= 12:
-            rowpointer12 = <J12SAMPROW> dst.data
+            rowpointer12 = <J12SAMPROW>dst.data
             while cinfo.output_scanline < cinfo.output_height:
                 jpeg12_read_scanlines(&cinfo, &rowpointer12, 1)
                 rowpointer12 += rowstride
         else:
             # elif cinfo.data_precision <= 16:
-            rowpointer16 = <J16SAMPROW> dst.data
+            rowpointer16 = <J16SAMPROW>dst.data
             while cinfo.output_scanline < cinfo.output_height:
                 jpeg16_read_scanlines(&cinfo, &rowpointer16, 1)
                 rowpointer16 += rowstride
@@ -659,11 +683,34 @@ def jpeg_info(
 ):
     """Return information about JPEG image.
 
-    Parameters are the same as for :py:func:`jpeg_decode`.
+    Parameters:
+        data:
+            JPEG encoded image, or entropy-coded data following ``header``.
+        tables:
+            JPEG tables-only stream, for example, from TIFF JPEGTables tag.
+        header:
+            JPEG header to prepend to ``data``.
+            An EOI marker is appended.
+        colorspace:
+            Color space of encoded JPEG components.
+            For example, ``'RGB'``, ``'YCbCr'``, ``'CMYK'``, or ``'YCCK'``.
+            Overrides the color space detected from markers.
+        outcolorspace:
+            Color space of decoded image.
+            Defaults to ``colorspace`` if specified, else library default.
+            For example, ``'GRAY'``, ``'RGB'``, ``'CMYK'``, ``'RGBA'``,
+            or ``'BGR'``.
+        shape:
+            Image height and width.
+            Only used for images larger than 65500 pixels with a
+            patched libjpeg-turbo.
+        scale:
+            Scale denominator, or (numerator, denominator) tuple.
+            For example, 2 describes the image at half size.
 
     Returns:
-        Dict of image properties, such as shape, dtype, bitspersample,
-        colorspace, iccprofile, subsampling, and coding mode.
+        Image properties, including ``shape``, ``dtype``, ``bitspersample``,
+        ``colorspace``, ``iccprofile``, ``subsampling``, and coding mode.
 
     """
     return jpeg_decode(
@@ -699,26 +746,29 @@ def jpeg_transcode(
 
     The input is decoded to DCT coefficients, which are cropped or arranged
     in a grid and entropy-coded again.
-    Use `jpeg_merge` to join JPEG streams without re-encoding.
+    Use :py:func:`jpeg_merge` to join JPEG streams without re-encoding.
 
     Parameters:
         data:
             JPEG stream, or sequence of JPEG tiles in row-major order.
-            Tiles must match the size of tiles outside the last row and
+            Tiles must have the same size except in the last row and
             column, and the quantization tables, sampling factors,
             precision, and color space of the first non-missing tile.
-            Missing tiles (None or empty) are filled with zero DCT
+            Missing tiles (``None`` or empty) are filled with zero DCT
             coefficients, which decode to mid-gray.
         tables:
             JPEG tables-only stream, for example, from TIFF JPEGTables tag.
         header:
             JPEG header from SOI marker to end of SOS segment.
-            If specified, `data` contains entropy-coded data only.
+            If specified, ``data`` contains entropy-coded data only.
         colorspace:
-            Color space of JPEG components: 'GRAY', 'RGB', 'YCbCr', 'CMYK',
-            or 'YCCK'. Overrides the color space detected from markers.
+            Color space of JPEG components.
+            For example, ``'GRAY'``, ``'RGB'``, ``'YCbCr'``, ``'CMYK'``,
+            or ``'YCCK'``.
+            Overrides the color space detected from markers.
         tiles:
-            Number of tile rows and columns. Defaults to one row.
+            Number of tile rows and columns.
+            Defaults to one row.
         crop:
             Output region (top, left, height, width) in tile grid pixels.
             Top and left must be multiples of the MCU size.
@@ -726,24 +776,27 @@ def jpeg_transcode(
             Regions outside the tile grid are filled like missing tiles.
             Defaults to the tile grid.
         optimize:
-            Enable optimized entropy coding when True.
+            Optimize entropy coding.
         progressive:
-            Set progressive encoding when True, else sequential encoding.
+            Use progressive instead of sequential encoding.
         copy:
             Markers of first non-missing tile to copy:
-            'all', 'comments', 'icc', or 'none'. Defaults to 'all'.
+            ``'all'``, ``'comments'``, ``'icc'``, or ``'none'``.
+            Defaults to ``'all'``.
         restart:
-            Set restart interval in rows when greater than zero.
+            Restart interval in rows.
+            Only used if greater than zero.
         grayscale:
             Convert three-component YCbCr image to grayscale by
-            discarding chroma data. This changes image content.
+            discarding chroma data.
+            This changes image content.
         arithmetic:
-            Enable arithmetic entropy coding when True.
+            Use arithmetic entropy coding.
         out:
             Optional output buffer.
 
     Returns:
-        Transcoded JPEG image as bytes or in `out`.
+        Transcoded JPEG image, or ``out`` if provided.
 
     Raises:
         ValueError:
@@ -758,7 +811,7 @@ def jpeg_transcode(
         const uint8_t[::1] dst
         ssize_t dstsize
         unsigned long outsize = 0
-        uint8_t* outbuffer = NULL
+        uint8_t *outbuffer = NULL
         char[200] msg  # JPEG_TOOLS_MSG_LENGTH
         int ret = JPEG_TOOLS_ERROR
         list keep = []
@@ -810,29 +863,29 @@ def jpeg_transcode(
         if out is not None:
             dst = out
             dstsize = dst.shape[0]
-            outsize = <unsigned long> dst.nbytes
-            outbuffer = <uint8_t*> dst._data
+            outsize = <unsigned long>dst.nbytes
+            outbuffer = <uint8_t*>dst._data
 
         with nogil:
             ret = jpeg_tools_transcode(
                 &inp, &opt, &outbuffer, &outsize, &msg[0]
             )
     finally:
-        free(<void*> inp.data)
-        free(<void*> inp.datasize)
+        free(<void*>inp.data)
+        free(<void*>inp.datasize)
 
     if ret == JPEG_TOOLS_LIBJPEG_ERROR:
         raise JpegError(msg.decode())
     if ret < 0:
         raise ValueError(_jpeg_tools_error('jpeg_tools_transcode', ret))
 
-    if out is None or outbuffer != <uint8_t*> dst._data:
+    if out is None or outbuffer != <uint8_t*>dst._data:
         # outbuffer was allocated by jpeg_mem_dest
         try:
             if out is not None and not outgiven:
                 raise ValueError(f'output too small {dstsize} < {outsize}')
             out = _create_output(
-                outtype, <ssize_t> outsize, <const char*> outbuffer
+                outtype, <ssize_t>outsize, <const char*>outbuffer
             )
         finally:
             free(outbuffer)
@@ -858,18 +911,19 @@ def jpeg_merge(
     components, the segments of the tables-only stream, the remaining
     header segments up to and including SOS, the entropy-coded data, and
     an EOI marker.
-    If `header` is None, the header is taken from the beginning of `data`.
+    If ``header`` is ``None``, the header is taken from the beginning
+    of ``data``.
     The entropy-coded data are not decoded or re-encoded.
 
     Multiple tiles are joined at restart marker boundaries, for example,
     NDPI restart intervals or TIFF strips. The restart interval must divide
     the tile width in MCUs, or tiles must be arranged in a single column.
-    Use `jpeg_transcode` to join other tiles.
+    Use :py:func:`jpeg_transcode` to join other tiles.
 
     Parameters:
         data:
             Complete or abbreviated JPEG stream, or entropy-coded data
-            following `header`, or sequence thereof in row-major order.
+            following ``header``, or sequence thereof in row-major order.
         tables:
             JPEG tables-only stream, for example, from TIFF JPEGTables tag.
             Segments are inserted after leading APPn segments.
@@ -878,9 +932,14 @@ def jpeg_merge(
         colorspace:
             Color space of JPEG components written to Adobe APP14 marker
             (RGB, YCbCr, CMYK, or YCCK), replacing existing Adobe markers
-            and conflicting JFIF markers. 'GRAY' is only validated.
+            and conflicting JFIF markers.
+            ``'GRAY'`` is only validated.
         tiles:
-            Number of tile rows and columns. Defaults to one row.
+            Number of tile rows and columns.
+            Defaults to one row.
+
+    Returns:
+        Complete JPEG stream.
 
     Raises:
         ValueError:
@@ -911,19 +970,19 @@ def jpeg_merge(
         out = _create_output(None, size)
         dst = out
         with nogil:
-            size = jpeg_tools_merge(&inp, <uint8_t*> &dst[0], dst.shape[0])
+            size = jpeg_tools_merge(&inp, <uint8_t*>&dst[0], dst.shape[0])
         if size < 0:
             raise ValueError(_jpeg_tools_error('jpeg_tools_merge', size))
     finally:
-        free(<void*> inp.data)
-        free(<void*> inp.datasize)
+        free(<void*>inp.data)
+        free(<void*>inp.datasize)
 
     del dst
     return out
 
 
 cdef _jpeg_tools_input(
-    jpeg_tools_input_t* inp, data, tiles, tables, header, list keep
+    jpeg_tools_input_t *inp, data, tiles, tables, header, list keep
 ):
     """Initialize jpeg_tools input from tiles, tables, and header."""
     cdef:
@@ -948,8 +1007,8 @@ cdef _jpeg_tools_input(
     inp.rows = tiles[0]
     inp.columns = tiles[1]
 
-    inp.data = <const uint8_t**> calloc(n, sizeof(uint8_t*))
-    inp.datasize = <const ssize_t*> calloc(n, sizeof(ssize_t))
+    inp.data = <const uint8_t**>calloc(n, sizeof(uint8_t*))
+    inp.datasize = <const ssize_t*>calloc(n, sizeof(ssize_t))
     if inp.data == NULL or inp.datasize == NULL:
         raise MemoryError('failed to allocate tile arrays')
     for i in range(n):
@@ -960,7 +1019,7 @@ cdef _jpeg_tools_input(
         if view.shape[0] > 0:
             keep.append(view)
             inp.data[i] = &view[0]
-            (<ssize_t*> inp.datasize)[i] = view.shape[0]
+            (<ssize_t*>inp.datasize)[i] = view.shape[0]
 
     if header is not None:
         view = header
@@ -1000,18 +1059,18 @@ ctypedef struct my_error_mgr:
     jmp_buf setjmp_buffer
 
 
-cdef void my_error_exit(jpeg_common_struct* cinfo) noexcept nogil:
+cdef void my_error_exit(jpeg_common_struct *cinfo) noexcept nogil:
     cdef:
-        my_error_mgr* error = <my_error_mgr*> deref(cinfo).err
+        my_error_mgr *error = <my_error_mgr*>deref(cinfo).err
 
     longjmp(deref(error).setjmp_buffer, 1)
 
 
-cdef void my_output_message(jpeg_common_struct* cinfo) noexcept nogil:
+cdef void my_output_message(jpeg_common_struct *cinfo) noexcept nogil:
     pass
 
 
-cdef dict _jpeg_info(jpeg_decompress_struct* cinfo):
+cdef dict _jpeg_info(jpeg_decompress_struct *cinfo):
     # Return information from decompressor after jpeg_read_header
     cdef:
         int i
@@ -1021,7 +1080,7 @@ cdef dict _jpeg_info(jpeg_decompress_struct* cinfo):
         shape = (
             cinfo.output_height,
             cinfo.output_width,
-            cinfo.output_components
+            cinfo.output_components,
         )
     else:
         shape = cinfo.output_height, cinfo.output_width
@@ -1033,7 +1092,7 @@ cdef dict _jpeg_info(jpeg_decompress_struct* cinfo):
     ):
         subsampling = (
             cinfo.comp_info[0].h_samp_factor,
-            cinfo.comp_info[0].v_samp_factor
+            cinfo.comp_info[0].v_samp_factor,
         )
         for i in range(1, cinfo.num_components):
             if (
@@ -1063,7 +1122,7 @@ cdef dict _jpeg_info(jpeg_decompress_struct* cinfo):
     }
 
 
-cdef object _jpeg_iccprofile(jpeg_decompress_struct* cinfo):
+cdef object _jpeg_iccprofile(jpeg_decompress_struct *cinfo):
     # Return reassembled ICC_PROFILE APP2 chunks or None
     cdef:
         jpeg_saved_marker_ptr marker = cinfo.marker_list
@@ -1089,7 +1148,7 @@ cdef object _jpeg_iccprofile(jpeg_decompress_struct* cinfo):
         ):
             seq = marker.data[12]
             chunks[seq] = bytes(
-                (<unsigned char*> marker.data)[14:marker.data_length]
+                (<unsigned char*>marker.data)[14 : marker.data_length]
             )
         marker = marker.next
 
@@ -1177,10 +1236,10 @@ cdef J_COLOR_SPACE _jcs_colorspace(colorspace, bint strict=False):
 
 
 cdef bint _check_range(numpy.ndarray data, uint16_t upper=4095):
-    """Return if all values are below upper."""
+    """Return whether all values are below upper."""
     cdef:
         numpy.flatiter srciter
-        uint8_t* srcptr = NULL
+        uint8_t *srcptr = NULL
         ssize_t srcsize = 0
         ssize_t srcstride = 0
         int axis = -1
@@ -1192,9 +1251,9 @@ cdef bint _check_range(numpy.ndarray data, uint16_t upper=4095):
 
     with nogil:
         while ret and numpy.PyArray_ITER_NOTDONE(srciter):
-            srcptr = <uint8_t*> numpy.PyArray_ITER_DATA(srciter)
+            srcptr = <uint8_t*>numpy.PyArray_ITER_DATA(srciter)
             for _i in range(srcsize):
-                if (<uint16_t*> srcptr)[0] > upper:
+                if (<uint16_t*>srcptr)[0] > upper:
                     ret = False
                     break
                 srcptr += srcstride
