@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2019-2026, Christoph Gohlke
+# Copyright (c) 2019-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""TIFF (Tagged Image File Format) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""TIFF codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -48,7 +52,7 @@ from libtiff cimport *
 
 
 cdef extern from '<stdio.h>':
-    int vsnprintf(char* s, size_t n, const char* format, va_list arg) nogil
+    int vsnprintf(char *s, size_t n, const char *format, va_list arg) nogil
 
 
 cdef:
@@ -72,7 +76,17 @@ ctypedef struct page_t:
 
 
 class _TIFF:
-    """TIFF codec constants."""
+    """TIFF array-bytes codec for TIFF and BigTIFF images.
+
+    TIFF (Tagged Image File Format) files contain one or more images stored
+    in strips or tiles with a wide range of lossless and lossy compression
+    schemes. The supported schemes depend on the codecs libtiff is built with.
+
+    Implemented using the `libtiff`_ library.
+
+    Specified in TIFF 6.0.
+
+    """
 
     available = True
 
@@ -105,7 +119,9 @@ class _TIFF:
         WEBP = COMPRESSION_WEBP
         LERC = COMPRESSION_LERC
         PIXARLOG = COMPRESSION_PIXARLOG
-        # JXL = COMPRESSION_JXL
+        JBIG = COMPRESSION_JBIG
+        JXL = COMPRESSION_JXL
+        JP2000 = COMPRESSION_JP2000
 
     class PHOTOMETRIC(enum.IntEnum):
         """TIFF codec photometric interpretations."""
@@ -173,28 +189,28 @@ class _TIFF:
 
 
 class TiffError(RuntimeError):
-    """TIFF codec exceptions."""
+    """TIFF codec exception."""
 
     def __init__(self, arg=None, msg=''):
         """Initialize Exception from string or memtif capsule."""
         cdef:
-            memtif_t* memtif
+            memtif_t *memtif
 
         if arg is None:
             pass
         elif isinstance(arg, str):
             msg += arg
         else:
-            memtif = <memtif_t*> PyCapsule_GetPointer(arg, NULL)
+            memtif = <memtif_t*>PyCapsule_GetPointer(arg, NULL)
             msg += memtif.errmsg.decode()
         super().__init__(msg)
 
 
 @cython.wraparound(True)
 def tiff_version():
-    """Return libtiff library version string."""
+    """Return libtiff library version."""
     cdef:
-        const char* ver = TIFFGetVersion()
+        const char *ver = TIFFGetVersion()
 
     return 'libtiff ' + ver.decode().split('\n')[0].split()[-1]
 
@@ -202,15 +218,12 @@ def tiff_version():
 def tiff_check(const uint8_t[::1] data not None, /):
     """Return whether data is TIFF encoded image or None if unknown."""
     return (
-        # Classic
-        _startswith(data, b'II\x2A\x00')
-        or _startswith(data, b'MM\x00\x2A')
-        # BigTiff
-        or _startswith(data, b'II\x2B\x00')
-        or _startswith(data, b'MM\x00\x2B')
-        # MDI
-        or _startswith(data, b'EP\x2A\x00')
-        or _startswith(data, b'PE\x00\x2A')
+        _startswith(data, b'II\x2a\x00')
+        or _startswith(data, b'MM\x00\x2a')
+        or _startswith(data, b'II\x2b\x00')
+        or _startswith(data, b'MM\x00\x2b')
+        or _startswith(data, b'EP\x2a\x00')
+        or _startswith(data, b'PE\x00\x2a')
     )
 
 
@@ -245,8 +258,95 @@ def tiff_encode(
 ):
     """Return TIFF encoded image.
 
-    PixarLog compressed files store BitsPerSample 8 regardless of input
-    dtype (libtiff behavior), so 16-bit and float data read back as uint8.
+    Parameters:
+        data:
+            Image to encode.
+        level:
+            Compression level, quality, or error, depending on ``compression``.
+            If ``-1``, use the libtiff default for ``compression``.
+
+            - DEFLATE and PIXARLOG: level up to 12. Defaults to ``6``.
+            - LZMA: preset up to 9. Defaults to ``6``.
+            - ZSTD: level up to 22. Defaults to ``3``.
+            - JPEG: quality up to 100. Defaults to ``95``.
+            - WEBP: quality up to 100. Defaults to ``100``, which is lossless.
+            - LERC: maximum error. Defaults to ``0.0``, which is lossless.
+            - JXL: Butteraugli distance up to 15.0.
+              Defaults to ``0.0``, which is lossless.
+            - JP2000: PSNR in dB in range 1 to 1000.
+              Lossless by default or if out of range.
+
+            Not used with other compression schemes.
+        bigtiff:
+            Use BigTIFF format.
+            Defaults to ``True`` if the data is larger than 2 GB.
+        byteorder:
+            Byte order of the file.
+            Defaults to native byte order.
+        subfiletype:
+            Type of subfile, as defined by libtiff.
+        photometric:
+            Photometric interpretation.
+            By default, inferred from the data.
+        planarconfig:
+            Planar configuration of the samples.
+        extrasample:
+            Interpretation of extra samples, typically alpha.
+        tile:
+            Tile shape.
+            Tiled layout is used if specified.
+        rowsperstrip:
+            Number of rows per strip.
+            Defaults to the libtiff default.
+        bitspersample:
+            Number of bits per sample.
+            Defaults to the data dtype size.
+        compression:
+            Compression scheme.
+            Defaults to :py:attr:`~TIFF.COMPRESSION_NONE`,
+            or :py:attr:`~TIFF.COMPRESSION_DEFLATE` if ``level`` is specified.
+        subcodec:
+            Subcodec used with LERC compression.
+        predictor:
+            Predictor used with compression.
+            Defaults to :py:attr:`~TIFF.PREDICTOR_NONE`.
+        colormap:
+            Colormap of palette images.
+            Required for palette images.
+        iccprofile:
+            ICC profile to embed.
+        resolution:
+            Horizontal and vertical resolution as tuple.
+        resolutionunit:
+            Unit of resolution.
+        description:
+            Image description to store.
+        datetime:
+            Date and time to store, formatted as ``YYYY:MM:DD HH:MM:SS``.
+        software:
+            Name of software to store.
+        verbose:
+            Not used.
+        appendto:
+            Existing encoded TIFF data to append the image to.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Unsupported dtype or byteorder, invalid samples, colormap,
+            bits per sample, or ICC profile is too large.
+        MemoryError:
+            Memory allocation failed.
+        TiffError:
+            Encoding failed.
+
+    Notes:
+        PixarLog compressed files store BitsPerSample 8 regardless of input
+        dtype (libtiff behavior), so 16-bit and float data read back as uint8.
 
     """
     cdef:
@@ -256,14 +356,14 @@ def tiff_encode(
         numpy.ndarray pal
         const uint8_t[::1] buf  # must be const to write to bytes
         const uint8_t[::1] icc_
-        uint8_t* srcptr = <uint8_t*> src.data
-        uint8_t* tile_ = NULL
-        uint8_t* tile_packed_ = NULL
-        uint8_t* rowbuf = NULL
-        uint16_t* palptr = NULL
-        TIFF* tif = NULL
-        TIFFOpenOptions* openoptions = NULL
-        memtif_t* memtif = NULL
+        uint8_t *srcptr = <uint8_t*>src.data
+        uint8_t *tile_ = NULL
+        uint8_t *tile_packed_ = NULL
+        uint8_t *rowbuf = NULL
+        uint16_t *palptr = NULL
+        TIFF *tif = NULL
+        TIFFOpenOptions *openoptions = NULL
+        memtif_t *memtif = NULL
         uint32_t planarconfig_ = PLANARCONFIG_CONTIG
         uint32_t photometric_ = PHOTOMETRIC_MINISBLACK
         uint32_t compression_ = COMPRESSION_NONE
@@ -273,7 +373,7 @@ def tiff_encode(
         uint32_t resolutionunit_ = RESUNIT_NONE
         uint32_t pixarlogdatafmt_ = PIXARLOGDATAFMT_8BIT
         uint16_t extrasample_ = EXTRASAMPLE_UNSPECIFIED
-        uint16_t* extrasamples_ = NULL
+        uint16_t *extrasamples_ = NULL
         int32_t level_ = -1
         uint32_t subfiletype_ = 0
         uint32_t rowsperstrip_ = 0
@@ -297,13 +397,15 @@ def tiff_encode(
         uint32_t tile_width = 0
         uint32_t tile_length = 0
         double maxzerror = 0.0
+        double distance = 0.0
+        double psnr = 0.0
         float xresolution = 1.0
         float yresolution = 1.0
         bytes mode
-        char* mode_ = NULL
-        char* description_ = NULL
-        char* software_ = NULL
-        char* datetime_ = NULL
+        char *mode_ = NULL
+        char *description_ = NULL
+        char *software_ = NULL
+        char *datetime_ = NULL
         int ret
         bint bigendian = False
         imagelayout_t layout
@@ -351,7 +453,7 @@ def tiff_encode(
             compression_ = COMPRESSION_NONE
         else:
             compression_ = COMPRESSION_ADOBE_DEFLATE
-            level_ = _default_value(level, 6, 0, 12)
+            level_ = _default_value(level, 6, -1, 12)
     else:
         compression_ = _enum_value(compression, _TIFF.COMPRESSION)
         if compression_ == COMPRESSION_DEFLATE:
@@ -378,8 +480,12 @@ def tiff_encode(
                 level_ = 6  # Z_DEFAULT_COMPRESSION
         elif compression_ == COMPRESSION_PIXARLOG:
             level_ = _default_value(level, 6, -1, 12)
-        # elif compression_ == COMPRESSION_JXL:
-        #     pass
+        elif compression_ == COMPRESSION_JXL:
+            distance = _default_value(level, 0.0, 0.0, 15.0)
+        elif compression_ == COMPRESSION_JP2000:
+            psnr = _default_value(level, 0.0, 0.0, None)
+            if psnr < 1.0 or psnr > 1000.0:
+                psnr = 0.0  # lossless, same as jpeg2k_encode
 
     if predictor is None:
         pass
@@ -428,14 +534,14 @@ def tiff_encode(
             or pal.shape[1] != 2**bitspersample_
         ):
             raise ValueError('invalid colormap shape')
-        palptr = <uint16_t*> pal.data
+        palptr = <uint16_t*>pal.data
         palsize = 2**bitspersample_
 
     if iccprofile is not None:
         icc_ = iccprofile
-        if <size_t> icc_.shape[0] > UINT32_MAX:
+        if <size_t>icc_.shape[0] > UINT32_MAX:
             raise ValueError('iccprofile too large')
-        iccsize = <uint32_t> icc_.shape[0]
+        iccsize = <uint32_t>icc_.shape[0]
 
     if description is not None:
         if not isinstance(description, bytes):
@@ -519,7 +625,7 @@ def tiff_encode(
         planarconfig_ == PLANARCONFIG_SEPARATE,
         None,  # layout.frames
         None,  # volumetric
-        <int> extrasample_ if extrasample is not None else None,
+        <int>extrasample_ if extrasample is not None else None,
         &layout,
     )
 
@@ -540,7 +646,7 @@ def tiff_encode(
     if layout.samples > UINT16_MAX:
         raise ValueError(f'too many samples={layout.samples}')
 
-    samplesperpixel_ = <uint16_t> layout.samples
+    samplesperpixel_ = <uint16_t>layout.samples
 
     photometric_samples = _photo_samples(layout.photometric)
     extrasamples = samplesperpixel_ - photometric_samples
@@ -549,7 +655,7 @@ def tiff_encode(
     if extrasamples > 0:
         if extrasamples >= UINT16_MAX:
             raise ValueError(f'{extrasamples=} > {UINT16_MAX}')
-        extrasamples_ = <uint16_t*> calloc(extrasamples, 2)
+        extrasamples_ = <uint16_t*>calloc(extrasamples, 2)
         if extrasamples_ == NULL:
             raise MemoryError('failed to allocate extrasamples array')
         if extrasample is None and photometric_ == PHOTOMETRIC_RGB:
@@ -580,7 +686,7 @@ def tiff_encode(
             raise ValueError(f'{bitspersample=} out of range 1-32')
         if sampleformat_ not in {SAMPLEFORMAT_UINT, SAMPLEFORMAT_INT}:
             raise ValueError('bitspersample requires uint or int data')
-        bitspersample_ = <uint16_t> bps_encode
+        bitspersample_ = <uint16_t>bps_encode
         if bps_encode == itemsize * 8:
             # standard bit depth matches dtype. skip packints path
             bps_encode = 0
@@ -596,12 +702,12 @@ def tiff_encode(
     if out is not None:
         buf = out
         dstsize = buf.shape[0]
-        memtif = memtif_open(<unsigned char*> buf._data, dstsize, 0)
+        memtif = memtif_open(<unsigned char*>buf._data, dstsize, 0)
     elif dstsize > 0:
         out = _create_output(outtype, dstsize)
         buf = out
         dstsize = buf.shape[0]
-        memtif = memtif_open(<unsigned char*> buf._data, dstsize, 0)
+        memtif = memtif_open(<unsigned char*>buf._data, dstsize, 0)
     else:
         out = None
         if compression_ == COMPRESSION_NONE:
@@ -619,11 +725,11 @@ def tiff_encode(
     if memtif == NULL:
         raise MemoryError('memtif allocation failed')
     memtif.warn = 1 if verbose else 0
-    memtifobj = PyCapsule_New(<void*> memtif, NULL, NULL)
+    memtifobj = PyCapsule_New(<void*>memtif, NULL, NULL)
 
     if appendto is not None:
         buf = appendto
-        if memtif.size < <toff_t> append_size:
+        if memtif.size < <toff_t>append_size:
             raise ValueError(f'{len(appendto)=} > {memtif.size}')
 
     try:
@@ -631,50 +737,50 @@ def tiff_encode(
 
             if rowsperstrip_ == 0:
                 # allocate tile buffers
-                tile_ = <uint8_t*> malloc(tilesize)
+                tile_ = <uint8_t*>malloc(tilesize)
                 if tile_ == NULL:
                     raise MemoryError('failed to allocate tile buffer')
                 if bps_encode != 0:
-                    tile_packed_ = <uint8_t*> malloc(
+                    tile_packed_ = <uint8_t*>malloc(
                         tile_packedrowsize * tile_length
                     )
                     if tile_packed_ == NULL:
                         raise MemoryError('failed to allocate tile_packed')
             elif bps_encode != 0:
                 # allocate strip row buffer for packed integers
-                rowbuf = <uint8_t*> malloc(packedrowsize)
+                rowbuf = <uint8_t*>malloc(packedrowsize)
                 if rowbuf == NULL:
                     raise MemoryError('failed to allocate rowbuf')
             elif bigendian or predictor_ > PREDICTOR_NONE:
                 # allocate strip row buffer for bigendian or predictor
-                rowbuf = <uint8_t*> malloc(rowsize)
+                rowbuf = <uint8_t*>malloc(rowsize)
                 if rowbuf == NULL:
                     raise MemoryError('failed to allocate rowbuf')
 
             if append_size > 0:
                 memcpy(
-                    <void*> memtif.data,
-                    <const void*> buf._data,
-                    <size_t> append_size
+                    <void*>memtif.data,
+                    <const void*>buf._data,
+                    <size_t>append_size,
                 )
-                memtif.flen = <toff_t> append_size
+                memtif.flen = <toff_t>append_size
 
             openoptions = TIFFOpenOptionsAlloc()
             if openoptions == NULL:
                 raise MemoryError('TIFFOpenOptionsAlloc failed')
 
             TIFFOpenOptionsSetErrorHandlerExtR(
-                openoptions, tif_error_handler, <void*> memtif
+                openoptions, tif_error_handler, <void*>memtif
             )
 
             TIFFOpenOptionsSetWarningHandlerExtR(
-                openoptions, tif_warning_handler, <void*> memtif
+                openoptions, tif_warning_handler, <void*>memtif
             )
 
             tif = TIFFClientOpenExt(
                 'memtif',
                 mode_,
-                <thandle_t> memtif,
+                <thandle_t>memtif,
                 memtif_TIFFReadProc,
                 memtif_TIFFWriteProc,
                 memtif_TIFFSeekProc,
@@ -682,13 +788,31 @@ def tiff_encode(
                 memtif_TIFFSizeProc,
                 memtif_TIFFMapFileProc,
                 memtif_TIFFUnmapFileProc,
-                openoptions
+                openoptions,
             )
             if tif == NULL:
                 raise TiffError(memtifobj)
 
             TIFFOpenOptionsFree(openoptions)
             openoptions = NULL
+
+            if (
+                compression_ == COMPRESSION_JXL
+                and itemsize > 1
+                and TIFFIsByteSwapped(tif) != 0
+            ):
+                # libtiff passes byte-swapped samples to the JXL encoder
+                raise ValueError(
+                    'JXL compression requires native byteorder for '
+                    'multi-byte samples'
+                )
+
+            # libtiff silently "encodes" with codecs it does not know
+            if TIFFIsCODECConfigured(<uint16_t>compression_) == 0:
+                raise TiffError(
+                    f'{_TIFF.COMPRESSION(compression_).name!r} '
+                    'compression not configured'
+                )
 
             for i in range(layout.frames):
 
@@ -706,11 +830,11 @@ def tiff_encode(
                 if ret == 0:
                     raise TiffError(memtifobj)
                 ret = TIFFSetField(
-                    tif, TIFFTAG_IMAGEWIDTH, <uint32_t> layout.width
+                    tif, TIFFTAG_IMAGEWIDTH, <uint32_t>layout.width
                 )
                 if ret == 0:
                     raise TiffError(memtifobj)
-                ret = TIFFSetField(tif, TIFFTAG_IMAGELENGTH, <uint32_t> length)
+                ret = TIFFSetField(tif, TIFFTAG_IMAGELENGTH, <uint32_t>length)
                 if ret == 0:
                     raise TiffError(memtifobj)
                 ret = TIFFSetField(
@@ -749,7 +873,7 @@ def tiff_encode(
                         TIFFTAG_COLORMAP,
                         palptr,
                         palptr + palsize,
-                        palptr + palsize + palsize
+                        palptr + palsize + palsize,
                     )
                     if ret == 0:
                         raise TiffError(memtifobj)
@@ -787,6 +911,35 @@ def tiff_encode(
                         if ret == 0:
                             raise TiffError(memtifobj)
 
+                    elif compression_ == COMPRESSION_LERC:
+                        if maxzerror > 0.0:
+                            ret = TIFFSetField(
+                                tif, TIFFTAG_LERC_MAXZERROR, maxzerror
+                            )
+                            if ret == 0:
+                                raise TiffError(memtifobj)
+
+                    elif compression_ == COMPRESSION_JXL:
+                        if distance > 0.0:
+                            ret = TIFFSetField(
+                                tif, TIFFTAG_JXL_LOSSYNESS, JXL_LOSSY
+                            )
+                            if ret == 0:
+                                raise TiffError(memtifobj)
+                            ret = TIFFSetField(
+                                tif, TIFFTAG_JXL_DISTANCE, distance
+                            )
+                            if ret == 0:
+                                raise TiffError(memtifobj)
+
+                    elif compression_ == COMPRESSION_JP2000:
+                        if psnr > 0.0:
+                            ret = TIFFSetField(
+                                tif, TIFFTAG_JPEG2000_PSNR, psnr
+                            )
+                            if ret == 0:
+                                raise TiffError(memtifobj)
+
                     if level_ < 0:
                         pass
                     elif compression_ == COMPRESSION_ADOBE_DEFLATE:
@@ -802,12 +955,6 @@ def tiff_encode(
                         if ret == 0:
                             raise TiffError(memtifobj)
                     elif compression_ == COMPRESSION_LERC:
-                        if maxzerror > 0.0:
-                            ret = TIFFSetField(
-                                tif, TIFFTAG_LERC_MAXZERROR, maxzerror
-                            )
-                            if ret == 0:
-                                raise TiffError(memtifobj)
                         if level_ > 0:
                             ret = TIFFSetField(
                                 tif, TIFFTAG_LERC_ADD_COMPRESSION, subcodec_
@@ -876,7 +1023,7 @@ def tiff_encode(
                         tif,
                         TIFFTAG_ICCPROFILE,
                         iccsize,
-                        <const void*> icc_._data
+                        <const void*>icc_._data,
                     )
                     if ret == 0:
                         raise TiffError(memtifobj)
@@ -902,7 +1049,7 @@ def tiff_encode(
 
                     if bps_encode == 0:
                         # write striped, except packed integers
-                        if <ssize_t> TIFFScanlineSize64(tif) != rowsize:
+                        if <ssize_t>TIFFScanlineSize64(tif) != rowsize:
                             raise ValueError(
                                 f'{TIFFScanlineSize64(tif)=} != {rowsize=}'
                             )
@@ -912,7 +1059,7 @@ def tiff_encode(
                             rowbuf,
                             planes,
                             length,
-                            rowsize
+                            rowsize,
                         )
                         if ret < 0:
                             raise TiffError(memtifobj)
@@ -928,14 +1075,14 @@ def tiff_encode(
                             layout.width * samples,
                             itemsize,
                             packedrowsize,
-                            bps_encode
+                            bps_encode,
                         )
                         if ret < 0:
                             raise TiffError(memtifobj)
 
                 elif bps_encode == 0:
                     # write tiled, except packed integers
-                    if <ssize_t> TIFFTileSize(tif) != tilesize:
+                    if <ssize_t>TIFFTileSize(tif) != tilesize:
                         raise ValueError(
                             f'{TIFFTileSize(tif)=} != {tilesize=}'
                         )
@@ -950,7 +1097,7 @@ def tiff_encode(
                         tile_width,
                         tilesize,
                         rowsize,
-                        samples * itemsize
+                        samples * itemsize,
                     )
                     if ret < 0:
                         raise TiffError(memtifobj)
@@ -973,7 +1120,7 @@ def tiff_encode(
                         tile_packedrowsize,
                         tile_width * samples,
                         itemsize,
-                        bps_encode
+                        bps_encode,
                     )
                     if ret < 0:
                         raise TiffError(memtifobj)
@@ -982,13 +1129,11 @@ def tiff_encode(
                 if ret == 0:
                     raise TiffError(memtifobj)
 
-            memtif_len = <ssize_t> memtif.flen
+            memtif_len = <ssize_t>memtif.flen
 
         if out is None:
             dstsize = memtif_len
-            out = _create_output(
-                outtype, memtif_len, <const char *> memtif.data
-            )
+            out = _create_output(outtype, memtif_len, <const char*>memtif.data)
 
     finally:
         free(tile_)
@@ -1016,30 +1161,54 @@ def tiff_decode(
 ):
     """Return decoded TIFF image.
 
-    By default, the image from the first directory/page is returned.
-    If index is None, all images in the file with matching shape and
-    dtype are returned in one array.
+    Parameters:
+        data:
+            Data to decode.
+        index:
+            Index, sequence of indices, or slice of directories to decode.
+            By default, the image of the first directory/page is returned.
+            If ``None``, all images with matching shape and dtype are returned
+            stacked in one array.
+        asrgb:
+            Return image as RGBA32.
+        verbose:
+            Not used.
+        out:
+            Optional output array.
 
-    If asrgb is True, return decoded image as RGBA32.
-    Return JPEG compressed images as 8-bit Grayscale or RGB24.
-    Return images stored in CMYK colorspace as RGB24.
+    Returns:
+        Decoded image, or ``out`` if provided.
 
-    The libtiff library does not correctly handle truncated ImageJ hyperstacks,
-    SGI depth, STK, LSM, and many other bio-TIFF files.
+    Raises:
+        IndexError:
+            Directory index is out of range.
+        NotImplementedError:
+            Negative steps are used in the index.
+        MemoryError:
+            Memory allocation failed.
+        TiffError:
+            Decoding failed.
+
+    Notes:
+        JPEG compressed images are returned as 8-bit Grayscale or RGB24,
+        images stored in CMYK colorspace as RGB24.
+
+        The libtiff library does not correctly handle truncated ImageJ
+        hyperstacks, SGI depth, STK, LSM, and many other bio-TIFF files.
 
     """
     cdef:
         const uint8_t[::1] src = data
         ssize_t srcsize = src.shape[0]
-        uint8_t* outptr
-        uint8_t* tile = NULL
-        uint8_t* scanbuf = NULL
-        uint8_t* tile_unpacked = NULL
-        numpy.npy_intp* strides
-        memtif_t* memtif = NULL
-        TIFF* tif = NULL
-        TIFFOpenOptions* openoptions = NULL
-        dirlist_t* dirlist = NULL
+        uint8_t *outptr
+        uint8_t *tile = NULL
+        uint8_t *scanbuf = NULL
+        uint8_t *tile_unpacked = NULL
+        numpy.npy_intp *strides
+        memtif_t *memtif = NULL
+        TIFF *tif = NULL
+        TIFFOpenOptions *openoptions = NULL
+        dirlist_t *dirlist = NULL
         page_t page, page2
         int dirraise = 0
         tdir_t dirnum, dirstart, dirstop, dirstep
@@ -1066,11 +1235,11 @@ def tiff_decode(
         dirlist = dirlist_new(1)
         dirlist_append(dirlist, dirnum)
     elif isinstance(index, tuple | list | numpy.ndarray):
-        if not 0 < len(index) < <ssize_t> TIFF_MAX_DIR_COUNT:
+        if not 0 < len(index) < <ssize_t>TIFF_MAX_DIR_COUNT:
             raise ValueError('invalid index')
         try:
             dirnum = index[0]  # validate index[0] is non-negative integer
-            dirnum = <tdir_t> len(index)
+            dirnum = <tdir_t>len(index)
         except Exception as exc:
             raise ValueError('invalid index') from exc
         dirlist = dirlist_new(dirnum)
@@ -1090,11 +1259,11 @@ def tiff_decode(
     if dirlist == NULL:
         raise MemoryError('dirlist_new failed')
 
-    memtif = memtif_open(<unsigned char*> src._data, srcsize, srcsize)
+    memtif = memtif_open(<unsigned char*>src._data, srcsize, srcsize)
     if memtif == NULL:
         raise MemoryError('memtif_open failed')
     memtif.warn = 1 if verbose else 0
-    memtifobj = PyCapsule_New(<void*> memtif, NULL, NULL)
+    memtifobj = PyCapsule_New(<void*>memtif, NULL, NULL)
 
     try:
         with nogil:
@@ -1106,17 +1275,17 @@ def tiff_decode(
                 raise MemoryError('TIFFOpenOptionsAlloc failed')
 
             TIFFOpenOptionsSetErrorHandlerExtR(
-                openoptions, tif_error_handler, <void*> memtif
+                openoptions, tif_error_handler, <void*>memtif
             )
 
             TIFFOpenOptionsSetWarningHandlerExtR(
-                openoptions, tif_warning_handler, <void*> memtif
+                openoptions, tif_warning_handler, <void*>memtif
             )
 
             tif = TIFFClientOpenExt(
                 'memtif',
                 'rh',  # do not load first frame
-                <thandle_t> memtif,
+                <thandle_t>memtif,
                 memtif_TIFFReadProc,
                 memtif_TIFFWriteProc,
                 memtif_TIFFSeekProc,
@@ -1124,7 +1293,7 @@ def tiff_decode(
                 memtif_TIFFSizeProc,
                 memtif_TIFFMapFileProc,
                 memtif_TIFFUnmapFileProc,
-                openoptions
+                openoptions,
             )
             if tif == NULL:
                 raise TiffError(memtifobj)
@@ -1153,10 +1322,7 @@ def tiff_decode(
             if dirlist.size > 1 and dirlist.index == 1:
                 # index is None or slice
                 while 1:
-                    if (
-                        <ssize_t> dirnum + <ssize_t> dirstep
-                        >= <ssize_t> dirstop
-                    ):
+                    if <ssize_t>dirnum + <ssize_t>dirstep >= <ssize_t>dirstop:
                         break
                     dirnum += dirstep
 
@@ -1221,7 +1387,7 @@ def tiff_decode(
             int(page.depth),
             int(page.length),
             int(page.width),
-            int(page.samples)
+            int(page.samples),
         )
         shapeout = tuple(
             s for i, s in enumerate(shape) if s > 1 or i in {3, 4}
@@ -1237,7 +1403,7 @@ def tiff_decode(
             return _tiff_info(tif, &page, shapeout, dtype, shape[5], images)
 
         out = _create_array(out, shapeout, dtype).reshape(shape)
-        outptr = <uint8_t*> numpy.PyArray_DATA(out)
+        outptr = <uint8_t*>numpy.PyArray_DATA(out)
         strides = numpy.PyArray_STRIDES(out)
         # out[:] = 0
 
@@ -1250,11 +1416,11 @@ def tiff_decode(
                         raise TiffError(memtifobj)
                     ret = TIFFReadRGBAImageOriented(
                         tif,
-                        <uint32_t> page.width,
-                        <uint32_t> page.length,
-                        <uint32_t*> &outptr[i * imagesize],
+                        <uint32_t>page.width,
+                        <uint32_t>page.length,
+                        <uint32_t*>&outptr[i * imagesize],
                         ORIENTATION_TOPLEFT,
-                        0
+                        0,
                     )
                     if ret == 0:
                         raise TiffError(memtifobj)
@@ -1265,14 +1431,15 @@ def tiff_decode(
                     page.compression == COMPRESSION_JPEG
                     and TIFFSetField(
                         tif, TIFFTAG_JPEGCOLORMODE, JPEGCOLORMODE_RGB
-                    ) == 0
+                    )
+                    == 0
                 ):
                     raise TiffError(memtifobj)
 
                 size = TIFFTileSize(tif)
                 if size == 0:
                     raise ValueError('TIFFTileSize returned 0')
-                tile = <uint8_t*> malloc(size)
+                tile = <uint8_t*>malloc(size)
                 if tile == NULL:
                     raise MemoryError('failed to allocate tile buffer')
 
@@ -1288,7 +1455,7 @@ def tiff_decode(
                             &outptr[i * imagesize],
                             strides,
                             tile,
-                            size
+                            size,
                         )
                         if ret == 0:
                             raise TiffError(memtifobj)
@@ -1301,7 +1468,7 @@ def tiff_decode(
 
                 else:
                     # read tiled packed integers
-                    tile_unpacked = <uint8_t*> malloc(
+                    tile_unpacked = <uint8_t*>malloc(
                         (size * 8 // page.bitspersample) * page.itemsize
                     )
                     if tile_unpacked == NULL:
@@ -1319,7 +1486,7 @@ def tiff_decode(
                             strides,
                             tile,
                             tile_unpacked,
-                            size
+                            size,
                         )
                         if ret == 0:
                             raise TiffError(memtifobj)
@@ -1340,17 +1507,15 @@ def tiff_decode(
                         page.compression == COMPRESSION_JPEG
                         and TIFFSetField(
                             tif, TIFFTAG_JPEGCOLORMODE, JPEGCOLORMODE_RGB
-                        ) == 0
+                        )
+                        == 0
                     ):
                         raise TiffError(memtifobj)
                     outindex = i * imagesize
                     sizeleft = imagesize
                     for strip in range(TIFFNumberOfStrips(tif)):
                         size = TIFFReadEncodedStrip(
-                            tif,
-                            strip,
-                            <void*> &outptr[outindex],
-                            sizeleft
+                            tif, strip, <void*>&outptr[outindex], sizeleft
                         )
                         if size < 0:
                             raise TiffError(memtifobj)
@@ -1369,7 +1534,8 @@ def tiff_decode(
                     page.compression == COMPRESSION_JPEG
                     and TIFFSetField(
                         tif, TIFFTAG_JPEGCOLORMODE, JPEGCOLORMODE_RGB
-                    ) == 0
+                    )
+                    == 0
                 ):
                     raise TiffError(memtifobj)
 
@@ -1378,7 +1544,7 @@ def tiff_decode(
                 size = TIFFStripSize(tif)
                 if size == 0:
                     raise ValueError('TIFFTileSize returned 0')
-                scanbuf = <uint8_t*> calloc(size + 4, 1)
+                scanbuf = <uint8_t*>calloc(size + 4, 1)
                 if scanbuf == NULL:
                     raise MemoryError('failed to allocate strip buffer')
                 for i in range(images):
@@ -1421,7 +1587,7 @@ def tiff_decode(
             int(page.depth),
             int(page.length),
             int(page.width),
-            int(page.truesamples)
+            int(page.truesamples),
         )
         out = out.reshape(
             tuple(s for i, s in enumerate(shape) if s > 1 or i in {3, 4})
@@ -1441,7 +1607,25 @@ def tiff_info(
     asrgb=False,
     verbose=None,
 ):
-    """Return information about TIFF image."""
+    """Return information about TIFF image.
+
+    Parameters:
+        data:
+            Encoded data.
+        index:
+            Index, sequence of indices, or slice of directories to describe.
+            If ``None``, all images with matching shape and dtype are
+            described.
+        asrgb:
+            Describe image as decoded to RGBA32.
+        verbose:
+            Not used.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``pages``,
+        ``photometric``, ``compression``, and other tag values.
+
+    """
     return tiff_decode(
         data,
         index=index,
@@ -1452,8 +1636,8 @@ def tiff_info(
 
 
 cdef dict _tiff_info(
-    TIFF* tif,
-    page_t* page,
+    TIFF *tif,
+    page_t *page,
     tuple shape,
     dtype,
     ssize_t samples,
@@ -1475,13 +1659,13 @@ cdef dict _tiff_info(
         uint16_t compression = COMPRESSION_NONE
         uint16_t photometric = PHOTOMETRIC_MINISWHITE
         uint16_t extracount = 0
-        uint16_t* extravalues = NULL
-        uint16_t* red = NULL
-        uint16_t* green = NULL
-        uint16_t* blue = NULL
-        uint64_t* subifds = NULL
-        void* jpegtablesdata = NULL
-        void* iccdata = NULL
+        uint16_t *extravalues = NULL
+        uint16_t *red = NULL
+        uint16_t *green = NULL
+        uint16_t *blue = NULL
+        uint64_t *subifds = NULL
+        void *jpegtablesdata = NULL
+        void *iccdata = NULL
         int subcodec = 0
         float xresolution = 0.0
         float yresolution = 0.0
@@ -1510,9 +1694,8 @@ cdef dict _tiff_info(
         TIFFGetFieldDefaulted(tif, TIFFTAG_ORIENTATION, &value16)
         orientation = _enum_or_int(value16, _TIFF.ORIENTATION)
         if (
-            TIFFGetField(
-                tif, TIFFTAG_EXTRASAMPLES, &extracount, &extravalues
-            ) != 0
+            TIFFGetField(tif, TIFFTAG_EXTRASAMPLES, &extracount, &extravalues)
+            != 0
             and extravalues != NULL
         ):
             extrasamples = tuple([
@@ -1530,18 +1713,16 @@ cdef dict _tiff_info(
             photometric == PHOTOMETRIC_PALETTE
             and bitspersample is not None
             and bitspersample <= 16
-            and TIFFGetField(
-                tif, TIFFTAG_COLORMAP, &red, &green, &blue
-            ) != 0
+            and TIFFGetField(tif, TIFFTAG_COLORMAP, &red, &green, &blue) != 0
             and red != NULL
             and green != NULL
             and blue != NULL
         ):
             ncolors = 1 << bitspersample
             colormap = numpy.empty((3, ncolors), numpy.uint16)
-            colormap[0] = <uint16_t[:ncolors]> red
-            colormap[1] = <uint16_t[:ncolors]> green
-            colormap[2] = <uint16_t[:ncolors]> blue
+            colormap[0] = <uint16_t[:ncolors]>red
+            colormap[1] = <uint16_t[:ncolors]>green
+            colormap[2] = <uint16_t[:ncolors]>blue
 
     if page.planes > 1:
         planarconfig = _TIFF.PLANARCONFIG.SEPARATE
@@ -1553,16 +1734,15 @@ cdef dict _tiff_info(
     if TIFFIsTiled(tif):
         TIFFGetFieldDefaulted(tif, TIFFTAG_TILELENGTH, &tilelength)
         TIFFGetFieldDefaulted(tif, TIFFTAG_TILEWIDTH, &tilewidth)
-        if (
-            TIFFGetField(tif, TIFFTAG_TILEDEPTH, &tiledepth) != 0
-            and (tiledepth > 1 or imagedepth > 1)
+        if TIFFGetField(tif, TIFFTAG_TILEDEPTH, &tiledepth) != 0 and (
+            tiledepth > 1 or imagedepth > 1
         ):
             tile = (int(tiledepth), int(tilelength), int(tilewidth))
         else:
             tile = (int(tilelength), int(tilewidth))
     else:
         TIFFGetFieldDefaulted(tif, TIFFTAG_ROWSPERSTRIP, &value32)
-        rowsperstrip = int(min(<ssize_t> value32, max(page.length, 1)))
+        rowsperstrip = int(min(<ssize_t>value32, max(page.length, 1)))
 
     subcodec_ = None
     if compression == COMPRESSION_LERC:
@@ -1588,7 +1768,7 @@ cdef dict _tiff_info(
         and iccdata != NULL
         and iccsize > 0
     ):
-        iccprofile = (<char*> iccdata)[:iccsize]
+        iccprofile = (<char*>iccdata)[:iccsize]
 
     resolution = None
     resolutionunit = None
@@ -1612,11 +1792,12 @@ cdef dict _tiff_info(
         compression == COMPRESSION_JPEG
         and TIFFGetField(
             tif, TIFFTAG_JPEGTABLES, &jpegtablessize, &jpegtablesdata
-        ) != 0
+        )
+        != 0
         and jpegtablesdata != NULL
         and jpegtablessize > 0
     ):
-        jpegtables = (<char*> jpegtablesdata)[:jpegtablessize]
+        jpegtables = (<char*>jpegtablesdata)[:jpegtablessize]
 
     if TIFFGetField(tif, TIFFTAG_SUBIFD, &nsubifds, &subifds) == 0:
         nsubifds = 0
@@ -1657,10 +1838,10 @@ cdef dict _tiff_info(
     }
 
 
-cdef _tiff_ascii(TIFF* tif, uint32_t tag):
+cdef _tiff_ascii(TIFF *tif, uint32_t tag):
     """Return ASCII tag value as str, or None if not set."""
     cdef:
-        char* value = NULL
+        char *value = NULL
 
     if TIFFGetField(tif, tag, &value) == 0 or value == NULL:
         return None
@@ -1668,12 +1849,12 @@ cdef _tiff_ascii(TIFF* tif, uint32_t tag):
 
 
 cdef inline int _tiff_set_directory(
-    TIFF* tif,
+    TIFF *tif,
     tdir_t dirnum,
 ) noexcept nogil:
     """Set current directory, avoiding TIFFSetDirectory if possible."""
     cdef:
-        ssize_t diff = <ssize_t> dirnum - <ssize_t> TIFFCurrentDirectory(tif)
+        ssize_t diff = <ssize_t>dirnum - <ssize_t>TIFFCurrentDirectory(tif)
 
     if diff == 1:
         return TIFFReadDirectory(tif)
@@ -1683,9 +1864,9 @@ cdef inline int _tiff_set_directory(
 
 
 cdef int _tif_encode_striped(
-    TIFF* tif,
-    uint8_t* srcptr,
-    uint8_t* rowbuf,
+    TIFF *tif,
+    uint8_t *srcptr,
+    uint8_t *rowbuf,
     const ssize_t planes,
     const ssize_t length,
     const ssize_t rowstride,
@@ -1699,10 +1880,7 @@ cdef int _tif_encode_striped(
         for p in range(planes):
             for y in range(length):
                 ret = TIFFWriteScanline(
-                    tif,
-                    <void*> srcptr,
-                    <uint32_t> y,
-                    <uint16_t> p
+                    tif, <void*>srcptr, <uint32_t>y, <uint16_t>p
                 )
                 if ret < 0:
                     return -1
@@ -1713,10 +1891,7 @@ cdef int _tif_encode_striped(
         for y in range(length):
             memcpy(rowbuf, srcptr, rowstride)
             ret = TIFFWriteScanline(
-                tif,
-                <void*> rowbuf,
-                <uint32_t> y,
-                <uint16_t> p
+                tif, <void*>rowbuf, <uint32_t>y, <uint16_t>p
             )
             if ret < 0:
                 return -1
@@ -1725,9 +1900,9 @@ cdef int _tif_encode_striped(
 
 
 cdef int _tif_encode_tiled(
-    TIFF* tif,
-    uint8_t* srcptr,
-    uint8_t* tile,
+    TIFF *tif,
+    uint8_t *srcptr,
+    uint8_t *tile,
     const ssize_t planes,
     const ssize_t length,
     const ssize_t width,
@@ -1746,21 +1921,21 @@ cdef int _tif_encode_tiled(
         for y from 0 <= y < length by tile_length:
             for x from 0 <= x < width by tile_width:
                 if width - x < tile_width or length - y < tile_length:
-                    memset(<void*> tile, 0, tilesize)
+                    memset(<void*>tile, 0, tilesize)
                 size = min(tile_width, width - x) * colstride
                 for i in range(min(tile_length, length - y)):
                     memcpy(
                         tile + i * tile_width * colstride,
                         srcptr + ((y + i) * rowstride + x * colstride),
-                        size
+                        size,
                     )
                 ret = TIFFWriteTile(
                     tif,
-                    <void*> tile,
-                    <uint32_t> x,
-                    <uint32_t> y,
-                    <uint32_t> 0,  # z, depth
-                    <uint16_t> p
+                    <void*>tile,
+                    <uint32_t>x,
+                    <uint32_t>y,
+                    <uint32_t>0,  # z, depth
+                    <uint16_t>p,
                 )
                 if ret < 0:
                     return -1
@@ -1769,9 +1944,9 @@ cdef int _tif_encode_tiled(
 
 
 cdef int _tif_encode_striped_packints(
-    TIFF* tif,
-    uint8_t* srcptr,
-    uint8_t* rowbuf,
+    TIFF *tif,
+    uint8_t *srcptr,
+    uint8_t *rowbuf,
     const ssize_t planes,
     const ssize_t length,
     const ssize_t items_per_row,
@@ -1792,15 +1967,15 @@ cdef int _tif_encode_striped_packints(
                 items_per_row * itemsize,
                 rowbuf,
                 items_per_row,
-                bps
+                bps,
             )
             if ret < 0:
-                return <int> ret
+                return <int>ret
             ret2 = TIFFWriteScanline(
                 tif,
-                <void*> rowbuf,
-                <uint32_t> y,
-                <uint16_t> p
+                <void*>rowbuf,
+                <uint32_t>y,
+                <uint16_t>p,
             )
             if ret2 < 0:
                 return -1
@@ -1809,10 +1984,10 @@ cdef int _tif_encode_striped_packints(
 
 
 cdef int _tif_encode_tiled_packints(
-    TIFF* tif,
-    uint8_t* srcptr,
-    uint8_t* tile,
-    uint8_t* tile_packed,
+    TIFF *tif,
+    uint8_t *srcptr,
+    uint8_t *tile,
+    uint8_t *tile_packed,
     const ssize_t planes,
     const ssize_t length,
     const ssize_t width,
@@ -1839,34 +2014,34 @@ cdef int _tif_encode_tiled_packints(
             for x from 0 <= x < width by tile_width:
                 # assemble unpacked tile pixels
                 if width - x < tile_width or length - y < tile_length:
-                    memset(<void*> tile, 0, tilesize)
+                    memset(<void*>tile, 0, tilesize)
                 copy_bytes = min(tile_width, width - x) * colstride
                 for i in range(min(tile_length, length - y)):
                     memcpy(
                         tile + i * tile_width * colstride,
                         srcptr + ((y + i) * rowstride + x * colstride),
-                        copy_bytes
+                        copy_bytes,
                     )
                 # pack tile row by row into tile_packed
-                memset(<void*> tile_packed, 0, packed_tile_bytes)
+                memset(<void*>tile_packed, 0, packed_tile_bytes)
                 for i in range(tile_length):
                     ret = imcd_packints_encode(
                         tile + i * items_per_tilerow * itemsize,
                         items_per_tilerow * itemsize,
                         tile_packed + i * tile_packedrowsize,
                         items_per_tilerow,
-                        bps
+                        bps,
                     )
                     if ret < 0:
                         return -1
                 # write packed tile
                 ret2 = TIFFWriteTile(
                     tif,
-                    <void*> tile_packed,
-                    <uint32_t> x,
-                    <uint32_t> y,
-                    <uint32_t> 0,  # z, depth
-                    <uint16_t> p
+                    <void*>tile_packed,
+                    <uint32_t>x,
+                    <uint32_t>y,
+                    <uint32_t>0,  # z, depth
+                    <uint16_t>p,
                 )
                 if ret2 < 0:
                     return -1
@@ -1874,10 +2049,7 @@ cdef int _tif_encode_tiled_packints(
     return 1
 
 
-cdef int _tiff_decode_ifd(
-    TIFF* tif,
-    page_t* page
-) noexcept nogil:
+cdef int _tiff_decode_ifd(TIFF *tif, page_t *page) noexcept nogil:
     """Get normalized image shape and dtype from current IFD tags."""
     cdef:
         uint32_t imagewidth, imagelength, imagedepth
@@ -1922,7 +2094,7 @@ cdef int _tiff_decode_ifd(
     if ret == 0:
         return 0
 
-    page.compression = <ssize_t> compression
+    page.compression = <ssize_t>compression
 
     if compression == COMPRESSION_JPEG:
         page.asrgb = 0
@@ -1933,7 +2105,7 @@ cdef int _tiff_decode_ifd(
     elif compression == COMPRESSION_OJPEG or photometric == PHOTOMETRIC_YCBCR:
         # let libtiff handle OJPEG and YCbCr -> RGB conversion
         page.asrgb = 1
-        page.truesamples = <ssize_t> samplesperpixel
+        page.truesamples = <ssize_t>samplesperpixel
     elif photometric == PHOTOMETRIC_SEPARATED:
         # let libtiff handle CMYK -> RGB conversion
         page.asrgb = 1
@@ -1947,19 +2119,19 @@ cdef int _tiff_decode_ifd(
         page.istiled = TIFFIsTiled(tif)
 
     page.status = 1
-    page.length = <ssize_t> imagelength
-    page.width = <ssize_t> imagewidth
+    page.length = <ssize_t>imagelength
+    page.width = <ssize_t>imagewidth
     if page.asrgb:
         page.planes = 1
         page.depth = 1
         page.samples = 4
     elif planarconfig == PLANARCONFIG_CONTIG:
         page.planes = 1
-        page.depth = <ssize_t> imagedepth
-        page.samples = <ssize_t> samplesperpixel
+        page.depth = <ssize_t>imagedepth
+        page.samples = <ssize_t>samplesperpixel
     else:
-        page.planes = <ssize_t> samplesperpixel
-        page.depth = <ssize_t> imagedepth
+        page.planes = <ssize_t>samplesperpixel
+        page.depth = <ssize_t>imagedepth
         page.samples = 1
 
     page.dtype[1] = 0
@@ -1968,7 +2140,7 @@ cdef int _tiff_decode_ifd(
     elif photometric == PHOTOMETRIC_LOGLUV:
         # return LogLuv as float32
         page.dtype[0] = b'f'
-        page.status = <int> SAMPLEFORMAT_IEEEFP
+        page.status = <int>SAMPLEFORMAT_IEEEFP
         bitspersample = 32
         ret = TIFFSetField(tif, TIFFTAG_SGILOGDATAFMT, SGILOGDATAFMT_FLOAT)
         if ret == 0:
@@ -1985,8 +2157,8 @@ cdef int _tiff_decode_ifd(
             and bitspersample != 32
             and bitspersample != 64
         ):
-            page.status = <int> sampleformat
-            page.itemsize = <ssize_t> bitspersample
+            page.status = <int>sampleformat
+            page.itemsize = <ssize_t>bitspersample
             return -1
     elif sampleformat == SAMPLEFORMAT_COMPLEXIEEEFP:
         page.dtype[0] = b'c'
@@ -1995,14 +2167,14 @@ cdef int _tiff_decode_ifd(
             and bitspersample != 64
             and bitspersample != 128
         ):
-            page.status = <int> sampleformat
-            page.itemsize = <ssize_t> bitspersample
+            page.status = <int>sampleformat
+            page.itemsize = <ssize_t>bitspersample
             return -1
     else:
         # sampleformat == SAMPLEFORMAT_VOID
         # sampleformat == SAMPLEFORMAT_COMPLEXINT
-        page.status = <int> sampleformat
-        page.itemsize = <ssize_t> bitspersample
+        page.status = <int>sampleformat
+        page.itemsize = <ssize_t>bitspersample
         return -1
 
     page.bitspersample = 0
@@ -2030,27 +2202,27 @@ cdef int _tiff_decode_ifd(
         elif bitspersample <= 32:
             page.itemsize = 4
         else:
-            page.status = <int> sampleformat
-            page.itemsize = <ssize_t> bitspersample
+            page.status = <int>sampleformat
+            page.itemsize = <ssize_t>bitspersample
             return -1
-        page.bitspersample = <ssize_t> bitspersample
+        page.bitspersample = <ssize_t>bitspersample
     # elif page.dtype[0] == b'f' and bitspersample == 24:
     #     page.itemsize = 4
     #     page.bitspersample = 24
     else:
-        page.status = <int> sampleformat
-        page.itemsize = <ssize_t> bitspersample
+        page.status = <int>sampleformat
+        page.itemsize = <ssize_t>bitspersample
         return -1
 
     return 1
 
 
 cdef int _tiff_decode_tiled(
-    TIFF* tif,
-    page_t* page,
-    uint8_t* dst,
-    numpy.npy_intp* strides,
-    uint8_t* tile,
+    TIFF *tif,
+    page_t *page,
+    uint8_t *dst,
+    numpy.npy_intp *strides,
+    uint8_t *tile,
     ssize_t size,
 ) noexcept nogil:
     """Decode tiled image. Return 1 on success."""
@@ -2076,18 +2248,18 @@ cdef int _tiff_decode_tiled(
     ret = TIFFGetFieldDefaulted(tif, TIFFTAG_TILEWIDTH, &value)
     if ret == 0:
         return 0
-    tilewidth = <ssize_t> value
+    tilewidth = <ssize_t>value
 
     ret = TIFFGetFieldDefaulted(tif, TIFFTAG_TILELENGTH, &value)
     if ret == 0:
         return 0
-    tilelength = <ssize_t> value
+    tilelength = <ssize_t>value
 
     ret = TIFFGetFieldDefaulted(tif, TIFFTAG_TILEDEPTH, &value)
     if ret == 0 or value == 0:
         tiledepth = 1
     else:
-        tiledepth = <ssize_t> value
+        tiledepth = <ssize_t>value
     samplesize = page.samples * page.itemsize
     sizeleft = page.planes * page.depth * page.length * page.width * samplesize
     tilesize = tiledepth * tilelength * tilewidth * samplesize
@@ -2103,9 +2275,9 @@ cdef int _tiff_decode_tiled(
         # raise TiffError(f'TIFFTileSize {size} != {tilesize}')
         return -1
 
-    for tileindex in range(<ssize_t> TIFFNumberOfTiles(tif)):
+    for tileindex in range(<ssize_t>TIFFNumberOfTiles(tif)):
         size = TIFFReadEncodedTile(
-            tif, <uint32_t> tileindex, <void*> tile, tilesize
+            tif, <uint32_t>tileindex, <void*>tile, tilesize
         )
         if size < 0:
             return 0
@@ -2126,17 +2298,17 @@ cdef int _tiff_decode_tiled(
                 i = tp * sp + (td + d) * sd + (tl + h) * sl + tw * sw
                 j = (d * tilelength + h) * tilewidth * samplesize
                 # TODO: check out of bounds writes?
-                memcpy(<void*> &dst[i], <const void*> &tile[j], size)
+                memcpy(<void*>&dst[i], <const void*>&tile[j], size)
     return 1
 
 
 cdef int _tiff_decode_tiled_packints(
-    TIFF* tif,
-    page_t* page,
-    uint8_t* dst,
-    numpy.npy_intp* strides,
-    uint8_t* tile_packed,
-    uint8_t* tile_unpacked,
+    TIFF *tif,
+    page_t *page,
+    uint8_t *dst,
+    numpy.npy_intp *strides,
+    uint8_t *tile_packed,
+    uint8_t *tile_unpacked,
     const ssize_t tile_packed_size,
 ) noexcept nogil:
     """Decode tiled non-standard bitspersample image."""
@@ -2163,18 +2335,18 @@ cdef int _tiff_decode_tiled_packints(
     ret = TIFFGetFieldDefaulted(tif, TIFFTAG_TILEWIDTH, &value)
     if ret == 0:
         return 0
-    tilewidth = <ssize_t> value
+    tilewidth = <ssize_t>value
 
     ret = TIFFGetFieldDefaulted(tif, TIFFTAG_TILELENGTH, &value)
     if ret == 0:
         return 0
-    tilelength = <ssize_t> value
+    tilelength = <ssize_t>value
 
     ret = TIFFGetFieldDefaulted(tif, TIFFTAG_TILEDEPTH, &value)
     if ret == 0 or value == 0:
         tiledepth = 1
     else:
-        tiledepth = <ssize_t> value
+        tiledepth = <ssize_t>value
 
     imagedepth = page.depth
     imagelength = page.length
@@ -2193,9 +2365,9 @@ cdef int _tiff_decode_tiled_packints(
     if tile_packed_size != row_packed_bytes * tiledepth * tilelength:
         return -1
 
-    for tileindex in range(<ssize_t> TIFFNumberOfTiles(tif)):
+    for tileindex in range(<ssize_t>TIFFNumberOfTiles(tif)):
         size = TIFFReadEncodedTile(
-            tif, <uint32_t> tileindex, <void*> tile_packed, tile_packed_size
+            tif, <uint32_t>tileindex, <void*>tile_packed, tile_packed_size
         )
         if size < 0:
             return 0
@@ -2214,24 +2386,24 @@ cdef int _tiff_decode_tiled_packints(
                     row_packed_bytes,
                     tile_unpacked,
                     tilewidth * page.samples,
-                    page.bitspersample
+                    page.bitspersample,
                 )
                 if ret < 0:
-                    return <int> ret
+                    return <int>ret
                 i = tp * sp + (td + d) * sd + (tl + h) * sl + tw * sw
                 memcpy(
-                    <void*> &dst[i],
-                    <const void*> tile_unpacked,
-                    copy_bytes
+                    <void*>&dst[i],
+                    <const void*>tile_unpacked,
+                    copy_bytes,
                 )
     return 1
 
 
 cdef int _tiff_decode_strips_packints(
-    TIFF* tif,
-    page_t* page,
-    uint8_t* dst,
-    uint8_t* strip_buf,
+    TIFF *tif,
+    page_t *page,
+    uint8_t *dst,
+    uint8_t *strip_buf,
     const ssize_t strip_buf_size,
     const ssize_t packedrowsize,
     const ssize_t items_per_row,
@@ -2255,7 +2427,7 @@ cdef int _tiff_decode_strips_packints(
         if rows_remaining <= 0:
             break
         size = TIFFReadEncodedStrip(
-            tif, <uint32_t> strip, <void*> strip_buf, strip_buf_size
+            tif, <uint32_t>strip, <void*>strip_buf, strip_buf_size
         )
         if size < 0:
             return 0
@@ -2268,10 +2440,10 @@ cdef int _tiff_decode_strips_packints(
                 packedrowsize,
                 dst,
                 items_per_row,
-                page.bitspersample
+                page.bitspersample,
             )
             if ret < 0:
-                return <int> ret
+                return <int>ret
             dst += items_per_row * page.itemsize
         rows_remaining -= actual_rows
     if rows_remaining > 0:
@@ -2280,15 +2452,15 @@ cdef int _tiff_decode_strips_packints(
 
 
 ctypedef struct dirlist_t:
-    tdir_t* data
+    tdir_t *data
     tdir_t size
     tdir_t index
 
 
-cdef dirlist_t* dirlist_new(tdir_t size) noexcept nogil:
+cdef dirlist_t *dirlist_new(tdir_t size) noexcept nogil:
     """Return new dirlist."""
     cdef:
-        dirlist_t* dirlist = <dirlist_t*> calloc(1, sizeof(dirlist_t))
+        dirlist_t *dirlist = <dirlist_t*>calloc(1, sizeof(dirlist_t))
 
     if dirlist == NULL:
         return NULL
@@ -2296,24 +2468,24 @@ cdef dirlist_t* dirlist_new(tdir_t size) noexcept nogil:
         size = 1
     dirlist.index = 0
     dirlist.size = size
-    dirlist.data = <tdir_t*> calloc(size, sizeof(tdir_t))
+    dirlist.data = <tdir_t*>calloc(size, sizeof(tdir_t))
     if dirlist.data == NULL:
         free(dirlist)
         return NULL
     return dirlist
 
 
-cdef void dirlist_del(dirlist_t* dirlist) noexcept nogil:
+cdef void dirlist_del(dirlist_t *dirlist) noexcept nogil:
     """Free memory."""
     if dirlist != NULL:
         free(dirlist.data)
         free(dirlist)
 
 
-cdef int dirlist_append(dirlist_t* dirlist, tdir_t ifd) noexcept nogil:
+cdef int dirlist_append(dirlist_t *dirlist, tdir_t ifd) noexcept nogil:
     """Append IFD to list."""
     cdef:
-        tdir_t* tmp = NULL
+        tdir_t *tmp = NULL
         ssize_t newsize = 0
 
     if dirlist == NULL:
@@ -2321,20 +2493,20 @@ cdef int dirlist_append(dirlist_t* dirlist, tdir_t ifd) noexcept nogil:
     if dirlist.index == TIFF_MAX_DIR_COUNT:
         return -1  # list full
     if dirlist.index == dirlist.size:
-        newsize = max(16, <ssize_t> dirlist.size * 2)
-        if newsize > <ssize_t> TIFF_MAX_DIR_COUNT:
+        newsize = max(16, <ssize_t>dirlist.size * 2)
+        if newsize > <ssize_t>TIFF_MAX_DIR_COUNT:
             newsize = TIFF_MAX_DIR_COUNT
-        tmp = <tdir_t*> realloc(dirlist.data, newsize * sizeof(tdir_t))
+        tmp = <tdir_t*>realloc(dirlist.data, newsize * sizeof(tdir_t))
         if tmp == NULL:
             return -2  # memory error
         dirlist.data = tmp
-        dirlist.size = <tdir_t> newsize
+        dirlist.size = <tdir_t>newsize
     dirlist.data[dirlist.index] = ifd
     dirlist.index += 1
     return 0
 
 
-cdef int dirlist_extend(dirlist_t* dirlist, values):
+cdef int dirlist_extend(dirlist_t *dirlist, values):
     """Append list of IFD to list."""
     cdef:
         tdir_t ifd
@@ -2352,7 +2524,7 @@ cdef const ssize_t MEMTIF_CHECK = 1234567890
 
 ctypedef struct memtif_t:
     ssize_t check
-    unsigned char* data
+    unsigned char *data
     toff_t size
     toff_t inc
     toff_t flen
@@ -2362,14 +2534,14 @@ ctypedef struct memtif_t:
     char[80] errmsg
 
 
-cdef memtif_t* memtif_open(
-    unsigned char* data,
+cdef memtif_t *memtif_open(
+    unsigned char *data,
     toff_t size,
     toff_t flen,
 ) noexcept nogil:
     """Return new memtif from existing buffer for reading."""
     cdef:
-        memtif_t* memtif = <memtif_t*> calloc(1, sizeof(memtif_t))
+        memtif_t *memtif = <memtif_t*>calloc(1, sizeof(memtif_t))
 
     if memtif == NULL or flen > size:
         return NULL
@@ -2388,17 +2560,17 @@ cdef memtif_t* memtif_open(
     return memtif
 
 
-cdef memtif_t* memtif_new(
+cdef memtif_t *memtif_new(
     toff_t size,
     toff_t inc,
 ) noexcept nogil:
     """Return new memtif with new buffer for writing."""
     cdef:
-        memtif_t* memtif = <memtif_t*> calloc(1, sizeof(memtif_t))
+        memtif_t *memtif = <memtif_t*>calloc(1, sizeof(memtif_t))
 
     if memtif == NULL:
         return NULL
-    memtif.data = <unsigned char*> malloc(<size_t> size)
+    memtif.data = <unsigned char*>malloc(<size_t>size)
     if memtif.data == NULL:
         free(memtif)
         return NULL
@@ -2414,7 +2586,7 @@ cdef memtif_t* memtif_new(
 
 
 cdef void memtif_del(
-    memtif_t* memtif,
+    memtif_t *memtif,
 ) noexcept nogil:
     """Delete memtif."""
     if memtif != NULL:
@@ -2425,41 +2597,41 @@ cdef void memtif_del(
 
 cdef tsize_t memtif_TIFFReadProc(
     thandle_t handle,
-    void* buf,
+    void *buf,
     tmsize_t size,
 ) noexcept nogil:
     """Callback function to read from memtif."""
     cdef:
-        memtif_t* memtif = <memtif_t*> handle
+        memtif_t *memtif = <memtif_t*>handle
 
     if memtif.flen < memtif.fpos + size:
-        size = <tmsize_t> (memtif.flen - memtif.fpos)
-    memcpy(buf, <const void*> &memtif.data[memtif.fpos], size)
+        size = <tmsize_t>(memtif.flen - memtif.fpos)
+    memcpy(buf, <const void*>&memtif.data[memtif.fpos], size)
     memtif.fpos += size
     return size
 
 
 cdef tmsize_t memtif_TIFFWriteProc(
     thandle_t handle,
-    void* buf,
+    void *buf,
     tmsize_t size,
 ) noexcept nogil:
     """Callback function to write to memtif."""
     cdef:
-        memtif_t* memtif = <memtif_t*> handle
-        unsigned char* tmp
+        memtif_t *memtif = <memtif_t*>handle
+        unsigned char *tmp
         toff_t newsize
 
     if memtif.size < memtif.fpos + size:
         if memtif.owner == 0:
             return -1
         newsize = memtif.fpos + memtif.inc + size
-        tmp = <unsigned char*> realloc(&memtif.data[0], <size_t> newsize)
+        tmp = <unsigned char*>realloc(&memtif.data[0], <size_t>newsize)
         if tmp == NULL:
             return -1
         memtif.data = tmp
         memtif.size = newsize
-    memcpy(<void*> &memtif.data[memtif.fpos], <const void*> buf, size)
+    memcpy(<void*>&memtif.data[memtif.fpos], <const void*>buf, size)
     memtif.fpos += size
     if memtif.fpos > memtif.flen:
         memtif.flen = memtif.fpos
@@ -2473,8 +2645,8 @@ cdef toff_t memtif_TIFFSeekProc(
 ) noexcept nogil:
     """Callback function to seek in memtif."""
     cdef:
-        memtif_t* memtif = <memtif_t*> handle
-        unsigned char* tmp
+        memtif_t *memtif = <memtif_t*>handle
+        unsigned char *tmp
         toff_t newsize
 
     if whence == SEEK_SET:
@@ -2482,7 +2654,7 @@ cdef toff_t memtif_TIFFSeekProc(
             if memtif.owner == 0:
                 return -1
             newsize = memtif.size + memtif.inc + off
-            tmp = <unsigned char*> realloc(&memtif.data[0], <size_t> newsize)
+            tmp = <unsigned char*>realloc(&memtif.data[0], <size_t>newsize)
             if tmp == NULL:
                 return -1
             memtif.data = tmp
@@ -2494,7 +2666,7 @@ cdef toff_t memtif_TIFFSeekProc(
             if memtif.owner == 0:
                 return -1
             newsize = memtif.fpos + memtif.inc + off
-            tmp = <unsigned char*> realloc(&memtif.data[0], <size_t> newsize)
+            tmp = <unsigned char*>realloc(&memtif.data[0], <size_t>newsize)
             if tmp == NULL:
                 return -1
             memtif.data = tmp
@@ -2506,7 +2678,7 @@ cdef toff_t memtif_TIFFSeekProc(
             if memtif.owner == 0:
                 return -1
             newsize = memtif.flen + memtif.inc + off
-            tmp = <unsigned char*> realloc(&memtif.data[0], <size_t> newsize)
+            tmp = <unsigned char*>realloc(&memtif.data[0], <size_t>newsize)
             if tmp == NULL:
                 return -1
             memtif.data = tmp
@@ -2516,9 +2688,9 @@ cdef toff_t memtif_TIFFSeekProc(
     if memtif.fpos > memtif.flen:
         # zero gap bytes to ensure deterministic output
         memset(
-            <void*> &memtif.data[memtif.flen],
+            <void*>&memtif.data[memtif.flen],
             0,
-            <size_t> (memtif.fpos - memtif.flen)
+            <size_t>(memtif.fpos - memtif.flen),
         )
         memtif.flen = memtif.fpos
 
@@ -2530,30 +2702,30 @@ cdef int memtif_TIFFCloseProc(
 ) noexcept nogil:
     """Callback function to close memtif."""
     cdef:
-        memtif_t* memtif = <memtif_t*> handle
+        memtif_t *memtif = <memtif_t*>handle
 
     memtif.fpos = 0
     return 0
 
 
 cdef toff_t memtif_TIFFSizeProc(
-    thandle_t handle
+    thandle_t handle,
 ) noexcept nogil:
     """Callback function to return size of memtif."""
     cdef:
-        memtif_t* memtif = <memtif_t*> handle
+        memtif_t *memtif = <memtif_t*>handle
 
     return memtif.flen
 
 
 cdef int memtif_TIFFMapFileProc(
     thandle_t handle,
-    void** base,
-    toff_t* size,
+    void **base,
+    toff_t *size,
 ) noexcept nogil:
     """Callback function to map memtif."""
     cdef:
-        memtif_t* memtif = <memtif_t*> handle
+        memtif_t *memtif = <memtif_t*>handle
 
     base[0] = memtif.data
     size[0] = memtif.flen
@@ -2562,7 +2734,7 @@ cdef int memtif_TIFFMapFileProc(
 
 cdef void memtif_TIFFUnmapFileProc(
     thandle_t handle,
-    void* base,
+    void *base,
     toff_t size,
 ) noexcept nogil:
     """Callback function to unmap memtif."""
@@ -2570,20 +2742,20 @@ cdef void memtif_TIFFUnmapFileProc(
 
 
 cdef int tif_error_handler(
-    TIFF* tif,
-    void* user_data,
-    const char* module,
-    const char* fmt,
+    TIFF *tif,
+    void *user_data,
+    const char *module,
+    const char *fmt,
     va_list args,
 ) noexcept nogil:
     """Callback function to write libtiff error message to memtif."""
     cdef:
-        memtif_t* memtif
+        memtif_t *memtif
         int i
 
     if user_data == NULL or tif == NULL:
         return 0  # call global error handler
-    memtif = <memtif_t*> user_data
+    memtif = <memtif_t*>user_data
     if memtif.check != MEMTIF_CHECK:
         return 0  # call global error handler
     i = vsnprintf(&memtif.errmsg[0], 80, fmt, args)
@@ -2592,22 +2764,22 @@ cdef int tif_error_handler(
 
 
 cdef int tif_warning_handler(
-    TIFF* tif,
-    void* user_data,
-    const char* module,
-    const char* fmt,
+    TIFF *tif,
+    void *user_data,
+    const char *module,
+    const char *fmt,
     va_list args,
 ) noexcept with gil:
     """Callback function to output libtiff warning message to logging."""
     cdef:
         char[80] msg
-        memtif_t* memtif
+        memtif_t *memtif
         int i
 
     # TODO: is this freethreading compatible?
     if user_data == NULL or tif == NULL:
         return 0  # call global warning handler
-    memtif = <memtif_t*> user_data
+    memtif = <memtif_t*>user_data
     if memtif.check != MEMTIF_CHECK:
         return 0  # call global warning handler
     if memtif.warn == 0:
@@ -2623,4 +2795,5 @@ cdef int tif_warning_handler(
 
 
 # work around TIFF name conflict
+_TIFF.__name__ = _TIFF.__qualname__ = 'TIFF'
 globals().update({'TIFF': _TIFF})
