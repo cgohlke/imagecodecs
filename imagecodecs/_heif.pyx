@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2022-2026, Christoph Gohlke
+# Copyright (c) 2022-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,12 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""HEIF (High Efficiency Image File Format) codec for the imagecodecs package.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
 
-Libheif does not currently support image sequences/tracks, or bursts.
-This implementation reads and writes sequences of top level images only.
-
-"""
+"""HEIF codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -48,7 +47,21 @@ from libheif cimport *
 
 
 class HEIF:
-    """HEIF codec constants."""
+    """HEIF array-bytes codec for lossy and lossless images in HEIF containers.
+
+    HEIF (High Efficiency Image File Format) files contain images coded
+    with HEVC, AV1, JPEG, JPEG 2000, or other codecs, depending on the
+    plugins available to libheif.
+    Only sequences of top-level images are supported, not image sequence
+    tracks or bursts.
+
+    Implemented using the `libheif`_ library.
+
+    Specified in ISO/IEC 23008-12.
+
+    See also :py:class:`AVIF`.
+
+    """
 
     available = True
 
@@ -78,15 +91,15 @@ class HEIF:
 
 
 class HeifError(RuntimeError):
-    """HEIF codec exceptions."""
+    """HEIF codec exception."""
 
-    def __init__(self, func, const char* message):
+    def __init__(self, func, const char *message):
         msg = f'{func} returned {message.decode()!r}'
         super().__init__(msg)
 
 
 def heif_version():
-    """Return libheif library version string."""
+    """Return libheif library version."""
     return 'libheif ' + heif_get_version().decode()
 
 
@@ -97,7 +110,7 @@ def heif_check(const uint8_t[::1] data not None, /):
 
     if data.shape[0] < 12:
         return False
-    result = heif_check_filetype(<const uint8_t*> data._data, 12)
+    result = heif_check_filetype(<const uint8_t*>data._data, 12)
     if result == heif_filetype_no:
         return False
     if result == heif_filetype_yes_unsupported:
@@ -124,11 +137,44 @@ def heif_encode(
 ):
     """Return HEIF encoded image.
 
-    Uint16 data are encoded with bitspersample=10 by default. Values must
-    fit in bitspersample (8, 10, or 12). Larger values are not checked.
+    Parameters:
+        data:
+            Image array to encode.
+        level:
+            Quality from 0 to 100.
+            Values above 100 or ``None`` select lossless encoding.
+        bitspersample:
+            Bits per sample of encoded image, 8, 10, or 12.
+            By default, uint16 data are encoded with 10 bits.
+            Sample values must fit in ``bitspersample`` bits.
+        photometric:
+            Photometric interpretation of data.
+        hasalpha:
+            Data contains an alpha channel.
+            Distinguishes gray+alpha images from gray frames when
+            ``photometric`` is :py:attr:`~HEIF.COLORSPACE.MONOCHROME`.
+        compression:
+            Compression format of HEIF image.
+        iccprofile:
+            ICC profile to embed in image.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses half the number of CPUs.
+        out:
+            Optional output buffer.
 
-    Set hasalpha to distinguish gray+alpha images from gray frames when
-    photometric is MONOCHROME.
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Shape, strides, dtype, or ``bitspersample`` are invalid.
+        HeifError:
+            The libheif library reports an error.
+
+    Notes:
+        Values must fit in ``bitspersample``. Larger values are not checked.
 
     """
     cdef:
@@ -140,12 +186,12 @@ def heif_encode(
         ssize_t dstsize
         ssize_t srcindex
         ssize_t depth, rowsize
-        output_t* compressed = NULL
-        heif_context* context = NULL
-        heif_encoder* encoder = NULL
-        heif_image* image = NULL
-        heif_encoding_options* options = NULL
-        heif_color_profile_nclx* nclx = NULL
+        output_t *compressed = NULL
+        heif_context *context = NULL
+        heif_encoder *encoder = NULL
+        heif_image *image = NULL
+        heif_encoding_options *options = NULL
+        heif_color_profile_nclx *nclx = NULL
         heif_compression_format compression_format
         heif_colorspace colorspace
         heif_chroma chroma
@@ -153,17 +199,17 @@ def heif_encode(
         heif_error err
         int lossless = 1 if (level is None or level > 100) else 0
         int quality = _default_value(level, 90, 0, 100)
-        int nthreads = <int> _default_threads(numthreads)
+        int nthreads = <int>_default_threads(numthreads)
         int stride, ystride, astride
         ssize_t _imageindex, _row, col
         bint monochrome, withalpha
-        uint8_t* srcptr = NULL
-        uint8_t* dstptr = NULL
-        uint8_t* yptr = NULL
-        uint8_t* aptr = NULL
-        uint16_t* src2ptr = NULL
-        uint16_t* y2ptr = NULL
-        uint16_t* a2ptr = NULL
+        uint8_t *srcptr = NULL
+        uint8_t *dstptr = NULL
+        uint8_t *yptr = NULL
+        uint8_t *aptr = NULL
+        uint16_t *src2ptr = NULL
+        uint16_t *y2ptr = NULL
+        uint16_t *a2ptr = NULL
         imagelayout_t layout
 
     if photometric is not None:
@@ -206,7 +252,7 @@ def heif_encode(
     ):
         raise ValueError('invalid data shape, strides, or dtype')
 
-    compression_format = <heif_compression_format> <int> _enum_value(
+    compression_format = <heif_compression_format><int>_enum_value(
         compression, HEIF.COMPRESSION, HEIF.COMPRESSION.HEVC
     )
 
@@ -226,33 +272,33 @@ def heif_encode(
 
     if iccprofile is not None:
         iccbuf = iccprofile
-        iccsize = <size_t> iccbuf.shape[0]
+        iccsize = <size_t>iccbuf.shape[0]
 
     out, dstsize, outgiven, outtype = _parse_output(out)
 
     if out is not None:
         dst = out
         dstsize = dst.shape[0]
-        compressed = output_new(<uint8_t*> dst._data, dstsize)
+        compressed = output_new(<uint8_t*>dst._data, dstsize)
     elif dstsize > 0:
         out = _create_output(outtype, dstsize)
         dst = out
         dstsize = dst.shape[0]
-        compressed = output_new(<uint8_t*> dst._data, dstsize)
+        compressed = output_new(<uint8_t*>dst._data, dstsize)
     else:
         compressed = output_new(
             NULL,
             max(
-                <size_t> 32768,
+                <size_t>32768,
                 _align_size_t(
-                    <size_t> src.nbytes // (4 if lossless != 0 else 16)
-                )
-            )
+                    <size_t>src.nbytes // (4 if lossless != 0 else 16)
+                ),
+            ),
         )
     if compressed == NULL:
         raise MemoryError('output_new failed')
 
-    srcptr = <uint8_t*> src.data
+    srcptr = <uint8_t*>src.data
 
     try:
         with nogil:
@@ -340,18 +386,18 @@ def heif_encode(
             for _imageindex in range(layout.frames):
 
                 err = heif_image_create(
-                    <int> layout.width,
-                    <int> layout.height,
+                    <int>layout.width,
+                    <int>layout.height,
                     colorspace,
                     chroma,
-                    &image
+                    &image,
                 )
                 if err.code != 0:
                     raise HeifError('heif_image_create', err.message)
 
                 if iccsize > 0:
                     err = heif_image_set_raw_color_profile(
-                        image, 'prof', <const void*> &iccbuf[0], iccsize
+                        image, 'prof', <const void*>&iccbuf[0], iccsize
                     )
                     if err.code != 0:
                         raise HeifError(
@@ -362,9 +408,9 @@ def heif_encode(
                     err = heif_image_add_plane(
                         image,
                         heif_channel_Y,
-                        <int> layout.width,
-                        <int> layout.height,
-                        <int> depth
+                        <int>layout.width,
+                        <int>layout.height,
+                        <int>depth,
                     )
                     if err.code != 0:
                         raise HeifError('heif_image_add_plane', err.message)
@@ -379,9 +425,9 @@ def heif_encode(
                         err = heif_image_add_plane(
                             image,
                             heif_channel_Alpha,
-                            <int> layout.width,
-                            <int> layout.height,
-                            <int> depth
+                            <int>layout.width,
+                            <int>layout.height,
+                            <int>depth,
                         )
                         if err.code != 0:
                             raise HeifError(
@@ -407,10 +453,10 @@ def heif_encode(
                                 yptr += ystride
                                 aptr += astride
                         else:
-                            src2ptr = <uint16_t*> srcptr
+                            src2ptr = <uint16_t*>srcptr
                             for _row in range(layout.height):
-                                y2ptr = <uint16_t*> yptr
-                                a2ptr = <uint16_t*> aptr
+                                y2ptr = <uint16_t*>yptr
+                                a2ptr = <uint16_t*>aptr
                                 for col in range(layout.width):
                                     y2ptr[col] = src2ptr[srcindex]
                                     srcindex += 1
@@ -425,11 +471,7 @@ def heif_encode(
                                 'heif_image_get_plane', b'stride too small'
                             )
                         for _row in range(layout.height):
-                            memcpy(
-                                <void*> yptr,
-                                <const void*> srcptr,
-                                rowsize
-                            )
+                            memcpy(<void*>yptr, <const void*>srcptr, rowsize)
                             yptr += ystride
                             srcptr += rowsize
 
@@ -441,9 +483,9 @@ def heif_encode(
                     err = heif_image_add_plane(
                         image,
                         heif_channel_interleaved,
-                        <int> layout.width,
-                        <int> layout.height,
-                        <int> depth
+                        <int>layout.width,
+                        <int>layout.height,
+                        <int>depth,
                     )
                     if err.code != 0:
                         raise HeifError('heif_image_add_plane', err.message)
@@ -451,7 +493,7 @@ def heif_encode(
                     dstptr = heif_image_get_plane(
                         image,
                         heif_channel_interleaved,
-                        &stride
+                        &stride,
                     )
                     if dstptr == NULL:
                         raise HeifError('heif_image_get_plane', b'NULL')
@@ -461,9 +503,7 @@ def heif_encode(
                             'heif_image_get_plane', b'stride too small'
                         )
                     for _row in range(layout.height):
-                        memcpy(
-                            <void*> dstptr, <const void*> srcptr, rowsize
-                        )
+                        memcpy(<void*>dstptr, <const void*>srcptr, rowsize)
                         dstptr += stride
                         srcptr += rowsize
 
@@ -471,9 +511,7 @@ def heif_encode(
                     context, image, encoder, options, NULL  # &handle
                 )
                 if err.code != 0:
-                    raise HeifError(
-                        'heif_context_encode_image', err.message
-                    )
+                    raise HeifError('heif_context_encode_image', err.message)
 
                 heif_image_release(image)
                 image = NULL
@@ -485,14 +523,14 @@ def heif_encode(
             err = heif_context_write(
                 context,
                 &writer,
-                <void*> compressed
+                <void*>compressed,
             )
             if err.code != 0:
                 raise HeifError('heif_context_write', err.message)
 
         if compressed.owner:
             out = _create_output(
-                outtype, compressed.used, <const char*> compressed.data
+                outtype, compressed.used, <const char*>compressed.data
             )
         else:
             out = _return_output(
@@ -528,13 +566,39 @@ def heif_decode(
 ):
     """Return decoded HEIF image.
 
-    By default, the first top level image is returned. If index is None, all
-    top level images are returned as one array if possible or a ValueError
-    is raised.
+    Parameters:
+        data:
+            HEIF encoded image to decode.
+        index:
+            Index of top level image to decode.
+            If ``None``, all top level images are returned as one array if
+            possible.
+        photometric:
+            Photometric interpretation of returned data.
+            Monochrome images are returned as luma and optional alpha
+            channels if set to :py:attr:`~HEIF.COLORSPACE.MONOCHROME`.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses half the number of CPUs.
+        out:
+            Optional output array.
 
-    Monochrome images are returned as RGB(A) unless
-    photometric==heif_colorspace_monochrome, in which case the luma
-    and optional alpha channels are returned.
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Images cannot be combined into one array when ``index`` is None,
+            or ``out`` is invalid.
+        IndexError:
+            ``index`` is out of range.
+        HeifError:
+            The libheif library reports an error.
+
+    Notes:
+        Monochrome images are returned as RGB(A) unless ``photometric``
+        is :py:attr:`~HEIF.COLORSPACE.MONOCHROME`.
 
     """
     cdef:
@@ -545,18 +609,18 @@ def heif_decode(
         ssize_t height, width, samples, imagecount, framecount
         ssize_t rowsize, _row, _col
         int stride, astride, itemsize, bps
-        int nthreads = <int> _default_threads(numthreads)
-        uint8_t* srcptr = NULL
-        uint8_t* aptr = NULL
-        uint8_t* dstptr = NULL
-        uint16_t* src2ptr = NULL
-        uint16_t* a2ptr = NULL
-        uint16_t* dst2ptr = NULL
-        heif_context* context = NULL
-        heif_decoding_options* options = NULL
-        heif_image_handle* handle = NULL
-        heif_image* image = NULL
-        heif_item_id* imageids = NULL
+        int nthreads = <int>_default_threads(numthreads)
+        uint8_t *srcptr = NULL
+        uint8_t *aptr = NULL
+        uint8_t *dstptr = NULL
+        uint16_t *src2ptr = NULL
+        uint16_t *a2ptr = NULL
+        uint16_t *dst2ptr = NULL
+        heif_context *context = NULL
+        heif_decoding_options *options = NULL
+        heif_image_handle *handle = NULL
+        heif_image *image = NULL
+        heif_item_id *imageids = NULL
         heif_colorspace colorspace = heif_colorspace_RGB
         heif_chroma chroma = heif_chroma_undefined
         heif_chroma chroma_sequence = heif_chroma_undefined
@@ -583,9 +647,9 @@ def heif_decode(
 
             err = heif_context_read_from_memory_without_copy(
                 context,
-                <const void*> src._data,
-                <size_t> srcsize,
-                <const heif_reading_options*> NULL
+                <const void*>src._data,
+                <size_t>srcsize,
+                <const heif_reading_options*>NULL,
             )
             if err.code != 0:
                 raise HeifError(
@@ -602,7 +666,7 @@ def heif_decode(
             if imagecount <= 0:
                 raise HeifError(
                     'heif_context_get_number_of_top_level_images',
-                    b'%i' % imagecount
+                    b'%i' % imagecount,
                 )
             framecount = imagecount
 
@@ -621,14 +685,14 @@ def heif_decode(
                         'heif_context_get_primary_image_handle', err.message
                     )
             else:
-                imageids = <heif_item_id*> calloc(
+                imageids = <heif_item_id*>calloc(
                     imagecount, sizeof(heif_item_id)
                 )
                 if imageids == NULL:
                     raise MemoryError('failed to allocate imageids')
 
                 heif_context_get_list_of_top_level_image_IDs(
-                    context, imageids, <int> imagecount
+                    context, imageids, <int>imagecount
                 )
 
                 err = heif_context_get_image_handle(
@@ -649,7 +713,7 @@ def heif_decode(
                 if bps <= 0:
                     raise HeifError(
                         'heif_image_handle_get_luma_bits_per_pixel',
-                        b'%i' % bps
+                        b'%i' % bps,
                     )
 
                 # TODO: detect monochrome images from handle
@@ -662,7 +726,7 @@ def heif_decode(
                         raise HeifError(
                             'heif_image_handle_get_preferred_decoding_'
                             'colorspace',
-                            err.message
+                            err.message,
                         )
                     if colorspace == heif_colorspace_monochrome:
                         chroma = heif_chroma_planar
@@ -692,8 +756,8 @@ def heif_decode(
 
                 if dstptr == NULL:
                     # first image
-                    width = <ssize_t> heif_image_handle_get_width(handle)
-                    height = <ssize_t> heif_image_handle_get_height(handle)
+                    width = <ssize_t>heif_image_handle_get_width(handle)
+                    height = <ssize_t>heif_image_handle_get_height(handle)
                     itemsize = 2 if bps > 8 else 1
                     rowsize = width * samples * itemsize
                     chroma_sequence = chroma
@@ -706,13 +770,13 @@ def heif_decode(
                                     int(imagecount),
                                     int(height),
                                     int(width),
-                                    int(samples)
+                                    int(samples),
                                 )
                             else:
                                 shape = (
                                     int(imagecount),
                                     int(height),
-                                    int(width)
+                                    int(width),
                                 )
                         elif samples > 1:
                             shape = (int(height), int(width), int(samples))
@@ -726,16 +790,16 @@ def heif_decode(
                                 'dtype': numpy.dtype(dtype),
                                 'frames': int(framecount),
                                 'bitspersample': int(bps),
-                                **_heif_info(context, handle)
+                                **_heif_info(context, handle),
                             }
 
                         out = _create_array(out, shape, dtype)
                         dst = out
-                        dstptr = <uint8_t*> dst.data
+                        dstptr = <uint8_t*>dst.data
 
                 elif (
-                    width != <ssize_t> heif_image_handle_get_width(handle)
-                    or height != <ssize_t> heif_image_handle_get_height(handle)
+                    width != <ssize_t>heif_image_handle_get_width(handle)
+                    or height != <ssize_t>heif_image_handle_get_height(handle)
                     or chroma_sequence != chroma
                     or itemsize != (2 if bps > 8 else 1)
                 ):
@@ -747,28 +811,25 @@ def heif_decode(
                 if err.code != 0:
                     raise HeifError('heif_decode_image', err.message)
 
-                if (
-                    width != <ssize_t> heif_image_get_primary_width(image)
-                    or height != <ssize_t> heif_image_get_primary_height(image)
-                ):
+                if width != <ssize_t>heif_image_get_primary_width(
+                    image
+                ) or height != <ssize_t>heif_image_get_primary_height(image):
                     raise ValueError('decoded image shape mismatch')
 
-                srcptr = <uint8_t*> heif_image_get_plane_readonly(
+                srcptr = <uint8_t*>heif_image_get_plane_readonly(
                     image,
                     heif_channel_Y if monochrome else heif_channel_interleaved,
-                    &stride
+                    &stride,
                 )
                 if srcptr == NULL:
-                    raise HeifError(
-                        'heif_image_get_plane_readonly', b'NULL'
-                    )
+                    raise HeifError('heif_image_get_plane_readonly', b'NULL')
                 if stride < width * itemsize * (1 if monochrome else samples):
                     raise HeifError(
                         'heif_image_get_plane_readonly', b'stride too small'
                     )
 
                 if monochrome and samples == 2:
-                    aptr = <uint8_t*> heif_image_get_plane_readonly(
+                    aptr = <uint8_t*>heif_image_get_plane_readonly(
                         image, heif_channel_Alpha, &astride
                     )
                     if aptr == NULL:
@@ -778,7 +839,7 @@ def heif_decode(
                     if astride < width * itemsize:
                         raise HeifError(
                             'heif_image_get_plane_readonly',
-                            b'stride too small'
+                            b'stride too small',
                         )
                     if itemsize == 1:
                         for _row in range(height):
@@ -790,9 +851,9 @@ def heif_decode(
                             dstptr += rowsize
                     else:
                         for _row in range(height):
-                            src2ptr = <uint16_t*> srcptr
-                            a2ptr = <uint16_t*> aptr
-                            dst2ptr = <uint16_t*> dstptr
+                            src2ptr = <uint16_t*>srcptr
+                            a2ptr = <uint16_t*>aptr
+                            dst2ptr = <uint16_t*>dstptr
                             for _col in range(width):
                                 dst2ptr[2 * _col] = src2ptr[_col]
                                 dst2ptr[2 * _col + 1] = a2ptr[_col]
@@ -803,11 +864,7 @@ def heif_decode(
                 else:
                     # interleaved RGB(A) or monochrome without alpha
                     for _row in range(height):
-                        memcpy(
-                            <void*> dstptr,
-                            <const void*> srcptr,
-                            rowsize
-                        )
+                        memcpy(<void*>dstptr, <const void*>srcptr, rowsize)
                         srcptr += stride
                         dstptr += rowsize
 
@@ -850,19 +907,37 @@ def heif_info(
     *,
     photometric=None,
 ):
-    """Return information about HEIF image."""
+    """Return information about HEIF image.
+
+    Parameters:
+        data:
+            HEIF encoded image.
+        index:
+            Index of top level image to describe.
+            If ``None``, all top level images are described as one array
+            if possible.
+        photometric:
+            Photometric interpretation of described data.
+            Monochrome images are described as luma and optional alpha
+            channels if set to :py:attr:`~HEIF.COLORSPACE.MONOCHROME`.
+
+    Returns:
+        Image properties, including ``shape``, ``dtype``, ``frames``,
+        and ``bitspersample``.
+
+    """
     return heif_decode(
         data,
         index=index,
         photometric=photometric,
         numthreads=1,
-        _info=True
+        _info=True,
     )
 
 
 cdef dict _heif_info(
-    heif_context* context,
-    const heif_image_handle* handle,
+    heif_context *context,
+    const heif_image_handle *handle,
 ):
     """Return heif_info dict from image handle."""
     cdef:
@@ -897,7 +972,7 @@ cdef dict _heif_info(
             iccprofile = bytearray(iccsize)
             iccbuf = iccprofile
             err = heif_image_handle_get_raw_color_profile(
-                handle, <void*> &iccbuf[0]
+                handle, <void*>&iccbuf[0]
             )
             if err.code != 0:
                 raise HeifError(
@@ -918,14 +993,14 @@ cdef dict _heif_info(
 
 
 cdef heif_error heif_write_callback(
-    heif_context* ctx,
-    const void* data,
+    heif_context *ctx,
+    const void *data,
     size_t size,
-    void* userdata
+    void *userdata,
 ) noexcept nogil:
     """heif_writer callback function."""
     cdef:
-        output_t* output = <output_t*> userdata
+        output_t *output = <output_t*>userdata
         heif_error err
 
     if output_write(output, data, size) == 0:
@@ -939,17 +1014,17 @@ cdef heif_error heif_write_callback(
 
 
 ctypedef struct output_t:
-    uint8_t* data
+    uint8_t *data
     size_t size
     size_t pos
     size_t used
     int owner
 
 
-cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
+cdef output_t *output_new(uint8_t *data, size_t size) noexcept nogil:
     """Return new output."""
     cdef:
-        output_t* output = <output_t*> calloc(1, sizeof(output_t))
+        output_t *output = <output_t*>calloc(1, sizeof(output_t))
 
     if output == NULL:
         return NULL
@@ -958,7 +1033,7 @@ cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
     output.pos = 0
     if data == NULL:
         output.owner = 1
-        output.data = <uint8_t*> malloc(size)
+        output.data = <uint8_t*>malloc(size)
     else:
         output.owner = 0
         output.data = data
@@ -968,7 +1043,7 @@ cdef output_t* output_new(uint8_t* data, size_t size) noexcept nogil:
     return output
 
 
-cdef void output_del(output_t* output) noexcept nogil:
+cdef void output_del(output_t *output) noexcept nogil:
     """Free output."""
     if output != NULL:
         if output.owner != 0:
@@ -977,9 +1052,9 @@ cdef void output_del(output_t* output) noexcept nogil:
 
 
 cdef int output_write(
-    output_t* output,
-    const void* data,
-    size_t size
+    output_t *output,
+    const void *data,
+    size_t size,
 ) noexcept nogil:
     """Write data to output."""
     cdef:
@@ -989,18 +1064,16 @@ cdef int output_write(
         return 0
     if output.pos + size > output.size:
         newsize = output.pos + size
-        if output_resize(
-            output, _align_size_t(newsize + newsize // 4)
-        ) == 0:
+        if output_resize(output, _align_size_t(newsize + newsize // 4)) == 0:
             return 0
-    memcpy(<void*> (output.data + output.pos), data, size)
+    memcpy(<void*>(output.data + output.pos), data, size)
     output.pos += size
     if output.pos > output.used:
         output.used = output.pos
     return 1
 
 
-cdef int output_seek(output_t* output, size_t pos) noexcept nogil:
+cdef int output_seek(output_t *output, size_t pos) noexcept nogil:
     """Seek output to position."""
     if output == NULL or pos > output.size:
         return 0
@@ -1010,10 +1083,10 @@ cdef int output_seek(output_t* output, size_t pos) noexcept nogil:
     return 1
 
 
-cdef int output_resize(output_t* output, size_t newsize) noexcept nogil:
+cdef int output_resize(output_t *output, size_t newsize) noexcept nogil:
     """Resize output."""
     cdef:
-        uint8_t* tmp
+        uint8_t *tmp
 
     if output == NULL or newsize == 0 or output.owner == 0:
         return 0
@@ -1021,7 +1094,7 @@ cdef int output_resize(output_t* output, size_t newsize) noexcept nogil:
     if newsize == output.size:
         return 1
 
-    tmp = <uint8_t*> realloc(<void*> output.data, newsize)
+    tmp = <uint8_t*>realloc(<void*>output.data, newsize)
     if tmp == NULL:
         return 0
     output.data = tmp
