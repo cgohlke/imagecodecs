@@ -7,7 +7,9 @@ from libc.stdint cimport uint8_t, uint64_t
 
 
 cdef const uint8_t[::1] _readable_input(
-    data, out=*, ssize_t* itemsize=*
+    data,
+    out=*,
+    ssize_t *itemsize=*,
 )
 
 cdef const uint8_t[::1] _writable_input(data)
@@ -15,15 +17,32 @@ cdef const uint8_t[::1] _writable_input(data)
 cdef const uint8_t[::1] _inplace_input(data)
 
 cdef tuple _parse_output(
-    out, ssize_t outsize=*, bint outgiven=*, outtype=*
+    out,
+    ssize_t outsize=*,
+    bint outgiven=*,
+    outtype=*,
 )
 
-cdef _create_output(out, ssize_t size, const char* string=*)
+cdef _create_output(
+    out,
+    ssize_t size,
+    const char *string=*,
+)
 
-cdef _return_output(out, ssize_t size, ssize_t used, bint outgiven)
+cdef _return_output(
+    out,
+    ssize_t size,
+    ssize_t used,
+    bint outgiven,
+)
 
 cdef numpy.ndarray _array_input(
-    data, out=*, dtype=*, bint contig=*, bint empty=*, bint native=*
+    data,
+    out=*,
+    dtype=*,
+    bint contig=*,
+    bint empty=*,
+    bint native=*,
 )
 
 cdef numpy.ndarray _create_array(
@@ -36,20 +55,38 @@ cdef numpy.ndarray _create_array(
     bint writable=*,
 )
 
-cdef tuple _squeeze_shape(tuple shape, ssize_t ndim)
+cdef tuple _squeeze_shape(
+    tuple shape,
+    ssize_t ndim,
+)
 
-cdef _default_value(value, default, smallest, largest)
+cdef _default_value(
+    value,
+    default,
+    smallest,
+    largest,
+)
 
-cdef _enum_value(value, enum_class, default=*)
+cdef _enum_value(
+    value,
+    enum_class,
+    default=*,
+)
 
-cdef _enum_or_int(value, enum_class)
+cdef _enum_or_int(
+    value,
+    enum_class,
+)
 
-cdef uint8_t _default_threads(numthreads)
+cdef uint8_t _default_threads(
+    numthreads,
+)
 
 
 # imagelayout_t
 
 ctypedef uint64_t imagecaps_t
+
 
 ctypedef struct imagelayout_t:
     ssize_t frames  # number of frames (product of batch dims)
@@ -66,14 +103,19 @@ ctypedef struct imagelayout_t:
     uint8_t extraindex  # 0-based sample index of first extra, 0 if none
     uint8_t extratype  # IC_EXTRA_* value
 
-cdef int _photo_samples(int photometric) noexcept nogil
 
-cdef imagecaps_t _photo_cap(int photometric) noexcept nogil
+cdef int _photo_samples(
+    int photometric,
+) noexcept nogil
+
+cdef imagecaps_t _photo_cap(
+    int photometric,
+) noexcept nogil
 
 cdef int _image_layout(
     imagecaps_t caps,
     int ndim,
-    const numpy.npy_intp* shape,
+    const numpy.npy_intp *shape,
     numpy.dtype dtype,
     object photometric,
     object bitspersample,
@@ -81,7 +123,7 @@ cdef int _image_layout(
     object frames,
     object volumetric,
     object extrasample,
-    imagelayout_t* layout,
+    imagelayout_t *layout,
 ) except -1
 
 
