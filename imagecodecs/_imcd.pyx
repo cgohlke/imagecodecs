@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2018-2026, Christoph Gohlke
+# Copyright (c) 2018-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,10 +35,15 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""Codecs for the imagecodecs package using the imcd.c library.
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""Codecs for the imagecodecs package.
 
 - BFLOAT16 (Brain floating point)
 - BITORDER
+- BYTESHUFFLE
 - DELTA
 - DICOMRLE
 - EER (Electron-Event Representation)
@@ -71,7 +76,7 @@ class IMCD:
 
 
 class ImcdError(RuntimeError):
-    """IMCD codec exceptions."""
+    """IMCD codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -95,17 +100,17 @@ class ImcdError(RuntimeError):
 
 
 def imcd_version():
-    """Return imcd library version string."""
+    """Return imcd library version."""
     return f'imcd {IMCD_VERSION.decode()}'
 
 
 def cython_version():
-    """Return Cython version string."""
+    """Return Cython version used to build extensions."""
     return f'cython {cython.__version__}'
 
 
 def numpy_abi_version():
-    """Return Numpy ABI version string."""
+    """Return NumPy ABI version."""
     return f'numpy_abi 0x{NPY_VERSION:X}.{NPY_FEATURE_VERSION}'
 
 
@@ -116,7 +121,25 @@ def imcd_check(const uint8_t[::1] data not None, /):
 
 # Delta #######################################################################
 
-DELTA = IMCD
+
+class DELTA:
+    """DELTA lossless array-array filter that differences adjacent elements.
+
+    Floating-point values are differenced as unsigned integers of the same
+    size rather than numerically, as in TIFF Predictor 2.
+    Byte buffers are differenced bytewise.
+
+    Implemented using the `imcd.c`_ library.
+
+    Specified in TIFF 6.0.
+
+    See also :py:class:`FLOATPRED` and :py:class:`XOR`.
+
+    """
+
+    available = True
+
+
 DeltaError = ImcdError
 delta_version = imcd_version
 delta_check = imcd_check
@@ -145,22 +168,23 @@ def delta_encode(
             Array axis along which to difference.
             Defaults to last axis.
         dist:
-            Differencing distance. Only 1 is supported.
+            Differencing distance.
+            Only 1 is supported.
         out:
             Optional output array or buffer.
-            May be `data` for in-place operation.
+            May be ``data`` for in-place operation.
 
     Returns:
-        Differenced array of same shape and dtype as `data`,
-        or bytes for bytes-like `data`.
+        Differenced array of same shape and dtype as ``data``,
+        or bytes for bytes-like ``data``.
 
     Raises:
         ValueError:
-            If data dtype, axis, or output are invalid.
+            ``data`` dtype, ``axis``, or ``out`` are invalid.
         NotImplementedError:
-            If `dist` is not 1.
+            ``dist`` is not 1.
         DeltaError:
-            If encoding fails.
+            Encoding failed.
 
     """
     return _delta(data, axis, dist, out, 0)
@@ -177,7 +201,7 @@ def delta_decode(
     """Return decoded DELTA data.
 
     Preserve byteorder.
-    Same as numpy.cumsum for integers.
+    Same as ``numpy.cumsum`` for integers.
     Integer arrays are summed element-wise with wraparound.
     Floating-point arrays are summed as unsigned integers of the same
     size (TIFF predictor 2 compatible).
@@ -191,22 +215,23 @@ def delta_decode(
             Array axis along which to sum.
             Defaults to last axis.
         dist:
-            Differencing distance. Only 1 is supported.
+            Differencing distance.
+            Only 1 is supported.
         out:
             Optional output array or buffer.
-            May be `data` for in-place operation.
+            May be ``data`` for in-place operation.
 
     Returns:
-        Decoded array of same shape and dtype as `data`,
-        or bytes for bytes-like `data`.
+        Decoded array of same shape and dtype as ``data``,
+        or bytes for bytes-like ``data``.
 
     Raises:
         ValueError:
-            If data dtype, axis, or output are invalid.
+            ``data`` dtype, ``axis``, or ``out`` are invalid.
         NotImplementedError:
-            If `dist` is not 1.
+            ``dist`` is not 1.
         DeltaError:
-            If decoding fails.
+            Decoding failed.
 
     """
     return _delta(data, axis, dist, out, 1)
@@ -228,8 +253,8 @@ cdef _delta(
         ssize_t dststride
         ssize_t itemsize
         ssize_t ret = 0
-        void* srcptr = NULL
-        void* dstptr = NULL
+        void *srcptr = NULL
+        void *dstptr = NULL
         numpy.flatiter srciter
         numpy.flatiter dstiter
         bint isnative = True
@@ -279,14 +304,14 @@ cdef _delta(
                 srcptr = numpy.PyArray_ITER_DATA(srciter)
                 dstptr = numpy.PyArray_ITER_DATA(dstiter)
                 ret = imcd_delta(
-                    <void*> srcptr,
+                    <void*>srcptr,
                     srcsize,
                     srcstride,
-                    <void*> dstptr,
+                    <void*>dstptr,
                     dstsize,
                     dststride,
                     itemsize,
-                    decode
+                    decode,
                 )
                 if ret < 0:
                     break
@@ -320,14 +345,14 @@ cdef _delta(
 
     with nogil:
         ret = imcd_delta(
-            <void*> src._data,
+            <void*>src._data,
             srcsize,
             srcstride,
-            <void*> dst._data,
+            <void*>dst._data,
             dstsize,
             dststride,
             itemsize,
-            decode
+            decode,
         )
     if ret < 0:
         raise DeltaError('imcd_delta', ret)
@@ -338,7 +363,23 @@ cdef _delta(
 
 # XOR Delta ###################################################################
 
-XOR = IMCD
+
+class XOR:
+    """XOR lossless array-array filter that combines each element with its
+    predecessor by bitwise exclusive or.
+
+    Floating-point values are combined as unsigned integers of the same size.
+    Byte buffers are encoded bytewise.
+
+    Implemented using the `imcd.c`_ library.
+
+    See also :py:class:`DELTA`.
+
+    """
+
+    available = True
+
+
 XorError = ImcdError
 xor_version = imcd_version
 xor_check = imcd_check
@@ -353,7 +394,7 @@ def xor_encode(
 ):
     """Return XOR encoded data.
 
-    Each element is XORed with its preceding element along `axis`.
+    Each element is XORed with its preceding element along ``axis``.
     Byte buffers are encoded byte-wise.
 
     Parameters:
@@ -364,17 +405,17 @@ def xor_encode(
             Defaults to last axis.
         out:
             Optional output array or buffer.
-            May be `data` for in-place operation.
+            May be ``data`` for in-place operation.
 
     Returns:
-        Encoded array of same shape and dtype as `data`,
-        or bytes for bytes-like `data`.
+        Encoded array of same shape and dtype as ``data``,
+        or bytes for bytes-like ``data``.
 
     Raises:
         ValueError:
-            If data dtype, axis, or output are invalid.
+            ``data`` dtype, ``axis``, or ``out`` are invalid.
         XorError:
-            If encoding fails.
+            Encoding failed.
 
     """
     return _xor(data, axis, out, 0)
@@ -391,24 +432,23 @@ def xor_decode(
 
     Parameters:
         data:
-            XOR encoded integer or floating-point array,
-            or bytes-like object.
+            XOR encoded integer or floating-point array, or bytes-like object.
         axis:
             Array axis along which to decode.
             Defaults to last axis.
         out:
             Optional output array or buffer.
-            May be `data` for in-place operation.
+            May be ``data`` for in-place operation.
 
     Returns:
-        Decoded array of same shape and dtype as `data`,
-        or bytes for bytes-like `data`.
+        Decoded array of same shape and dtype as ``data``,
+        or bytes for bytes-like ``data``.
 
     Raises:
         ValueError:
-            If data dtype, axis, or output are invalid.
+            ``data`` dtype, ``axis``, or ``out`` are invalid.
         XorError:
-            If decoding fails.
+            Decoding failed.
 
     """
     return _xor(data, axis, out, 1)
@@ -429,8 +469,8 @@ cdef _xor(
         ssize_t dststride
         ssize_t itemsize
         ssize_t ret = 0
-        void* srcptr = NULL
-        void* dstptr = NULL
+        void *srcptr = NULL
+        void *dstptr = NULL
         numpy.flatiter srciter
         numpy.flatiter dstiter
 
@@ -469,14 +509,14 @@ cdef _xor(
                 srcptr = numpy.PyArray_ITER_DATA(srciter)
                 dstptr = numpy.PyArray_ITER_DATA(dstiter)
                 ret = imcd_xor(
-                    <void*> srcptr,
+                    <void*>srcptr,
                     srcsize,
                     srcstride,
-                    <void*> dstptr,
+                    <void*>dstptr,
                     dstsize,
                     dststride,
                     itemsize,
-                    decode
+                    decode,
                 )
                 if ret < 0:
                     break
@@ -504,14 +544,14 @@ cdef _xor(
 
     with nogil:
         ret = imcd_xor(
-            <void*> src._data,
+            <void*>src._data,
             srcsize,
             srcstride,
-            <void*> dst._data,
+            <void*>dst._data,
             dstsize,
             dststride,
             itemsize,
-            decode
+            decode,
         )
     if ret < 0:
         raise XorError('imcd_xor', ret)
@@ -524,7 +564,25 @@ cdef _xor(
 
 # Separately pack bytes of values
 
-BYTESHUFFLE = IMCD
+
+class BYTESHUFFLE:
+    """BYTESHUFFLE lossless array-bytes filter that groups the bytes of array
+    elements by significance.
+
+    The shuffled bytes can be differenced and ordered from most to least
+    significant, which implements the TIFF floating-point predictor.
+    The output is a byte sequence viewed as an array, not numbers.
+
+    Implemented using the `imcd.c`_ library.
+
+    See also :py:class:`FLOATPRED`, :py:class:`BITSHUFFLE`,
+    and :py:class:`BLOSC`.
+
+    """
+
+    available = True
+
+
 ByteshuffleError = ImcdError
 byteshuffle_version = imcd_version
 byteshuffle_check = imcd_check
@@ -543,15 +601,15 @@ def byteshuffle_encode(
     """Return byte-shuffled data.
 
     The output array should not be treated as numbers but as an encoded byte
-    sequence viewed as a numpy array with shape and dtype of the input data.
+    sequence viewed as a NumPy array with shape and dtype of the input data.
 
     Parameters:
         data:
-            Numpy array with itemsize 2, 3, 4, or 8.
+            NumPy array with itemsize 2, 3, 4, or 8.
         axis:
             Array axis along which to shuffle.
-            Must be the last or second to last axis. If second to last,
-            the last axis contains interleaved samples.
+            Must be the last or second to last axis.
+            If second to last, the last axis contains interleaved samples.
             Defaults to last axis.
         dist:
             Differencing distance in number of samples: 1, 2, or 4.
@@ -559,20 +617,21 @@ def byteshuffle_encode(
             Difference shuffled bytes.
         reorder:
             Order bytes from most to least significant according to
-            dtype byteorder. Else, keep order of bytes in memory.
+            dtype byteorder.
+            Else, keep order of bytes in memory.
         out:
             Optional output array.
 
     Returns:
-        Byte-shuffled data as array of same shape and dtype as `data`.
+        Byte-shuffled data as array of same shape and dtype as ``data``.
 
     Raises:
         ValueError:
-            If data, axis, or output are invalid.
+            ``data``, ``axis``, or ``out`` are invalid.
         NotImplementedError:
-            If `dist` is not supported.
+            ``dist`` is not supported.
         ByteshuffleError:
-            If encoding fails.
+            Encoding failed.
 
     """
     return _byteshuffle(data, axis, dist, delta, reorder, 0, out)
@@ -591,17 +650,17 @@ def byteshuffle_decode(
     """Return un-byte-shuffled data.
 
     The input array is not really an array of numbers but an encoded byte
-    sequence viewed as a numpy array of requested output shape and dtype.
+    sequence viewed as a NumPy array of requested output shape and dtype.
 
     Parameters:
         data:
-            Byte-shuffled data viewed as numpy array of output shape and
+            Byte-shuffled data viewed as NumPy array of output shape and
             dtype with itemsize 2, 3, 4, or 8.
-            Must be contiguous on dimensions >= `axis`.
+            Must be contiguous on dimensions >= ``axis``.
         axis:
             Array axis along which to unshuffle.
-            Must be the last or second to last axis. If second to last,
-            the last axis contains interleaved samples.
+            Must be the last or second to last axis.
+            If second to last, the last axis contains interleaved samples.
             Defaults to last axis.
         dist:
             Differencing distance in number of samples: 1, 2, or 4.
@@ -609,21 +668,22 @@ def byteshuffle_decode(
             Undo differencing of shuffled bytes.
         reorder:
             Bytes are ordered from most to least significant according to
-            dtype byteorder. Else, keep order of bytes in memory.
+            dtype byteorder.
+            Else, keep order of bytes in memory.
         out:
             Optional output array.
-            Must be contiguous on dimensions >= `axis`.
+            Must be contiguous on dimensions >= ``axis``.
 
     Returns:
-        Unshuffled array of same shape and dtype as `data`.
+        Unshuffled array of same shape and dtype as ``data``.
 
     Raises:
         ValueError:
-            If data, axis, or output are invalid.
+            ``data``, ``axis``, or ``out`` are invalid.
         NotImplementedError:
-            If `dist` is not supported.
+            ``dist`` is not supported.
         ByteshuffleError:
-            If decoding fails.
+            Decoding failed.
 
     """
     return _byteshuffle(data, axis, dist, delta, reorder, 1, out)
@@ -639,8 +699,8 @@ cdef _byteshuffle(
     out,
 ):
     cdef:
-        void* srcptr = NULL
-        void* dstptr = NULL
+        void *srcptr = NULL
+        void *dstptr = NULL
         numpy.flatiter srciter
         numpy.flatiter dstiter
         ssize_t srcsize
@@ -653,7 +713,7 @@ cdef _byteshuffle(
         char byteorder
 
     if not isinstance(data, numpy.ndarray):
-        raise ValueError('not a numpy array')
+        raise ValueError('not a NumPy array')
 
     # this needs to pass silently in tifffile
     # if data is out:
@@ -675,7 +735,7 @@ cdef _byteshuffle(
     if ndim - axis > 2:
         raise ValueError(f'invalid {axis=}')
 
-    samples = data.shape[axis+1] if ndim - axis == 2 else 1
+    samples = data.shape[axis + 1] if ndim - axis == 2 else 1
 
     if dist != 1 and dist != 2 and dist != 4:
         raise NotImplementedError(f'{dist=} not implemented')
@@ -690,7 +750,7 @@ cdef _byteshuffle(
     elif src.dtype.byteorder == '=':
         byteorder = IMCD_BOC
     else:
-        byteorder = <char> ord(src.dtype.byteorder)
+        byteorder = <char>ord(src.dtype.byteorder)
 
     srciter = numpy.PyArray_IterAllButAxis(src, &axis)
     dstiter = numpy.PyArray_IterAllButAxis(dst, &axis)
@@ -709,10 +769,10 @@ cdef _byteshuffle(
             srcptr = numpy.PyArray_ITER_DATA(srciter)
             dstptr = numpy.PyArray_ITER_DATA(dstiter)
             ret = imcd_byteshuffle(
-                <void*> srcptr,
+                <void*>srcptr,
                 srcsize,
                 srcstride,
-                <void*> dstptr,
+                <void*>dstptr,
                 dstsize,
                 dststride,
                 itemsize,
@@ -735,7 +795,27 @@ cdef _byteshuffle(
 
 # TIFF Technical Note 3. April 8, 2005.
 
-FLOATPRED = IMCD
+
+class FLOATPRED:
+    """FLOATPRED lossless array-bytes filter implementing the TIFF
+    floating-point predictor.
+
+    The bytes of each row are ordered from most to least significant, grouped
+    by significance, and differenced, as in TIFF Predictor 3.
+    The output is a byte sequence viewed as an array, not floating-point
+    numbers.
+
+    Implemented using the `imcd.c`_ library.
+
+    Specified in Adobe Photoshop TIFF Technical Note 3.
+
+    See also :py:class:`DELTA` and :py:class:`BYTESHUFFLE`.
+
+    """
+
+    available = True
+
+
 FloatpredError = ImcdError
 floatpred_version = imcd_version
 floatpred_check = imcd_check
@@ -751,17 +831,17 @@ def floatpred_encode(
 ):
     """Return floating-point predicted array.
 
-    The output array should not be treated as floating-point numbers but as an
-    encoded byte sequence viewed as a numpy array with shape and dtype of the
-    input data.
+    The output array should not be treated as floating-point numbers but as
+    an encoded byte sequence viewed as a NumPy array with shape and dtype of
+    the input data.
 
     Parameters:
         data:
             Floating-point array with itemsize 2, 3, 4, or 8.
         axis:
             Array axis along which to predict.
-            Must be the last or second to last axis. If second to last,
-            the last axis contains interleaved samples.
+            Must be the last or second to last axis.
+            If second to last, the last axis contains interleaved samples.
             Defaults to last axis.
         dist:
             Differencing distance in number of samples: 1, 2, or 4.
@@ -769,15 +849,15 @@ def floatpred_encode(
             Optional output array.
 
     Returns:
-        Encoded data as array of same shape and dtype as `data`.
+        Encoded data as array of same shape and dtype as ``data``.
 
     Raises:
         ValueError:
-            If data, axis, or output are invalid.
+            ``data``, ``axis``, or ``out`` are invalid.
         NotImplementedError:
-            If `dist` is not supported.
+            ``dist`` is not supported.
         FloatpredError:
-            If encoding fails.
+            Encoding failed.
 
     """
     return _byteshuffle(data, axis, dist, True, True, False, out)
@@ -794,35 +874,35 @@ def floatpred_decode(
     """Return un-predicted floating-point array.
 
     The input array is not really an array of floating-point numbers but an
-    encoded byte sequence viewed as a numpy array of requested output shape
+    encoded byte sequence viewed as a NumPy array of requested output shape
     and dtype.
 
     Parameters:
         data:
-            Encoded data viewed as numpy array of output shape and dtype
+            Encoded data viewed as NumPy array of output shape and dtype
             with itemsize 2, 3, 4, or 8.
-            Must be contiguous on dimensions >= `axis`.
+            Must be contiguous on dimensions >= ``axis``.
         axis:
             Array axis along which to unpredict.
-            Must be the last or second to last axis. If second to last,
-            the last axis contains interleaved samples.
+            Must be the last or second to last axis.
+            If second to last, the last axis contains interleaved samples.
             Defaults to last axis.
         dist:
             Differencing distance in number of samples: 1, 2, or 4.
         out:
             Optional output array.
-            Must be contiguous on dimensions >= `axis`.
+            Must be contiguous on dimensions >= ``axis``.
 
     Returns:
-        Decoded floating-point array of same shape and dtype as `data`.
+        Decoded floating-point array of same shape and dtype as ``data``.
 
     Raises:
         ValueError:
-            If data, axis, or output are invalid.
+            ``data``, ``axis``, or ``out`` are invalid.
         NotImplementedError:
-            If `dist` is not supported.
+            ``dist`` is not supported.
         FloatpredError:
-            If decoding fails.
+            Decoding failed.
 
     """
     return _byteshuffle(data, axis, dist, True, True, True, out)
@@ -830,7 +910,23 @@ def floatpred_decode(
 
 # BitOrder Reversal ###########################################################
 
-BITORDER = IMCD
+
+class BITORDER:
+    """BITORDER array-array filter that reverses the order of bits within each
+    byte.
+
+    The transformation is its own inverse. It converts between MSB-first and
+    LSB-first bit packing, as specified by the TIFF FillOrder tag.
+
+    Implemented using the `imcd.c`_ library.
+
+    See also :py:class:`PACKINTS`.
+
+    """
+
+    available = True
+
+
 BitorderError = ImcdError
 bitorder_version = imcd_version
 bitorder_check = imcd_check
@@ -846,30 +942,30 @@ def bitorder_encode(
 
     Parameters:
         data:
-            Numpy array or bytes-like object.
+            Data to reverse bit-order of.
         out:
             Optional output array or buffer.
-            May be `data` for in-place operation on writable arrays
+            May be ``data`` for in-place operation on writable arrays
             or buffers.
 
     Returns:
-        Array of same shape and dtype as `data`, or bytes for bytes-like
-        `data`, with reversed bit-order in each byte.
-        Returns `data` if operating in-place.
+        Array of same shape and dtype as ``data``,
+        or bytes for bytes-like ``data``, with reversed bit-order in each byte.
+        Returns ``data`` if operating in-place.
 
     Raises:
         ValueError:
-            If data is not writable for in-place operation,
-            or output is invalid.
+            ``data`` is not writable for in-place operation,
+            or ``out`` is invalid.
         BitorderError:
-            If encoding fails.
+            Encoding failed.
 
     """
     cdef:
         const uint8_t[::1] src
         const uint8_t[::1] dst  # must be const to write to bytes
-        uint8_t* srcptr = NULL
-        uint8_t* dstptr = NULL
+        uint8_t *srcptr = NULL
+        uint8_t *dstptr = NULL
         ssize_t srcsize = 0
         ssize_t dstsize = 0
         ssize_t srcstride = 1
@@ -884,22 +980,25 @@ def bitorder_encode(
         itemsize = data.dtype.itemsize
         if data is out:
             # in-place
+            if data.dtype.hasobject:
+                msg = f'invalid dtype={data.dtype!r}'
+                raise ValueError(msg)
             if not numpy.PyArray_ISWRITEABLE(data):
                 raise ValueError('data is not writable')
 
             if numpy.PyArray_ISCONTIGUOUS(data):
-                srcptr = <uint8_t*> numpy.PyArray_DATA(data)
+                srcptr = <uint8_t*>numpy.PyArray_DATA(data)
                 srcsize = data.size * itemsize
                 srcstride = itemsize
                 with nogil:
                     ret = imcd_bitorder(
-                        <uint8_t*> srcptr,
+                        <uint8_t*>srcptr,
                         srcsize,
                         srcstride,
                         itemsize,
-                        <uint8_t*> dstptr,
+                        <uint8_t*>dstptr,
                         dstsize,
-                        dststride
+                        dststride,
                     )
                     if ret < 0:
                         raise BitorderError('imcd_bitorder', ret)
@@ -910,15 +1009,15 @@ def bitorder_encode(
             srcstride = data.strides[axis]
             with nogil:
                 while numpy.PyArray_ITER_NOTDONE(srciter):
-                    srcptr = <uint8_t*> numpy.PyArray_ITER_DATA(srciter)
+                    srcptr = <uint8_t*>numpy.PyArray_ITER_DATA(srciter)
                     ret = imcd_bitorder(
-                        <uint8_t*> srcptr,
+                        <uint8_t*>srcptr,
                         srcsize,
                         srcstride,
                         itemsize,
-                        <uint8_t*> dstptr,
+                        <uint8_t*>dstptr,
                         dstsize,
-                        dststride
+                        dststride,
                     )
                     if ret < 0:
                         raise BitorderError('imcd_bitorder', ret)
@@ -939,16 +1038,16 @@ def bitorder_encode(
         dststride = out.strides[axis]
         with nogil:
             while numpy.PyArray_ITER_NOTDONE(srciter):
-                srcptr = <uint8_t*> numpy.PyArray_ITER_DATA(srciter)
-                dstptr = <uint8_t*> numpy.PyArray_ITER_DATA(dstiter)
+                srcptr = <uint8_t*>numpy.PyArray_ITER_DATA(srciter)
+                dstptr = <uint8_t*>numpy.PyArray_ITER_DATA(dstiter)
                 ret = imcd_bitorder(
-                    <uint8_t*> srcptr,
+                    <uint8_t*>srcptr,
                     srcsize,
                     srcstride,
                     itemsize,
-                    <uint8_t*> dstptr,
+                    <uint8_t*>dstptr,
                     dstsize,
-                    dststride
+                    dststride,
                 )
                 if ret < 0:
                     raise BitorderError('imcd_bitorder', ret)
@@ -964,13 +1063,13 @@ def bitorder_encode(
         srcsize = src.shape[0]
         with nogil:
             ret = imcd_bitorder(
-                <uint8_t*> src._data,
+                <uint8_t*>src._data,
                 srcsize,
                 1,
                 1,
-                <uint8_t*> src._data,
+                <uint8_t*>src._data,
                 srcsize,
-                1
+                1,
             )
         if ret < 0:
             raise BitorderError('imcd_bitorder', ret)
@@ -989,13 +1088,13 @@ def bitorder_encode(
 
     with nogil:
         ret = imcd_bitorder(
-            <uint8_t*> src._data,
+            <uint8_t*>src._data,
             srcsize,
             1,
             1,
-            <uint8_t*> dst._data,
+            <uint8_t*>dst._data,
             dstsize,
-            1
+            1,
         )
     if ret < 0:
         raise BitorderError('imcd_bitorder', ret)
@@ -1009,7 +1108,25 @@ bitorder_decode = bitorder_encode
 
 # PackBits ####################################################################
 
-PACKBITS = IMCD
+
+class PACKBITS:
+    """PACKBITS lossless bytes-bytes compressor using byte-oriented run-length
+    encoding.
+
+    PackBits encodes runs of repeated bytes and literal sequences, as stored
+    in TIFF Compression 32773.
+
+    Implemented using the `imcd.c`_ library.
+
+    Specified in TIFF 6.0.
+
+    See also :py:class:`DICOMRLE` and :py:class:`LZW`.
+
+    """
+
+    available = True
+
+
 PackbitsError = ImcdError
 packbits_version = imcd_version
 packbits_check = imcd_check
@@ -1026,30 +1143,31 @@ def packbits_encode(
 
     Parameters:
         data:
-            Numpy array or bytes-like object.
+            Data to encode.
         axis:
             Array axis along which to separately encode runs.
-            Trailing dimensions are merged. Defaults to last axis.
+            Trailing dimensions are merged.
+            Defaults to last axis.
         out:
             Optional output buffer.
 
     Returns:
-        PACKBITS encoded data as bytes or in `out`.
+        Encoded data, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If `out` is `data`, `axis` is invalid, or data array is not
-            contiguous along `axis`.
+            Attempt to transform in-place, ``axis`` is invalid,
+            or data array is not contiguous along ``axis``.
         PackbitsError:
-            If encoding fails.
+            Encoding failed.
 
     """
     cdef:
         numpy.flatiter srciter
         const uint8_t[::1] src
         const uint8_t[::1] dst  # must be const to write to bytes
-        const uint8_t* srcptr
-        const uint8_t* dstptr
+        const uint8_t *srcptr
+        const uint8_t *dstptr
         ssize_t srcsize
         ssize_t dstsize
         ssize_t ret = 0
@@ -1088,7 +1206,8 @@ def packbits_encode(
                 srcsize = data.shape[axis_] * data.itemsize
                 if srcsize > 0:
                     dstsize = (
-                        data.nbytes // srcsize
+                        data.nbytes
+                        // srcsize
                         * imcd_packbits_encode_size(srcsize)
                     )
                 else:
@@ -1103,15 +1222,15 @@ def packbits_encode(
     if isarray and data.ndim > 1:
         srciter = numpy.PyArray_IterAllButAxis(data, &axis_)
         srcsize = data.shape[axis_] * data.itemsize
-        dstptr = <const uint8_t*> dst._data
+        dstptr = <const uint8_t*>dst._data
         with nogil:
             while numpy.PyArray_ITER_NOTDONE(srciter):
-                srcptr = <uint8_t*> numpy.PyArray_ITER_DATA(srciter)
+                srcptr = <uint8_t*>numpy.PyArray_ITER_DATA(srciter)
                 ret = imcd_packbits_encode(
                     srcptr,
                     srcsize,
-                    <uint8_t*> dstptr,
-                    dstsize
+                    <uint8_t*>dstptr,
+                    dstsize,
                 )
                 if ret == 0 and srcsize > 0:
                     ret = IMCD_OUTPUT_TOO_SMALL
@@ -1121,17 +1240,17 @@ def packbits_encode(
                 dstsize -= ret
                 numpy.PyArray_ITER_NEXT(srciter)
         if ret >= 0:
-            ret = dstptr - <const uint8_t*> dst._data
+            ret = dstptr - <const uint8_t*>dst._data
     else:
         if isarray:
             src = _readable_input(data)
         srcsize = src.shape[0]
         with nogil:
             ret = imcd_packbits_encode(
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
-                <uint8_t*> dst._data,
-                dstsize
+                <uint8_t*>dst._data,
+                dstsize,
             )
             if ret == 0 and srcsize > 0:
                 ret = IMCD_OUTPUT_TOO_SMALL
@@ -1158,13 +1277,13 @@ def packbits_decode(
             Optional output buffer.
 
     Returns:
-        Decoded data as bytes or in `out`.
+        Decoded data, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If `out` is `data`.
+            Attempt to transform in-place.
         PackbitsError:
-            If decoding fails.
+            Decoding failed.
 
     """
     cdef:
@@ -1183,7 +1302,7 @@ def packbits_decode(
         if dstsize < 0:
             with nogil:
                 dstsize = imcd_packbits_decode_size(
-                    <const uint8_t*> src._data, srcsize
+                    <const uint8_t*>src._data, srcsize
                 )
             if dstsize < 0:
                 raise PackbitsError('imcd_packbits_decode_size', dstsize)
@@ -1194,11 +1313,11 @@ def packbits_decode(
 
     with nogil:
         ret = imcd_packbits_decode(
-            <const uint8_t*> src._data,
+            <const uint8_t*>src._data,
             srcsize,
-            <uint8_t*> dst._data,
+            <uint8_t*>dst._data,
             dstsize,
-            1
+            1,
         )
     if ret < 0:
         raise PackbitsError('imcd_packbits_decode', ret)
@@ -1208,13 +1327,22 @@ def packbits_decode(
 
 
 def packbits_info(const uint8_t[::1] data not None, /):
-    """Return information about PACKBITS encoded data."""
+    """Return information about PACKBITS encoded data.
+
+    Parameters:
+        data:
+            PACKBITS encoded data.
+
+    Returns:
+        Decoded ``size``.
+
+    """
     cdef:
         ssize_t dstsize
 
     with nogil:
         dstsize = imcd_packbits_decode_size(
-            <const uint8_t*> data._data, data.shape[0]
+            <const uint8_t*>data._data, data.shape[0]
         )
     if dstsize < 0:
         raise PackbitsError('imcd_packbits_decode_size', dstsize)
@@ -1226,9 +1354,30 @@ def packbits_info(const uint8_t[::1] data not None, /):
 
 # https://dicom.nema.org/medical/Dicom/current/output/chtml/part05/sect_8.2.2.html
 
-DICOMRLE = IMCD
+
+class DICOMRLE:
+    """DICOMRLE decode-only array-bytes codec for lossless DICOM images.
+
+    DICOMRLE (DICOM run-length encoding) includes a 64-byte header that
+    stores the offsets of up to 15 segments.
+    Each segment  holds one byte of each sample, most significant byte first,
+    compressed with a PackBits run-length scheme.
+    Decoded samples are interleaved.
+
+    Implemented using the `imcd.c`_ library.
+
+    Specified in DICOM PS3.5 Annex G.
+
+    See also :py:class:`PACKBITS`.
+
+    """
+
+    available = True
+
+
 DicomrleError = ImcdError
 dicomrle_version = imcd_version
+
 
 ctypedef struct dicomrle_header:
     uint32_t segments
@@ -1243,13 +1392,13 @@ def dicomrle_check(const uint8_t[::1] data not None, /):
 
     if data.shape[0] < 64:
         return False
-    memcpy(<void*> &header, <const void*> data._data, 64)
+    memcpy(<void*>&header, <const void*>data._data, 64)
     if header.segments == 0 or header.segments > 15 or header.offset[0] != 64:
         return False
-    for segment in range(<ssize_t> header.segments):
+    for segment in range(<ssize_t>header.segments):
         if (
             header.offset[segment] == 0
-            or <ssize_t> header.offset[segment] >= data.shape[0]
+            or <ssize_t>header.offset[segment] >= data.shape[0]
         ):
             return False
     return True
@@ -1297,14 +1446,14 @@ def dicomrle_decode(
             Optional output buffer.
 
     Returns:
-        Decoded data as bytes or in `out`.
-        Samples are interleaved and in byte order of `dtype`.
+        Decoded data, or ``out`` if provided.
+        Samples are interleaved and in byte order of ``dtype``.
 
     Raises:
         ValueError:
-            If `out` is `data`, or header or segments are invalid.
+            Attempt to transform in-place, or header or segments are invalid.
         DicomrleError:
-            If decoding fails.
+            Decoding failed.
 
     """
     cdef:
@@ -1321,11 +1470,11 @@ def dicomrle_decode(
     if srcsize < 64:
         raise ValueError(f'invalid DICOM RLE size {srcsize} < 64')
 
-    memcpy(<void*> &header, <const void*> src._data, 64)
+    memcpy(<void*>&header, <const void*>src._data, 64)
     if header.segments == 0 or header.segments > 15 or header.offset[0] != 64:
         raise ValueError(f'invalid DICOM RLE {header.segments=}')
-    for segment in range(<ssize_t> header.segments):
-        if <ssize_t> header.offset[segment] >= srcsize or (
+    for segment in range(<ssize_t>header.segments):
+        if <ssize_t>header.offset[segment] >= srcsize or (
             segment > 0
             and header.offset[segment] <= header.offset[segment - 1]
         ):
@@ -1343,13 +1492,13 @@ def dicomrle_decode(
             with nogil:
                 dstsize = 0
                 segment = 0
-                while segment < <ssize_t> header.segments:
-                    if <ssize_t> header.segments == segment + 1:
-                        size = srcsize - <ssize_t> header.offset[segment]
+                while segment < <ssize_t>header.segments:
+                    if <ssize_t>header.segments == segment + 1:
+                        size = srcsize - <ssize_t>header.offset[segment]
                     else:
                         size = (
-                            <ssize_t> header.offset[segment + 1]
-                            - <ssize_t> header.offset[segment]
+                            <ssize_t>header.offset[segment + 1]
+                            - <ssize_t>header.offset[segment]
                         )
                     if size <= 0:
                         raise ValueError(f'invalid {size=} of {segment=}')
@@ -1377,22 +1526,22 @@ def dicomrle_decode(
         decoded_size = 0
         offset = 0
         segment = 0
-        while segment < <ssize_t> header.segments:
-            if <ssize_t> header.segments == segment + 1:
-                size = srcsize - <ssize_t> header.offset[segment]
+        while segment < <ssize_t>header.segments:
+            if <ssize_t>header.segments == segment + 1:
+                size = srcsize - <ssize_t>header.offset[segment]
             else:
                 size = (
-                    <ssize_t> header.offset[segment + 1]
-                    - <ssize_t> header.offset[segment]
+                    <ssize_t>header.offset[segment + 1]
+                    - <ssize_t>header.offset[segment]
                 )
             if size <= 0:
                 raise ValueError(f'invalid {segment=} {size=}')
             ret = imcd_packbits_decode(
                 &src[header.offset[segment]],
                 size,
-                <uint8_t*> &dst[offset],
+                <uint8_t*>&dst[offset],
                 max(0, dstsize - offset),
-                itemsize
+                itemsize,
             )
             if ret < 0:
                 raise DicomrleError('imcd_packbits_decode', ret)
@@ -1404,21 +1553,55 @@ def dicomrle_decode(
 
         if byteswap:
             imcd_swapbytes(
-                <void*> dst._data, decoded_size // itemsize, itemsize
+                <void*>dst._data, decoded_size // itemsize, itemsize
             )
 
     del dst
     return _return_output(out, dstsize, decoded_size, outgiven)
 
 
-def dicomrle_info(data, /, dtype):
-    """Return information about DICOMRLE encoded data."""
+def dicomrle_info(
+    data,
+    /,
+    dtype,
+):
+    """Return information about DICOMRLE encoded data.
+
+    Parameters:
+        data:
+            DICOM RLE encoded data, including 64-byte header.
+        dtype:
+            Data type of decoded samples.
+            The number of RLE segments must be a multiple of its itemsize.
+
+    Returns:
+        Decoded ``size``, ``dtype``, and number of ``samples``.
+
+    """
     return dicomrle_decode(data, dtype, _info=True)
 
 
 # Packed Integers #############################################################
 
-PACKINTS = IMCD
+
+class PACKINTS:
+    """PACKINTS lossless array-bytes codec that packs integers of 1 to 32 or 64
+    bits into byte streams.
+
+    The default layout is the MSB-first bitstream of TIFF, with optional
+    padding of runs to byte boundaries.
+    The GenICam LSB-first layout, such as Mono12p, and the GigE Vision
+    paired-pixel layout, such as Mono12Packed, are also supported.
+
+    Implemented using the `imcd.c`_ library.
+
+    See also :py:class:`BITORDER`.
+
+    """
+
+    available = True
+
+
 PackintsError = ImcdError
 packints_version = imcd_version
 packints_check = imcd_check
@@ -1435,44 +1618,49 @@ def packints_encode(
 ):
     """Return packed integers.
 
-    Pack groups of integers from numpy array into byte sequence.
-
-    The bitorder parameter selects the packing scheme:
-    None: TIFF MSB-first continuous bitstream (default, bps 1-32 and 64).
-    '<': GenICam LSB-first continuous bitstream (bps 9-14, e.g. MONO12p).
-    '>': GigE Vision MSB-first paired-pixel (bps 10 or 12, e.g. MONO12 packed).
+    Pack groups of integers from NumPy array into byte sequence.
 
     Parameters:
         data:
             Integer array to pack.
-            Itemsize must fit `bitspersample`.
-            Must be little-endian uint16 if `bitorder` is specified.
+            Itemsize must fit ``bitspersample``.
+            Must be little-endian uint16 if ``bitorder`` is specified.
         bitspersample:
             Number of bits per integer.
         bitorder:
-            Packing scheme: None, '<', or '>'.
+            Packing scheme:
+
+            - ``None`` (default):
+              TIFF MSB-first continuous bitstream (bps 1-32 and 64).
+            - ``'<'``:
+              GenICam LSB-first continuous bitstream (bps 9-14).
+              For example, MONO12p packed.
+            - ``'>'``:
+              GigE Vision MSB-first paired-pixel (bps 10 or 12).
+              For example, MONO12 packed.
         runlen:
-            Number of integers per run. Each run is padded to the next byte
-            boundary. Defaults to all integers in one run.
-            Not supported with `bitorder`.
+            Number of integers per run.
+            Each run is padded to the next byte boundary.
+            Defaults to all integers in one run.
+            Not supported with ``bitorder``.
         out:
             Optional output buffer.
 
     Returns:
-        Packed integers as bytes or in `out`.
+        Packed integers, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If parameters, data, or output are invalid.
+            Parameters, ``data``, or ``out`` are invalid.
         PackintsError:
-            If encoding fails.
+            Encoding failed.
 
     """
     cdef:
         const uint8_t[::1] src
         const uint8_t[::1] dst  # must be const to write to bytes
-        uint8_t* srcptr
-        uint8_t* dstptr
+        uint8_t *srcptr
+        uint8_t *dstptr
         ssize_t srcsize
         ssize_t dstsize
         ssize_t items
@@ -1495,9 +1683,7 @@ def packints_encode(
         if bitorder == '<':
             # GenICam LSB-first continuous bitstream
             if bitspersample < 9 or bitspersample > 14:
-                raise ValueError(
-                    'bitspersample out of range for lsb bitorder'
-                )
+                raise ValueError('bitspersample out of range for lsb bitorder')
             packed_size = (items * bitspersample + 7) // 8
         else:
             # GigE Vision MSB-first paired-pixel
@@ -1528,22 +1714,22 @@ def packints_encode(
         if bitorder == '<':
             with nogil:
                 ret = imcd_packints_encode_lsb(
-                    <const uint8_t*> src._data,
+                    <const uint8_t*>src._data,
                     srcsize,
-                    <uint8_t*> dst._data,
+                    <uint8_t*>dst._data,
                     items,
-                    bitspersample
+                    bitspersample,
                 )
             if ret < 0:
                 raise PackintsError('imcd_packints_encode_lsb', ret)
         else:
             with nogil:
                 ret = imcd_packints_encode_msb(
-                    <const uint8_t*> src._data,
+                    <const uint8_t*>src._data,
                     srcsize,
-                    <uint8_t*> dst._data,
+                    <uint8_t*>dst._data,
                     items,
-                    bitspersample
+                    bitspersample,
                 )
             if ret < 0:
                 raise PackintsError('imcd_packints_encode_msb', ret)
@@ -1555,7 +1741,7 @@ def packints_encode(
     if bitspersample < 1 or (bitspersample > 32 and bitspersample != 64):
         raise ValueError(f'{bitspersample=} out of range')
 
-    bytesize = <ssize_t> ceil(bitspersample / 8.0)
+    bytesize = <ssize_t>ceil(bitspersample / 8.0)
     itemsize = bytesize if bytesize < 3 else (8 if bytesize > 4 else 4)
 
     data = numpy.asarray(data, order='C')
@@ -1572,9 +1758,7 @@ def packints_encode(
         raise ValueError(f'{data.size=} is not a multiple of {runlen=}')
 
     # bytes per run, padded to the next byte boundary
-    rowsize = <ssize_t> (
-        (<uint64_t> runlen * <uint64_t> bitspersample + 7) / 8
-    )
+    rowsize = <ssize_t>((<uint64_t>runlen * <uint64_t>bitspersample + 7) / 8)
 
     nrows = data.size // runlen if runlen > 0 else 0
     packed_size = nrows * rowsize
@@ -1595,18 +1779,18 @@ def packints_encode(
     if dstsize < packed_size:
         raise ValueError('output buffer too small')
 
-    srcptr = <uint8_t*> numpy.PyArray_DATA(data)
-    dstptr = <uint8_t*> dst._data
+    srcptr = <uint8_t*>numpy.PyArray_DATA(data)
+    dstptr = <uint8_t*>dst._data
     srcsize = runlen * itemsize
 
     with nogil:
         for i from 0 <= i < nrows:
             ret = imcd_packints_encode(
-                <const uint8_t*> srcptr,
+                <const uint8_t*>srcptr,
                 srcsize,
                 dstptr,
                 runlen,
-                bitspersample
+                bitspersample,
             )
             if ret < 0:
                 break
@@ -1633,45 +1817,50 @@ def packints_decode(
 ):
     """Return unpacked integers.
 
-    Unpack groups of bits in byte sequence into numpy array.
-
-    The bitorder parameter selects the packing scheme:
-    None: TIFF MSB-first continuous bitstream (default, bps 1-32 and 64).
-    '<': GenICam LSB-first continuous bitstream (bps 9-14, e.g. MONO12p).
-    '>': GigE Vision MSB-first paired-pixel (bps 10 or 12, e.g. MONO12 packed).
+    Unpack groups of bits in byte sequence into NumPy array.
 
     Parameters:
         data:
             Packed integers.
         dtype:
             Data type of unpacked integers.
-            Itemsize must fit `bitspersample`.
-            Must be uint16 if `bitorder` is specified.
+            Itemsize must fit ``bitspersample``.
+            Must be uint16 if ``bitorder`` is specified.
         bitspersample:
             Number of bits per integer.
         bitorder:
-            Packing scheme: None, '<', or '>'.
+            Packing scheme:
+
+            - ``None`` (default):
+              TIFF MSB-first continuous bitstream (bps 1-32 and 64).
+            - ``'<'``:
+              GenICam LSB-first continuous bitstream (bps 9-14).
+              For example, MONO12p packed.
+            - ``'>'``:
+              GigE Vision MSB-first paired-pixel (bps 10 or 12).
+              For example, MONO12 packed.
         runlen:
-            Number of integers per run. Each run is padded to the next byte
-            boundary. Defaults to all integers in one run.
-            Not supported with `bitorder`.
+            Number of integers per run.
+            Each run is padded to the next byte boundary.
+            Defaults to all integers in one run.
+            Not supported with ``bitorder``.
         out:
-            Optional writable, contiguous output array of `dtype`.
+            Optional writable, contiguous output array of ``dtype``.
 
     Returns:
-        Unpacked integers as 1D array of `dtype`.
+        Unpacked integers as 1D array of ``dtype``.
 
     Raises:
         ValueError:
-            If parameters, data, or output are invalid.
+            Parameters, ``data``, or ``out`` are invalid.
         PackintsError:
-            If decoding fails.
+            Decoding failed.
 
     """
     cdef:
         const uint8_t[::1] src = data
-        uint8_t* srcptr = <uint8_t*> src._data
-        uint8_t* dstptr = NULL
+        uint8_t *srcptr = <uint8_t*>src._data
+        uint8_t *dstptr = NULL
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize = 0
         ssize_t items
@@ -1679,7 +1868,7 @@ def packints_decode(
         ssize_t ret = 0
         uint64_t rowsize64, count64
         bint swap = False
-        uint8_t* dstbase = NULL
+        uint8_t *dstbase = NULL
 
     if data is out:
         raise ValueError('cannot transform in-place')
@@ -1697,10 +1886,8 @@ def packints_decode(
         if bitorder == '<':
             # GenICam LSB-first continuous bitstream
             if bitspersample < 9 or bitspersample > 14:
-                raise ValueError(
-                    'bitspersample out of range for lsb bitorder'
-                )
-            items = <ssize_t> ((<uint64_t> srcsize * 8) // bitspersample)
+                raise ValueError('bitspersample out of range for lsb bitorder')
+            items = <ssize_t>((<uint64_t>srcsize * 8) // bitspersample)
         else:
             # GigE Vision MSB-first paired-pixel
             if bitspersample != 10 and bitspersample != 12:
@@ -1735,7 +1922,7 @@ def packints_decode(
         if items == 0:
             return out
 
-        dstptr = <uint8_t*> numpy.PyArray_DATA(out)
+        dstptr = <uint8_t*>numpy.PyArray_DATA(out)
 
         if bitorder == '<':
             with nogil:
@@ -1758,31 +1945,32 @@ def packints_decode(
     if bitspersample < 1 or (bitspersample > 32 and bitspersample != 64):
         raise ValueError(f'{bitspersample=} out of range')
 
-    bytesize = <ssize_t> ceil(bitspersample / 8.0)
+    bytesize = <ssize_t>ceil(bitspersample / 8.0)
     itemsize = bytesize if bytesize < 3 else (8 if bytesize > 4 else 4)
 
-    if srcsize > <ssize_t> SSIZE_MAX / itemsize:
+    if srcsize > <ssize_t>SSIZE_MAX / itemsize:
         raise ValueError('data size out of range')
 
     dtype = numpy.dtype(dtype)
+    if dtype.hasobject:
+        msg = f'invalid {dtype=}'
+        raise ValueError(msg)
     if dtype.itemsize != itemsize:
         raise ValueError('dtype.itemsize does not fit bitspersample')
 
     if runlen < 0:
         raise ValueError(f'invalid {runlen=}')
     if runlen == 0:
-        runlen = <ssize_t> (
-            (<uint64_t> srcsize * 8) / <uint64_t> bitspersample
-        )
+        runlen = <ssize_t>((<uint64_t>srcsize * 8) / <uint64_t>bitspersample)
 
     # bytes per run, padded to the next byte boundary
-    rowsize64 = (<uint64_t> runlen * <uint64_t> bitspersample + 7) // 8
-    if rowsize64 > 0 and rowsize64 <= <uint64_t> srcsize:
-        count64 = (<uint64_t> srcsize // rowsize64) * <uint64_t> runlen
-        if count64 > <uint64_t> (SSIZE_MAX // itemsize):
+    rowsize64 = (<uint64_t>runlen * <uint64_t>bitspersample + 7) // 8
+    if rowsize64 > 0 and rowsize64 <= <uint64_t>srcsize:
+        count64 = (<uint64_t>srcsize // rowsize64) * <uint64_t>runlen
+        if count64 > <uint64_t>(SSIZE_MAX // itemsize):
             raise ValueError('data size out of range')
-        rowsize = <ssize_t> rowsize64
-        dstsize = <ssize_t> count64
+        rowsize = <ssize_t>rowsize64
+        dstsize = <ssize_t>count64
     else:
         rowsize = 0
         dstsize = 0
@@ -1809,7 +1997,7 @@ def packints_decode(
     if dstsize == 0:
         return out
 
-    dstptr = <uint8_t*> numpy.PyArray_DATA(out)
+    dstptr = <uint8_t*>numpy.PyArray_DATA(out)
     dstbase = dstptr
     swap = not dtype.isnative
 
@@ -1818,11 +2006,11 @@ def packints_decode(
         # for i in range(0, dstsize, runlen):
         for i from 0 <= i < dstsize by runlen:
             ret = imcd_packints_decode(
-                <const uint8_t*> srcptr,
+                <const uint8_t*>srcptr,
                 rowsize,
                 dstptr,
                 runlen,
-                bitspersample
+                bitspersample,
             )
             if ret < 0:
                 break
@@ -1833,7 +2021,7 @@ def packints_decode(
             raise PackintsError('imcd_packints_decode', ret)
 
         if swap:
-            imcd_swapbytes(<void*> dstbase, dstsize, itemsize)
+            imcd_swapbytes(<void*>dstbase, dstsize, itemsize)
 
     return out
 
@@ -1847,7 +2035,30 @@ def packints_info(
     bitorder=None,
     ssize_t runlen=0,
 ):
-    """Return information about packed integers."""
+    """Return information about packed integers.
+
+    Parameters:
+        data:
+            Packed integers.
+        dtype:
+            Data type of unpacked integers.
+            Itemsize must fit ``bitspersample``.
+            Must be uint16 if ``bitorder`` is specified.
+        bitspersample:
+            Number of bits per integer.
+        bitorder:
+            Packing scheme: ``None``, ``'<'``, or ``'>'``.
+        runlen:
+            Number of integers per run.
+            Defaults to all integers in one run.
+            Each run is padded to the next byte boundary.
+            Not supported with ``bitorder``.
+
+    Returns:
+        Array properties, including ``shape``, ``dtype``,
+        and ``bitspersample``.
+
+    """
     return packints_decode(
         data,
         dtype,
@@ -1868,7 +2079,21 @@ float24_check = imcd_check
 
 
 class FLOAT24:
-    """FLOAT24 codec constants."""
+    """FLOAT24 array-bytes codec that converts float32 arrays to 24-bit
+    floating-point values.
+
+    The 24-bit format has 1 sign bit, 7 exponent bits, and 16 significant
+    bits, as used in TIFF files written by Adobe Photoshop.
+    The conversion from float32 is lossy and reduces the range of values.
+    Encoded values can be stored in either byte order.
+
+    Implemented using the `imcd.c`_ library.
+
+    Specified in Adobe Photoshop TIFF Technical Note 3.
+
+    See also :py:class:`BFLOAT16`.
+
+    """
 
     available = True
 
@@ -1893,23 +2118,24 @@ def float24_encode(
 
     Parameters:
         data:
-            Float32 array in native byte order.
+            float32 array in native byte order.
         byteorder:
-            Byte order of encoded values: '<', '>', or '='.
-            Defaults to native.
+            Byte order of encoded values.
+            Defaults to native byte order.
         rounding:
-            Rounding mode. Defaults to `FLOAT24.ROUND.TONEAREST`.
+            Rounding mode.
+            Defaults to :py:attr:`~FLOAT24.ROUND.TONEAREST`.
         out:
             Optional output buffer.
 
     Returns:
-        FLOAT24 encoded data as bytes or in `out`.
+        Encoded data, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If data, byteorder, or output are invalid.
+            ``data``, ``byteorder``, or ``out`` are invalid.
         Float24Error:
-            If encoding fails.
+            Encoding failed.
 
     """
     cdef:
@@ -1956,11 +2182,11 @@ def float24_encode(
 
     with nogil:
         ret = imcd_float24_encode(
-            <const uint8_t*> src._data,
+            <const uint8_t*>src._data,
             srcsize * 4,
-            <uint8_t*> dst._data,
+            <uint8_t*>dst._data,
             boc == b'<',
-            feround
+            feround,
         )
 
     if ret < 0:
@@ -1981,10 +2207,11 @@ def float24_decode(
 
     Parameters:
         data:
-            FLOAT24 encoded data. Size must be a multiple of 3.
+            FLOAT24 encoded data.
+            Size must be a multiple of 3.
         byteorder:
-            Byte order of encoded values: '<', '>', or '='.
-            Defaults to native.
+            Byte order of encoded values.
+            Defaults to native byte order.
         out:
             Optional writable, contiguous, native float32 output array.
 
@@ -1993,15 +2220,15 @@ def float24_decode(
 
     Raises:
         ValueError:
-            If data, byteorder, or output are invalid.
+            ``data``, ``byteorder``, or ``out`` are invalid.
         Float24Error:
-            If decoding fails.
+            Decoding failed.
 
     """
     cdef:
         const uint8_t[::1] src = data
-        const uint8_t* srcptr = <const uint8_t*> src._data
-        uint8_t* dstptr = NULL
+        const uint8_t *srcptr = <const uint8_t*>src._data
+        uint8_t *dstptr = NULL
         ssize_t srcsize = src.shape[0]
         ssize_t ret = 0
         char boc
@@ -2035,14 +2262,14 @@ def float24_decode(
     if srcsize == 0:
         return out
 
-    dstptr = <uint8_t*> numpy.PyArray_DATA(out)
+    dstptr = <uint8_t*>numpy.PyArray_DATA(out)
 
     with nogil:
         ret = imcd_float24_decode(
             srcptr,
             srcsize,
             dstptr,
-            boc == b'<'
+            boc == b'<',
         )
 
     if ret < 0:
@@ -2060,7 +2287,18 @@ bfloat16_check = imcd_check
 
 
 class BFLOAT16:
-    """BFLOAT16 codec constants."""
+    """BFLOAT16 (brain floating point) array-bytes codec that converts float32
+    arrays to 16-bit floating-point values.
+
+    The bfloat16 format keeps the 8-bit exponent of float32 and reduces the
+    significand to 7 bits, so the conversion is lossy but preserves the range
+    of values. Encoded values can be stored in either byte order.
+
+    Implemented using the `imcd.c`_ library.
+
+    See also :py:class:`FLOAT24` and :py:class:`QUANTIZE`.
+
+    """
 
     available = True
 
@@ -2085,23 +2323,24 @@ def bfloat16_encode(
 
     Parameters:
         data:
-            Float32 array in native byte order.
+            float32 array in native byte order.
         byteorder:
-            Byte order of encoded values: '<', '>', or '='.
-            Defaults to native.
+            Byte order of encoded values.
+            Defaults to native byte order.
         rounding:
-            Rounding mode. Defaults to `BFLOAT16.ROUND.TONEAREST`.
+            Rounding mode.
+            Defaults to :py:attr:`~BFLOAT16.ROUND.TONEAREST`.
         out:
             Optional output buffer.
 
     Returns:
-        BFLOAT16 encoded data as bytes or in `out`.
+        Encoded data, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If data, byteorder, or output are invalid.
+            ``data``, ``byteorder``, or ``out`` are invalid.
         Bfloat16Error:
-            If encoding fails.
+            Encoding failed.
 
     """
     cdef:
@@ -2148,11 +2387,11 @@ def bfloat16_encode(
 
     with nogil:
         ret = imcd_bfloat16_encode(
-            <const uint8_t*> src._data,
+            <const uint8_t*>src._data,
             srcsize * 4,
-            <uint8_t*> dst._data,
+            <uint8_t*>dst._data,
             boc == b'<',
-            feround
+            feround,
         )
 
     if ret < 0:
@@ -2173,10 +2412,11 @@ def bfloat16_decode(
 
     Parameters:
         data:
-            BFLOAT16 encoded data. Size must be a multiple of 2.
+            BFLOAT16 encoded data.
+            Size must be a multiple of 2.
         byteorder:
-            Byte order of encoded values: '<', '>', or '='.
-            Defaults to native.
+            Byte order of encoded values.
+            Defaults to native byte order.
         out:
             Optional writable, contiguous, native float32 output array.
 
@@ -2185,15 +2425,15 @@ def bfloat16_decode(
 
     Raises:
         ValueError:
-            If data, byteorder, or output are invalid.
+            ``data``, ``byteorder``, or ``out`` are invalid.
         Bfloat16Error:
-            If decoding fails.
+            Decoding failed.
 
     """
     cdef:
         const uint8_t[::1] src = data
-        const uint8_t* srcptr = <const uint8_t*> src._data
-        uint8_t* dstptr = NULL
+        const uint8_t *srcptr = <const uint8_t*>src._data
+        uint8_t *dstptr = NULL
         ssize_t srcsize = src.shape[0]
         ssize_t ret = 0
         char boc
@@ -2227,14 +2467,14 @@ def bfloat16_decode(
     if srcsize == 0:
         return out
 
-    dstptr = <uint8_t*> numpy.PyArray_DATA(out)
+    dstptr = <uint8_t*>numpy.PyArray_DATA(out)
 
     with nogil:
         ret = imcd_bfloat16_decode(
             srcptr,
             srcsize,
             dstptr,
-            boc == b'<'
+            boc == b'<',
         )
 
     if ret < 0:
@@ -2247,7 +2487,25 @@ def bfloat16_decode(
 # Electron-Event Representation
 # EER file format documentation 3.0. Section 4. by M. Leichsenring. Mar 2023
 
-EER = IMCD
+
+class EER:
+    """EER (Electron Event Representation) decode-only array-bytes codec for
+    electron events recorded by direct electron detectors.
+
+    An EER frame encodes the positions of individual electron events as runs of
+    skipped pixels with optional sub-pixel positions. Decoding produces boolean
+    event images or accumulates event counts, optionally at super-resolution.
+
+    Implemented using the `imcd.c`_ library.
+
+    Specified in the EER file format documentation 3.0 of Thermo Fisher
+    Scientific.
+
+    """
+
+    available = True
+
+
 EerError = ImcdError
 eer_version = imcd_version
 
@@ -2274,8 +2532,8 @@ def eer_decode(
         data:
             EER encoded frame.
         shape:
-            Shape (height, width) of decoded image, including
-            super-resolution factors.
+            Shape (height, width) of decoded image,
+            including super-resolution factors.
         skipbits:
             Number of bits encoding pixel skips (4 to 14).
         horzbits:
@@ -2284,22 +2542,22 @@ def eer_decode(
             Number of bits encoding vertical sub-pixel position (1 to 4).
         superres:
             Number of sub-pixel bits used for super-resolution.
-            Defaults to 0 (no super-resolution).
+            Defaults to ``0`` (no super-resolution).
         out:
-            Optional output array of `shape`.
+            Optional output array of ``shape``.
             If uint16, electron events are added to existing counts.
             Else, bool.
 
     Returns:
-        Decoded electron events as bool array, or event counts in uint16
-        `out` array.
+        Decoded electron events as boolean array,
+        or event counts in uint16 ``out`` array.
 
     Raises:
         ValueError:
-            If `out` is `data`, bit parameters are invalid, or `shape` is
-            incompatible with super-resolution.
+            Attempt to transform in-place, bit parameters are invalid,
+            or ``shape`` is incompatible with super-resolution.
         EerError:
-            If decoding fails.
+            Decoding failed.
 
     """
     cdef:
@@ -2309,7 +2567,7 @@ def eer_decode(
         ssize_t ret = 0
         ssize_t height = shape[0]
         ssize_t width = shape[1]
-        uint8_t* dstptr
+        uint8_t *dstptr
         bint zero = out is None or isinstance(out, int | numpy.integer)
 
     if data is out:
@@ -2329,25 +2587,20 @@ def eer_decode(
     ):
         raise ValueError('shape not compatible with superresolution')
 
-    if (
-        out is None
-        or not (isinstance(out, numpy.ndarray) and out.dtype.char == 'H')
+    if out is None or not (
+        isinstance(out, numpy.ndarray) and out.dtype.char == 'H'
     ):
-        out = _create_array(
-            out, shape, numpy.bool_, strides=None, zero=zero
-        )
+        out = _create_array(out, shape, numpy.bool_, strides=None, zero=zero)
     else:
-        out = _create_array(
-            out, shape, numpy.uint16, strides=None, zero=False
-        )
+        out = _create_array(out, shape, numpy.uint16, strides=None, zero=False)
 
     dst = out
-    dstptr = <uint8_t*> dst.data
+    dstptr = <uint8_t*>dst.data
 
     if out.itemsize == 1:
         with nogil:
             ret = imcd_eer_decode(
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
                 dstptr,
                 height,
@@ -2355,27 +2608,25 @@ def eer_decode(
                 skipbits,
                 horzbits,
                 vertbits,
-                superres
+                superres,
             )
         if ret < 0:
             raise EerError('imcd_eer_decode', ret)
         if out.dtype == numpy.bool_ and not zero:
             # events added to a provided bool array must stay 0 or 1
-            numpy.minimum(
-                out.view(numpy.uint8), 1, out=out.view(numpy.uint8)
-            )
+            numpy.minimum(out.view(numpy.uint8), 1, out=out.view(numpy.uint8))
     else:
         with nogil:
             ret = imcd_eer_decode_u2(
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
-                <uint16_t*> dstptr,
+                <uint16_t*>dstptr,
                 height,
                 width,
                 skipbits,
                 horzbits,
                 vertbits,
-                superres
+                superres,
             )
         if ret < 0:
             raise EerError('imcd_eer_decode_u2', ret)
@@ -2410,23 +2661,49 @@ def eer_encode(
 # Lempel-Ziv-Welch
 # TIFF Revision 6, Section 13, June 3, 1992
 
-LZW = IMCD
+
+class LZW:
+    """LZW lossless bytes-bytes compressor in the TIFF variant.
+
+    LZW (Lempel-Ziv-Welch), as stored in TIFF Compression 5, uses MSB-first
+    codes of 9 to 12 bits and differs from the LZW variant in GIF.
+    Decoding also supports the LSB-first codes written by early TIFF software.
+
+    Implemented using the `imcd.c`_ library.
+
+    Specified in TIFF 6.0.
+
+    See also :py:class:`PACKBITS` and :py:class:`DEFLATE`.
+
+    """
+
+    available = True
+
+
 LzwError = ImcdError
 lzw_version = imcd_version
 
 
 def lzw_check(const uint8_t[::1] data not None, /):
     """Return whether data is LZW encoded or None if unknown."""
-    return (
-        data.shape[0] >= 2
-        and bool(imcd_lzw_check(<const uint8_t*> data._data, data.shape[0]))
+    return data.shape[0] >= 2 and bool(
+        imcd_lzw_check(<const uint8_t*>data._data, data.shape[0])
     )
 
 
 def lzw_info(const uint8_t[::1] data not None, /):
-    """Return information about LZW encoded data."""
+    """Return information about LZW encoded data.
+
+    Parameters:
+        data:
+            TIFF LZW encoded data.
+
+    Returns:
+        Decoded ``size``.
+
+    """
     cdef:
-        imcd_lzw_handle_t* handle = NULL
+        imcd_lzw_handle_t *handle = NULL
         ssize_t dstsize
 
     with nogil:
@@ -2434,7 +2711,7 @@ def lzw_info(const uint8_t[::1] data not None, /):
         if handle == NULL:
             raise LzwError('imcd_lzw_new', None)
         dstsize = imcd_lzw_decode_size(
-            handle, <const uint8_t*> data._data, data.shape[0]
+            handle, <const uint8_t*>data._data, data.shape[0]
         )
         imcd_lzw_del(handle)
         if dstsize < 0:
@@ -2458,13 +2735,13 @@ def lzw_decode(
             Optional output buffer.
 
     Returns:
-        Decoded data as bytes or in `out`.
+        Decoded data, or ``out`` if provided.
 
     Raises:
         ValueError:
-            If `out` is `data`.
+            Attempt to transform in-place.
         LzwError:
-            If decoding fails.
+            Decoding failed.
 
     """
     cdef:
@@ -2473,7 +2750,7 @@ def lzw_decode(
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize
         ssize_t ret = 0
-        imcd_lzw_handle_t* handle = NULL
+        imcd_lzw_handle_t *handle = NULL
 
     if data is out:
         raise ValueError('cannot transform in-place')
@@ -2488,7 +2765,7 @@ def lzw_decode(
             if dstsize < 0:
                 with nogil:
                     dstsize = imcd_lzw_decode_size(
-                        handle, <const uint8_t*> src._data, srcsize
+                        handle, <const uint8_t*>src._data, srcsize
                     )
                 if dstsize < 0:
                     raise LzwError('imcd_lzw_decode_size', dstsize)
@@ -2500,10 +2777,10 @@ def lzw_decode(
         with nogil:
             ret = imcd_lzw_decode(
                 handle,
-                <const uint8_t*> src._data,
+                <const uint8_t*>src._data,
                 srcsize,
-                <uint8_t*> dst._data,
-                dstsize
+                <uint8_t*>dst._data,
+                dstsize,
             )
         if ret < 0:
             raise LzwError('imcd_lzw_decode', ret)
@@ -2529,11 +2806,11 @@ def lzw_encode(
             Optional output buffer.
 
     Returns:
-        TIFF LZW encoded data as bytes or in `out`.
+        Encoded data, or ``out`` if provided.
 
     Raises:
         LzwError:
-            If encoding fails.
+            Encoding failed.
 
     """
     cdef:
@@ -2557,7 +2834,10 @@ def lzw_encode(
 
     with nogil:
         ret = imcd_lzw_encode(
-            <const uint8_t*> src._data, srcsize, <uint8_t*> dst._data, dstsize
+            <const uint8_t*>src._data,
+            srcsize,
+            <uint8_t*>dst._data,
+            dstsize,
         )
     if ret < 0:
         raise LzwError('imcd_lzw_encode', ret)
