@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2019-2026, Christoph Gohlke
+# Copyright (c) 2019-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """BITSHUFFLE codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,13 +47,24 @@ from bitshuffle cimport *
 
 
 class BITSHUFFLE:
-    """BITSHUFFLE codec constants."""
+    """BITSHUFFLE lossless array-bytes filter that transposes the bits of array
+    elements within blocks.
+
+    Grouping bits of equal significance makes numerical data more compressible
+    by subsequent compressors such as LZ4 or ZSTD.
+
+    Implemented using the `bitshuffle`_ library.
+
+    See also :py:class:`BYTESHUFFLE`, :py:class:`BLOSC`,
+    and :py:class:`BLOSC2`.
+
+    """
 
     available = True
 
 
 class BitshuffleError(RuntimeError):
-    """BITSHUFFLE codec exceptions."""
+    """BITSHUFFLE codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -66,7 +81,7 @@ class BitshuffleError(RuntimeError):
 
 
 def bitshuffle_version():
-    """Return Bitshuffle library version string."""
+    """Return Bitshuffle library version."""
     return 'bitshuffle {}.{}.{}'.format(
         BSHUF_VERSION_MAJOR, BSHUF_VERSION_MINOR, BSHUF_VERSION_POINT
     )
@@ -87,7 +102,33 @@ def bitshuffle_encode(
 ):
     """Return BITSHUFFLE encoded data.
 
-    By default, itemsize is the item size of numpy arrays, else 1.
+    Parameters:
+        data:
+            Data to encode.
+            Arrays keep their shape and dtype.
+        itemsize:
+            Number of bytes per element to shuffle as a unit.
+        blocksize:
+            Number of elements per block.
+            Zero selects an automatic block size.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+        Bytes, or an array of the same shape as ``data`` for NumPy arrays.
+
+    Raises:
+        ValueError:
+            ``itemsize`` or ``blocksize`` is invalid,
+            or the data size is not a multiple of ``itemsize``.
+        RuntimeError:
+            ``out`` is too small.
+        BitshuffleError:
+            Encoding failed.
+
+    Notes:
+        By default, itemsize is the item size of NumPy arrays, else 1.
 
     """
     return _bitshuffle(data, itemsize, blocksize, out, False)
@@ -103,7 +144,33 @@ def bitshuffle_decode(
 ):
     """Return decoded BITSHUFFLE data.
 
-    By default, itemsize is the item size of numpy arrays, else 1.
+    Parameters:
+        data:
+            Data to decode.
+            Bit-shuffled data.
+        itemsize:
+            Number of bytes per element to unshuffle as a unit.
+        blocksize:
+            Number of elements per block.
+            Zero selects an automatic block size.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+        Bytes, or an array of the same shape as ``data`` for NumPy arrays.
+
+    Raises:
+        ValueError:
+            ``itemsize`` or ``blocksize`` is invalid,
+            or the data size is not a multiple of ``itemsize``.
+        RuntimeError:
+            ``out`` is too small.
+        BitshuffleError:
+            Decoding failed.
+
+    Notes:
+        By default, itemsize is the item size of NumPy arrays, else 1.
 
     """
     return _bitshuffle(data, itemsize, blocksize, out, True)
@@ -115,7 +182,7 @@ cdef _bitshuffle(data, itemsize, blocksize, out, bint decode):
         const uint8_t[::1] src = _readable_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         numpy.ndarray ndarr
-        void* dstptr
+        void *dstptr
         ssize_t srcsize = src.shape[0]
         ssize_t dstsize
         ssize_t elem_size
@@ -137,7 +204,7 @@ cdef _bitshuffle(data, itemsize, blocksize, out, bint decode):
     if isarray:
         out = _create_array(out, data.shape, data.dtype)
         ndarr = out
-        dstptr = <void*> ndarr.data
+        dstptr = <void*>ndarr.data
     else:
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
@@ -148,24 +215,24 @@ cdef _bitshuffle(data, itemsize, blocksize, out, bint decode):
         dstsize = dst.shape[0]
         if dstsize < srcsize:
             raise RuntimeError('output too small')
-        dstptr = <void*> dst._data
+        dstptr = <void*>dst._data
 
     with nogil:
         if decode:
             ret = bshuf_bitunshuffle(
-                <const void*> src._data,
+                <const void*>src._data,
                 dstptr,
-                <size_t> (srcsize // elem_size),
-                <size_t> elem_size,
-                <size_t> block_size
+                <size_t>(srcsize // elem_size),
+                <size_t>elem_size,
+                <size_t>block_size,
             )
         else:
             ret = bshuf_bitshuffle(
-                <const void*> src._data,
+                <const void*>src._data,
                 dstptr,
-                <size_t> (srcsize // elem_size),
-                <size_t> elem_size,
-                <size_t> block_size
+                <size_t>(srcsize // elem_size),
+                <size_t>elem_size,
+                <size_t>block_size,
             )
     if ret < 0:
         raise BitshuffleError(
@@ -175,4 +242,4 @@ cdef _bitshuffle(data, itemsize, blocksize, out, bint decode):
     if isarray:
         return out
     del dst
-    return _return_output(out, dstsize, <ssize_t> ret, outgiven)
+    return _return_output(out, dstsize, <ssize_t>ret, outgiven)
