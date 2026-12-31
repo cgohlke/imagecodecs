@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2024-2026, Christoph Gohlke
+# Copyright (c) 2024-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """SZ3 codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,7 +47,16 @@ from sz3c cimport *
 
 
 class SZ3:
-    """SZ3 codec constants."""
+    """SZ3 error-bounded lossy array-bytes codec for floating-point arrays.
+
+    SZ3 predicts values from their neighbors and quantizes the prediction
+    errors to meet absolute, relative, or combined error bounds.
+
+    Implemented using the `SZ3`_ library.
+
+    See also :py:class:`SPERR`, :py:class:`ZFP`, and :py:class:`LERC`.
+
+    """
 
     available = True
 
@@ -65,11 +78,11 @@ class SZ3:
 
 
 class Sz3Error(RuntimeError):
-    """SZ3 codec exceptions."""
+    """SZ3 codec exception."""
 
 
 def sz3_version():
-    """Return sz3 library version string."""
+    """Return sz3 library version."""
     return 'sz3 3.4.0'
 
 
@@ -87,11 +100,38 @@ def sz3_encode(
     *,
     out=None,
 ):
-    """Return SZ3 encoded data."""
+    """Return SZ3 encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+            Must be float32 or float64 with 1 to 5 dimensions.
+        mode:
+            Error bound mode.
+            Defaults to :py:attr:`~SZ3.MODE.ABS`.
+        abs:
+            Absolute error bound.
+            Defaults to ``0.0``.
+        rel:
+            Relative error bound.
+            Defaults to ``0.0``.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Unsupported data dtype or ndim, or output is too small.
+        Sz3Error:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
-        unsigned char* buffer = NULL
+        unsigned char *buffer = NULL
         size_t r1, r2, r3, r4, r5
         size_t outSize = 0
         ssize_t dstsize
@@ -152,7 +192,7 @@ def sz3_encode(
     with nogil:
         buffer = SZ_compress_args(
             dataType,
-            <void*> src.data,
+            <void*>src.data,
             &outSize,
             errBoundMode,
             absErrBound,
@@ -171,16 +211,16 @@ def sz3_encode(
     try:
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
-            if 0 <= dstsize < <ssize_t> outSize:
+            if 0 <= dstsize < <ssize_t>outSize:
                 raise ValueError('output too small')
             out = _create_output(outtype, outSize)
 
         dst = out
         dstsize = dst.shape[0]
-        if dstsize < <ssize_t> outSize:
+        if dstsize < <ssize_t>outSize:
             raise ValueError('output too small')
 
-        memcpy(<void*> dst._data, <const void*> buffer, <size_t> outSize)
+        memcpy(<void*>dst._data, <const void*>buffer, <size_t>outSize)
     finally:
         free_buf(buffer)
 
@@ -196,13 +236,35 @@ def sz3_decode(
     *,
     out=None,
 ):
-    """Return decoded SZ3 data."""
+    """Return decoded SZ3 data.
+
+    Parameters:
+        data:
+            Data to decode.
+        shape:
+            Shape of the decoded array.
+        dtype:
+            Data type of the decoded array, float32 or float64.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded array, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data is None, attempt to transform in-place, unsupported dtype
+            or shape, or shape does not match encoded data.
+        Sz3Error:
+            Header or payload is invalid, or decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         numpy.ndarray dst
-        void* buffer = NULL
+        void *buffer = NULL
         size_t r1, r2, r3, r4, r5
-        size_t byteLength = <size_t> src.shape[0]
+        size_t byteLength = <size_t>src.shape[0]
         size_t dstlen, pos, ndims, bitwidth
         uint64_t payloadsize
         size_t num
@@ -264,7 +326,7 @@ def sz3_decode(
     memcpy(&payloadsize, &src[8], 8)
     if payloadsize > byteLength - 27:
         raise Sz3Error('invalid SZ3 payload size')
-    pos = 16 + <size_t> payloadsize
+    pos = 16 + <size_t>payloadsize
     ndims = src[pos + 1]
     bitwidth = src[pos + 2]
     if ndims < 1 or ndims > 4 or bitwidth > 64:
@@ -304,7 +366,7 @@ def sz3_decode(
     with nogil:
         buffer = SZ_decompress(
             dataType,
-            <unsigned char*> src._data,
+            <unsigned char*>src._data,
             byteLength,
             r5,
             r4,
@@ -319,9 +381,9 @@ def sz3_decode(
     try:
         out = _create_array(out, shape, dstdtype)
         dst = out
-        dstlen = <size_t> dst.nbytes
+        dstlen = <size_t>dst.nbytes
         with nogil:
-            memcpy(<void*> dst.data, <const void*> buffer, dstlen)
+            memcpy(<void*>dst.data, <const void*>buffer, dstlen)
     finally:
         free_buf(buffer)
 
