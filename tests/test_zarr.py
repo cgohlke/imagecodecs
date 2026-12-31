@@ -1,6 +1,6 @@
 # imagecodecs/tests/test_zarr.py
 
-# Copyright (c) 2026, Christoph Gohlke
+# Copyright (c) 2026-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -29,6 +29,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """Unittests for the imagecodecs.zarr module."""
 
 from __future__ import annotations
@@ -39,39 +43,40 @@ from typing import TYPE_CHECKING, Any
 
 import numpy
 import pytest
-from conftest import datafiles
+from _helpers import (
+    datapath,
+    image_data,
+    iterations,
+    parallel_threads,
+    parametrize,
+    requires_codec,
+    requires_data,
+    skip_codec_unavailable,
+)
 from numpy import array_equal  # faster than assert_array_equal
 from numpy.testing import assert_allclose
+
+import imagecodecs
 
 if TYPE_CHECKING:
     from numpy.typing import DTypeLike
 
-try:
-    import imagecodecs
-except ImportError:
-    pytest.skip('imagecodecs not found', allow_module_level=True)
+zarr = pytest.importorskip('zarr')
+zarr3codecs = pytest.importorskip('imagecodecs.zarr')
 
-try:
-    import zarr
-except ImportError:
-    pytest.skip('zarr not found', allow_module_level=True)
+if zarr is not None:
 
-try:
-    import imagecodecs.zarr as zarr3codecs
-except ImportError:
-    pytest.skip('imagecodecs.zarr not found', allow_module_level=True)
+    from zarr.abc.codec import (
+        ArrayArrayCodec,
+        ArrayBytesCodec,
+        BytesBytesCodec,
+    )
+    from zarr.buffer import default_buffer_prototype
+    from zarr.buffer.cpu import Buffer
+    from zarr.core.array_spec import ArrayConfig, ArraySpec
+    from zarr.core.dtype import get_data_type_from_native_dtype
 
-from zarr.abc.codec import (
-    ArrayArrayCodec,
-    ArrayBytesCodec,
-    BytesBytesCodec,
-)
-from zarr.buffer import default_buffer_prototype
-from zarr.buffer.cpu import Buffer
-from zarr.core.array_spec import ArrayConfig, ArraySpec
-from zarr.core.dtype import get_data_type_from_native_dtype
-
-zarr3codecs.register_codecs()
+    zarr3codecs.register_codecs()
 
 
 def _array_spec(shape: tuple[int, ...], dtype: DTypeLike) -> ArraySpec:
@@ -85,8 +90,8 @@ def _array_spec(shape: tuple[int, ...], dtype: DTypeLike) -> ArraySpec:
     )
 
 
-@pytest.mark.parallel_threads(1)
-@pytest.mark.iterations(1)
+@iterations(1)
+@parallel_threads(1)
 def test_zarr_register(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -112,7 +117,9 @@ def test_zarr_register(
     assert 'zarr codec imagecodecs_lzw registration failed' in caplog.text
 
 
-@pytest.mark.parametrize(
+@iterations(1)
+@parallel_threads(1)
+@parametrize(
     ('names', 'expected'),
     [
         (['jpeg2k'], [('imagecodecs_jpeg2k', zarr3codecs.Jpeg2k)]),
@@ -140,7 +147,9 @@ def test_zarr_register_names(
     assert registered == expected
 
 
-@pytest.mark.parametrize(
+@iterations(1)
+@parallel_threads(1)
+@parametrize(
     'names',
     [['unknown'], ['imagecodecs_unknown'], ['jpeg2k', 'unknown']],
 )
@@ -159,7 +168,7 @@ def test_zarr_register_unknown(
     assert registered == []
 
 
-@pytest.mark.skipif(not imagecodecs.LZO.available, reason='LZO missing')
+@requires_codec('lzo')
 def test_lzo_zarr() -> None:
     """Test LZO decoding with zarr."""
     spec = _array_spec((64,), 'uint8')
@@ -172,10 +181,8 @@ def test_lzo_zarr() -> None:
     assert bytes(result.to_bytes()) == b'a\x01\x0ca' * 16
 
 
-@pytest.mark.parametrize('dtype', ['uint8', 'float32'])
-@pytest.mark.parametrize(
-    'kind', ['crc32', 'adler32', 'fletcher32', 'lookup3', 'h5crc']
-)
+@parametrize('dtype', ['uint8', 'float32'])
+@parametrize('kind', ['crc32', 'adler32', 'fletcher32', 'lookup3', 'h5crc'])
 def test_checksum_zarr(kind: str, dtype: DTypeLike) -> None:
     """Test zarr3codecs.Checksum roundtrips."""
     if kind in {'crc32', 'adler32'}:
@@ -189,7 +196,7 @@ def test_checksum_zarr(kind: str, dtype: DTypeLike) -> None:
         pytest.skip('H5CHECKSUM missing')
 
     data = numpy.arange(255, dtype=dtype).reshape((15, 17))[1:14, 2:15]
-    codec_obj = zarr3codecs.Checksum(kind=kind)  # type: ignore[arg-type]
+    codec_obj = zarr3codecs.Checksum(kind=kind)
     assert isinstance(codec_obj, BytesBytesCodec)
 
     with zarr.storage.MemoryStore() as store:
@@ -212,9 +219,7 @@ def test_checksum_zarr(kind: str, dtype: DTypeLike) -> None:
     assert array_equal(decoded, data)
 
 
-@pytest.mark.skipif(
-    not imagecodecs.DICOMRLE.available, reason='DICOMRLE missing'
-)
+@requires_codec('dicomrle')
 def test_dicomrle_zarr() -> None:
     """Test DICOMRLE decoding with zarr."""
     encoded = (
@@ -235,7 +240,7 @@ def test_dicomrle_zarr() -> None:
             [4294967295, 16777216, 65536, 256, 1, 0],
             [1, 16777216, 65536, 256, 1, 4294967294],
         ],
-        dtype='u4',
+        dtype=numpy.uint32,
     )
     spec = _array_spec(expected.shape, '<u4')
     decoded = zarr3codecs.Dicomrle(dtype='<u4')._decode_sync(
@@ -244,14 +249,12 @@ def test_dicomrle_zarr() -> None:
     assert array_equal(decoded.as_numpy_array(), expected)
 
 
-@pytest.mark.skipif(not imagecodecs.DDS.available, reason='DDS missing')
+@requires_data
+@requires_codec('dds')
 def test_dds_zarr() -> None:
     """Test DDS decoding with zarr."""
-    try:
-        with open(datafiles('bcn/bc1.dds'), 'rb') as fh:
-            encoded = fh.read()
-    except FileNotFoundError:
-        pytest.skip('bcn/bc1.dds not found')
+    with open(datapath('bcn/bc1.dds'), 'rb') as fh:
+        encoded = fh.read()
     expected = imagecodecs.dds_decode(encoded)
     decoded = zarr3codecs.Dds()._decode_sync(
         Buffer.from_bytes(encoded), _array_spec(expected.shape, expected.dtype)
@@ -259,10 +262,11 @@ def test_dds_zarr() -> None:
     assert array_equal(decoded.as_numpy_array(), expected)
 
 
-@pytest.mark.skipif(not imagecodecs.OPENZL.available, reason='OPENZL missing')
+@requires_data
+@requires_codec('openzl')
 def test_openzl_zarr() -> None:
     """Test OPENZL decoding with zarr."""
-    with open(datafiles('rgb_u2.zl'), 'rb') as fh:
+    with open(datapath('rgb_u2.zl'), 'rb') as fh:
         encoded = fh.read()
     spec = _array_spec((32, 31, 3), 'uint16')
     decoded = zarr3codecs.Openzl()._decode_sync(
@@ -273,7 +277,7 @@ def test_openzl_zarr() -> None:
     )
 
 
-@pytest.mark.skipif(not imagecodecs.EER.available, reason='EER missing')
+@requires_codec('eer')
 def test_eer_zarr() -> None:
     """Test EER decoding with zarr."""
     encoded = b'\x03\x1b\xfc\xb1\x35\xfb'  # from EER specification
@@ -288,7 +292,7 @@ def test_eer_zarr() -> None:
     assert decoded.as_numpy_array()[0, 17]
 
 
-@pytest.mark.skipif(not imagecodecs.ZSTD1.available, reason='ZSTD1 missing')
+@requires_codec('zstd1')
 def test_zstd1_zarr() -> None:
     """Test Zstd1 zarr codec."""
     data = numpy.arange(256, dtype=numpy.uint16)
@@ -333,11 +337,8 @@ def test_zstd1_zarr() -> None:
     assert decoded.as_numpy_array().tobytes() == raw
 
 
-@pytest.mark.skipif(
-    not imagecodecs.CCITTRLE.available or not imagecodecs.TIFF.available,
-    reason='CCITT or TIFF missing',
-)
-@pytest.mark.parametrize('compression', ['ccittrle', 'ccittfax3', 'ccittfax4'])
+@requires_codec('ccittrle', 'tiff')
+@parametrize('compression', ['ccittrle', 'ccittfax3', 'ccittfax4'])
 def test_ccitt_zarr(compression: str) -> None:
     """Test CCITT decoding with zarr."""
     tifffile = pytest.importorskip('tifffile')
@@ -382,61 +383,27 @@ def test_ccitt_zarr(compression: str) -> None:
     assert array_equal(decoded.as_numpy_array(), data.view('uint8'))
 
 
-@pytest.mark.parametrize(
+@parametrize(
     'pipeline',
     [
+        pytest.param('delta_lzw', marks=requires_codec('delta', 'lzw')),
         pytest.param(
-            'delta_lzw',
-            marks=pytest.mark.skipif(
-                not (
-                    imagecodecs.DELTA.available and imagecodecs.LZW.available
-                ),
-                reason='DELTA or LZW missing',
-            ),
-        ),
-        pytest.param(
-            'bitshuffle_zstd',
-            marks=pytest.mark.skipif(
-                not (
-                    imagecodecs.BITSHUFFLE.available
-                    and imagecodecs.ZSTD.available
-                ),
-                reason='BITSHUFFLE or ZSTD missing',
-            ),
+            'bitshuffle_zstd', marks=requires_codec('bitshuffle', 'zstd')
         ),
         pytest.param(
             'delta_bitshuffle_zstd',
-            marks=pytest.mark.skipif(
-                not (
-                    imagecodecs.DELTA.available
-                    and imagecodecs.BITSHUFFLE.available
-                    and imagecodecs.ZSTD.available
-                ),
-                reason='DELTA, BITSHUFFLE, or ZSTD missing',
-            ),
+            marks=requires_codec('delta', 'bitshuffle', 'zstd'),
         ),
         pytest.param(
             'floatpred_deflate',
-            marks=pytest.mark.skipif(
-                not (
-                    imagecodecs.FLOATPRED.available
-                    and imagecodecs.DEFLATE.available
-                ),
-                reason='FLOATPRED or DEFLATE missing',
-            ),
+            marks=requires_codec('floatpred', 'deflate'),
         ),
-        pytest.param(
-            'xor_lzma',
-            marks=pytest.mark.skipif(
-                not (imagecodecs.XOR.available and imagecodecs.LZMA.available),
-                reason='XOR or LZMA missing',
-            ),
-        ),
+        pytest.param('xor_lzma', marks=requires_codec('xor', 'lzma')),
     ],
 )
 def test_zarr_pipeline(pipeline: str) -> None:
     """Test imagecodecs.zarr codec pipelines through zarr 3 roundtrips."""
-    data = numpy.load(datafiles('rgb.u1.npy'))
+    data = image_data('rgb', numpy.uint8)
     data = numpy.stack([data, data])
     shape = data.shape
     chunks = (1, 128, 128, 3)
@@ -457,7 +424,7 @@ def test_zarr_pipeline(pipeline: str) -> None:
             serializer = zarr3codecs.Bitshuffle(blocksize=0)
             compressors = [zarr3codecs.Zstd(level=5)]
         case 'floatpred_deflate':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             shape = data.shape
             filters = []
             serializer = zarr3codecs.Floatpred(axis=-1)
@@ -493,17 +460,14 @@ def test_zarr_pipeline(pipeline: str) -> None:
     assert array_equal(decoded, data)
 
 
-@pytest.mark.parametrize(
-    'codec', ['jpeg2k', 'jpegxl', 'htj2k', 'exr', 'lerc', 'tiff']
-)
-@pytest.mark.parametrize('planar', [True, False])
+@parametrize('codec', ['jpeg2k', 'jpegxl', 'htj2k', 'exr', 'lerc', 'tiff'])
+@parametrize('planar', [True, False])
 def test_planar(codec: str, *, planar: bool) -> None:
     """Test zarr planar option."""
     # https://github.com/cgohlke/imagecodecs/issues/145
-    if not getattr(imagecodecs, codec.upper()).available:
-        pytest.skip(f'{codec} not found')
+    skip_codec_unavailable(codec)
 
-    data = numpy.load(datafiles('rgb.u1.npy'))
+    data = image_data('rgb', numpy.uint8)
     if planar:
         data = numpy.moveaxis(data, -1, 0)
         chunks = (3, 128, 128)
@@ -536,8 +500,8 @@ def test_planar(codec: str, *, planar: bool) -> None:
     assert array_equal(decoded, data)
 
 
-@pytest.mark.parametrize('photometric', ['gray', 'rgb', 'stack'])
-@pytest.mark.parametrize(
+@parametrize('photometric', ['gray', 'rgb', 'stack'])
+@parametrize(
     'codec',
     [
         'aec',
@@ -618,24 +582,23 @@ def test_planar(codec: str, *, planar: bool) -> None:
 )
 def test_zarr(codec: str, photometric: str) -> None:
     """Test imagecodecs.zarr codecs through zarr 3 roundtrips."""
-    if not getattr(imagecodecs, codec.upper()).available:
-        pytest.skip(f'{codec} not found')
+    skip_codec_unavailable(codec)
 
-    data = numpy.load(datafiles('rgb.u1.npy'))
+    data = image_data('rgb', numpy.uint8)
     data = numpy.stack([data, data])
     chunks: tuple[int, ...]
     if photometric == 'rgb':
         shape = data.shape
-        chunks = (1, 128, 128, 3)
+        chunks = (1, 16, 16, 3)
         axis = -2
     elif photometric == 'gray':
         data = data[..., 1].copy()
         shape = data.shape
-        chunks = (1, 128, 128)
+        chunks = (1, 16, 16)
         axis = -1
     else:
         # https://github.com/cgohlke/imagecodecs/issues/98
-        data = data[:, :128, :128].copy()
+        data = data[:, :16, :16].copy()
         photometric = 'rgb'
         shape = data.shape
         chunks = (1, *data.shape[1:])
@@ -655,7 +618,7 @@ def test_zarr(codec: str, photometric: str) -> None:
                 pytest.skip('xfail - AVIF does not support grayscale')
             codec_obj = zarr3codecs.Avif(level=100, numthreads=2)
         case 'b2nd':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.B2nd(
                 level=6,
                 codec='zstd',
@@ -665,7 +628,7 @@ def test_zarr(codec: str, photometric: str) -> None:
                 numthreads=2,
             )
         case 'bfloat16':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Bfloat16()
         case 'bitorder':
             codec_obj = zarr3codecs.Bitorder()
@@ -687,7 +650,7 @@ def test_zarr(codec: str, photometric: str) -> None:
         case 'brotli':
             codec_obj = zarr3codecs.Brotli(level=5)
         case 'byteshuffle':
-            data = data.astype('int16')
+            data = data.astype(numpy.int16)
             codec_obj = zarr3codecs.Byteshuffle(axis=axis)
         case 'bz2':
             codec_obj = zarr3codecs.Bz2(level=9)
@@ -702,7 +665,7 @@ def test_zarr(codec: str, photometric: str) -> None:
                 lossless = False
                 atol = 20
             else:
-                data = data.astype('float32') / 255.0
+                data = data.astype(numpy.float32) / 255.0
                 codec_obj = zarr3codecs.Cms(
                     profile='linearrgb', outprofile='srgb'
                 )
@@ -713,13 +676,13 @@ def test_zarr(codec: str, photometric: str) -> None:
         case 'delta':
             codec_obj = zarr3codecs.Delta(axis=axis)
         case 'exr':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Exr(compression='PIZ')
         case 'float24':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Float24()
         case 'floatpred':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Floatpred(axis=axis)
         case 'gif':
             codec_obj = zarr3codecs.Gif()
@@ -766,13 +729,13 @@ def test_zarr(codec: str, photometric: str) -> None:
                 compressionargs = None
             codec_obj = zarr3codecs.Lerc(
                 level=0.0,
-                compression=compression,  # type: ignore[arg-type]
+                compression=compression,
                 compressionargs=compressionargs,
             )
         case 'ljpeg':
             if photometric == 'rgb':
                 pytest.skip('xfail - LJPEG does not support rgb')
-            data = data.astype('uint16') << 2
+            data = data.astype(numpy.uint16) << 2
             codec_obj = zarr3codecs.Ljpeg(bitspersample=10)
         case 'lz4':
             codec_obj = zarr3codecs.Lz4(level=10, hc=True, header=True)
@@ -795,7 +758,7 @@ def test_zarr(codec: str, photometric: str) -> None:
         case 'lzw':
             codec_obj = zarr3codecs.Lzw()
         case 'meshopt':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Meshopt(
                 level=3,
                 items=1 if photometric == 'gray' else None,
@@ -810,20 +773,20 @@ def test_zarr(codec: str, photometric: str) -> None:
                 bitspersample=data.dtype.itemsize * 8 - 1
             )
         case 'pcodec':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Pcodec(level=8)
             lossless = False
             atol = 1e-2
         case 'pglz':
             codec_obj = zarr3codecs.Pglz()
         case 'pixarlog':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             data /= 255.0
             codec_obj = zarr3codecs.Pixarlog(level=6)
             lossless = False
             atol = 2e-3
         case 'plio':
-            data = data.astype('int32')
+            data = data.astype(numpy.int32)
             codec_obj = zarr3codecs.Plio()
         case 'pcx':
             codec_obj = zarr3codecs.Pcx()
@@ -834,21 +797,21 @@ def test_zarr(codec: str, photometric: str) -> None:
                 pytest.skip('xfail - QOI does not support grayscale')
             codec_obj = zarr3codecs.Qoi()
         case 'quantize':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Quantize(mode='bitgroom', nsd=6)
             lossless = False
             atol = 1.0
         case 'rgbe':
             if photometric != 'rgb':
                 pytest.skip('xfail - RGBE does not support grayscale')
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Rgbe(header=False, rle=True)
         case 'rcomp':
             codec_obj = zarr3codecs.Rcomp()
         case 'snappy':
             codec_obj = zarr3codecs.Snappy()
         case 'sperr':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Sperr(
                 level=100.0,
                 mode='psnr',
@@ -859,7 +822,7 @@ def test_zarr(codec: str, photometric: str) -> None:
         case 'spng':
             codec_obj = zarr3codecs.Spng()
         case 'sz3':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             atol = 1e-2
             codec_obj = zarr3codecs.Sz3(mode='abs', abs=atol)
             lossless = False
@@ -876,15 +839,15 @@ def test_zarr(codec: str, photometric: str) -> None:
                 pytest.skip(
                     f'xfail - ULTRAHDR does not support {photometric=}'
                 )
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             data /= data.max()
-            data = data.astype('float16')
+            data = data.astype(numpy.float16)
             codec_obj = zarr3codecs.Ultrahdr()
             lossless = False
             atol = 1e-2
             pytest.skip('xfail - ultrahdr_encode not working')
         case 'wavpack':
-            data = data.astype('int16')
+            data = data.astype(numpy.int16)
             codec_obj = zarr3codecs.Wavpack(
                 level=2, channels=photometric == 'rgb'
             )
@@ -897,7 +860,7 @@ def test_zarr(codec: str, photometric: str) -> None:
         case 'xor':
             codec_obj = zarr3codecs.Xor(axis=axis)
         case 'zfp':
-            data = data.astype('float32')
+            data = data.astype(numpy.float32)
             codec_obj = zarr3codecs.Zfp(header=True)
         case 'zlib':
             codec_obj = zarr3codecs.Zlib(level=6)
@@ -952,7 +915,7 @@ def test_zarr(codec: str, photometric: str) -> None:
         assert_allclose(decoded, data, atol=atol, rtol=0)
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('shape', 'planar', 'expected'),
     [
         ((1, 1), None, (1, 1)),
@@ -972,7 +935,7 @@ def test_zarr_squeeze_shape(
     assert zarr3codecs._squeeze_shape(shape, planar=planar) == expected
 
 
-@pytest.mark.parametrize(
+@parametrize(
     ('codec', 'kwargs'),
     [
         ('hcomp', {'safe32': False}),
@@ -998,8 +961,7 @@ def test_zarr_squeeze_shape(
 )
 def test_zarr_metadata_roundtrip(codec: str, kwargs: dict[str, Any]) -> None:
     """Test codec configuration survives JSON metadata roundtrip."""
-    if not getattr(imagecodecs, codec.upper()).available:
-        pytest.skip(f'{codec} not found')
+    skip_codec_unavailable(codec)
     codec_obj = zarr3codecs._CODEC_CLASSES[codec](**kwargs)
     restored = type(codec_obj).from_dict(
         json.loads(json.dumps(codec_obj.to_dict()))
@@ -1008,8 +970,8 @@ def test_zarr_metadata_roundtrip(codec: str, kwargs: dict[str, Any]) -> None:
     assert hash(restored) == hash(codec_obj)
 
 
-@pytest.mark.skipif(not imagecodecs.JPEG.available, reason='JPEG missing')
-@pytest.mark.parametrize(
+@requires_codec('jpeg')
+@parametrize(
     ('kwargs', 'samples', 'atol'),
     [
         ({'encoded_color_space': 'grayscale'}, 0, 8),
@@ -1031,7 +993,7 @@ def test_jpegcodec_zarr(
     kwargs: dict[str, Any], samples: int, atol: int
 ) -> None:
     """Test JpegCodec implementing the zarr-extensions jpeg spec."""
-    data = numpy.load(datafiles('rgb.u1.npy'))[:64, :96]
+    data = image_data('rgb', numpy.uint8)
     if samples == 0:
         data = data[..., 0].copy()
     elif samples == 1:
@@ -1064,8 +1026,8 @@ def test_jpegcodec_zarr(
     assert_allclose(decoded, data, atol=atol, rtol=0)
 
 
-@pytest.mark.skipif(not imagecodecs.JPEG.available, reason='JPEG missing')
-@pytest.mark.parametrize(
+@requires_codec('jpeg')
+@parametrize(
     ('kwargs', 'match'),
     [
         ({'encoded_color_space': 'ycbcr'}, 'subsampling required'),
@@ -1097,8 +1059,8 @@ def test_jpegcodec_invalid(kwargs: dict[str, Any], match: str) -> None:
         zarr3codecs.JpegCodec(**kwargs)
 
 
-@pytest.mark.skipif(not imagecodecs.JPEG.available, reason='JPEG missing')
-@pytest.mark.parametrize(
+@requires_codec('jpeg')
+@parametrize(
     ('cfg', 'match'),
     [
         ({'encoded_color_space': 'grayscale'}, "requires 'quality'"),
@@ -1126,8 +1088,8 @@ def test_jpegcodec_invalid_config(cfg: dict[str, Any], match: str) -> None:
         zarr3codecs.JpegCodec.from_dict({'name': 'jpeg', 'configuration': cfg})
 
 
-@pytest.mark.skipif(not imagecodecs.JPEG.available, reason='JPEG missing')
-@pytest.mark.parametrize(
+@requires_codec('jpeg')
+@parametrize(
     'cfg',
     [
         {'quality': 90, 'encoded_color_space': 'grayscale'},
@@ -1151,7 +1113,7 @@ def test_jpegcodec_spec_examples(cfg: dict[str, Any]) -> None:
     assert zarr3codecs.JpegCodec.from_dict(data).to_dict() == data
 
 
-@pytest.mark.skipif(not imagecodecs.JPEG.available, reason='JPEG missing')
+@requires_codec('jpeg')
 def test_jpegcodec_unsupported_subsampling() -> None:
     """Test JpegCodec fails encoding subsampling valid per spec."""
     codec_obj = zarr3codecs.JpegCodec(
@@ -1161,7 +1123,7 @@ def test_jpegcodec_unsupported_subsampling() -> None:
         z = zarr.create_array(
             store,
             shape=(16, 16, 3),
-            dtype='uint8',
+            dtype=numpy.uint8,
             serializer=codec_obj,
             compressors=None,
         )
@@ -1169,13 +1131,11 @@ def test_jpegcodec_unsupported_subsampling() -> None:
             z[:] = 1  # chunks equal to fill value are not encoded
 
 
-@pytest.mark.skipif(not imagecodecs.CMS.available, reason='CMS missing')
-@pytest.mark.parametrize(
-    'kwargs', [{'outplanar': True}, {'outcolorspace': 'rgba'}]
-)
+@requires_codec('cms')
+@parametrize('kwargs', [{'outplanar': True}, {'outcolorspace': 'rgba'}])
 def test_cms_zarr_layout(kwargs: dict[str, Any]) -> None:
     """Test Cms filter changing chunk layout or number of samples."""
-    data = numpy.load(datafiles('rgb.u1.npy'))[:32, :32]
+    data = image_data('rgb', numpy.uint8)[:32, :32]
     data = numpy.stack([data, data])
     codec_obj = zarr3codecs.Cms(
         profile='srgb', outprofile='srgb', colorspace='rgb', **kwargs
