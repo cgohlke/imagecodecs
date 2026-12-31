@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2022-2026, Christoph Gohlke
+# Copyright (c) 2022-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""QOI (Quite OK Image Format) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""QOI codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,7 +47,19 @@ cimport qoi
 
 
 class QOI:
-    """QOI codec constants."""
+    """QOI lossless array-bytes codec for 8-bit RGB and RGBA images.
+
+    QOI (Quite OK Image Format) encodes pixels as runs, indices into an array
+    of recently seen colors, small differences, or full values, which is
+    simple and fast.
+
+    Implemented using the `qoi.h` library.
+
+    Specified in the QOI Specification.
+
+    See also :py:class:`PNG`.
+
+    """
 
     available = True
 
@@ -55,11 +71,11 @@ class QOI:
 
 
 class QoiError(RuntimeError):
-    """QOI codec exceptions."""
+    """QOI codec exception."""
 
 
 def qoi_version():
-    """Return QOI library version string."""
+    """Return QOI library version."""
     return 'qoi 4461cc3'
 
 
@@ -75,12 +91,32 @@ def qoi_encode(
     colorspace=None,
     out=None,
 ):
-    """Return QOI encoded image."""
+    """Return QOI encoded image.
+
+    Parameters:
+        data:
+            Image to encode.
+        colorspace:
+            Color space of data.
+            Defaults to :py:attr:`~QOI.COLORSPACE.SRGB`.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Data shape or dtype is invalid, or output is too small.
+        QoiError:
+            Encoding failed.
+
+    """
     cdef:
         numpy.ndarray src = _array_input(data, out)
         const uint8_t[::1] dst  # must be const to write to bytes
         ssize_t dstsize
-        void* buffer = NULL
+        void *buffer = NULL
         qoi.qoi_desc desc
         int out_len
         int colorspace_ = _enum_value(
@@ -109,17 +145,13 @@ def qoi_encode(
     ):
         raise ValueError('invalid data shape, strides, or dtype')
 
-    desc.width = <unsigned int> layout.width
-    desc.height = <unsigned int> layout.height
-    desc.channels = <unsigned int> layout.samples
+    desc.width = <unsigned int>layout.width
+    desc.height = <unsigned int>layout.height
+    desc.channels = <unsigned int>layout.samples
     desc.colorspace = colorspace_
 
     with nogil:
-        buffer = qoi.qoi_encode(
-            <const void*> src.data,
-            &desc,
-            &out_len
-        )
+        buffer = qoi.qoi_encode(<const void*>src.data, &desc, &out_len)
 
     if buffer == NULL:
         raise QoiError('qoi_encode returned NULL')
@@ -127,16 +159,16 @@ def qoi_encode(
     try:
         out, dstsize, outgiven, outtype = _parse_output(out)
         if out is None:
-            if 0 <= dstsize < <ssize_t> out_len:
+            if 0 <= dstsize < <ssize_t>out_len:
                 raise ValueError('output too small')
             out = _create_output(outtype, out_len)
         dst = out
         dstsize = dst.shape[0]
-        if dstsize < <ssize_t> out_len:
+        if dstsize < <ssize_t>out_len:
             raise ValueError('output too small')
 
         with nogil:
-            memcpy(<void*> dst._data, <const void*> buffer, <size_t> out_len)
+            memcpy(<void*>dst._data, <const void*>buffer, <size_t>out_len)
     finally:
         free(buffer)
 
@@ -150,13 +182,30 @@ def qoi_decode(
     *,
     out=None,
 ):
-    """Return decoded QOI image."""
+    """Return decoded QOI image.
+
+    Parameters:
+        data:
+            Data to decode.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded image, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place, or input is too large.
+        QoiError:
+            Decoding failed.
+
+    """
     cdef:
         numpy.ndarray dst
         const uint8_t[::1] src = data
         ssize_t srcsize = src.shape[0]
         ssize_t dstbytes
-        void* buffer = NULL
+        void *buffer = NULL
         qoi.qoi_desc desc
 
     if data is out:
@@ -167,10 +216,10 @@ def qoi_decode(
 
     with nogil:
         buffer = qoi.qoi_decode(
-            <const void*> src._data,
-            <int> srcsize,
+            <const void*>src._data,
+            <int>srcsize,
             &desc,
-            0
+            0,
         )
     if buffer == NULL:
         raise QoiError('qoi_decode returned NULL')
@@ -186,7 +235,7 @@ def qoi_decode(
         dstbytes = dst.nbytes
 
         with nogil:
-            memcpy(<void*> dst.data, <const void*> buffer, <size_t> dstbytes)
+            memcpy(<void*>dst.data, <const void*>buffer, <size_t>dstbytes)
     finally:
         free(buffer)
 
@@ -194,7 +243,17 @@ def qoi_decode(
 
 
 def qoi_info(const uint8_t[::1] data not None, /):
-    """Return information about QOI image."""
+    """Return information about QOI image.
+
+    Parameters:
+        data:
+            Encoded data.
+
+    Returns:
+        Image properties from the QOI header,
+        including ``shape``, ``dtype``, and ``colorspace``.
+
+    """
     cdef:
         uint32_t width, height
         uint8_t channels, colorspace
@@ -204,16 +263,16 @@ def qoi_info(const uint8_t[::1] data not None, /):
         raise QoiError('invalid QOI header')
 
     width = (
-        (<uint32_t> data[4] << 24)
-        | (<uint32_t> data[5] << 16)
-        | (<uint32_t> data[6] << 8)
-        | <uint32_t> data[7]
+        (<uint32_t>data[4] << 24)
+        | (<uint32_t>data[5] << 16)
+        | (<uint32_t>data[6] << 8)
+        | <uint32_t>data[7]
     )
     height = (
-        (<uint32_t> data[8] << 24)
-        | (<uint32_t> data[9] << 16)
-        | (<uint32_t> data[10] << 8)
-        | <uint32_t> data[11]
+        (<uint32_t>data[8] << 24)
+        | (<uint32_t>data[9] << 16)
+        | (<uint32_t>data[10] << 8)
+        | <uint32_t>data[11]
     )
     channels = data[12]
     colorspace = data[13]
