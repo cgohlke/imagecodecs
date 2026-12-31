@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2019-2026, Christoph Gohlke
+# Copyright (c) 2019-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """BLOSC codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -43,7 +47,19 @@ from blosc cimport *
 
 
 class BLOSC:
-    """BLOSC codec constants."""
+    """BLOSC lossless bytes-bytes meta-compressor for typed binary data.
+
+    Blosc splits data into blocks, which are byte or bit shuffled and
+    compressed independently with BloscLZ, LZ4, LZ4HC, Snappy, zlib, or
+    Zstandard. A header stores the item size, sizes, and compressor.
+    The c-blosc library is in maintenance mode and superseded by c-blosc2.
+
+    Implemented using the `c-blosc`_ library.
+
+    See also :py:class:`BLOSC2`, :py:class:`BITSHUFFLE`,
+    and :py:class:`BYTESHUFFLE`.
+
+    """
 
     available = True
 
@@ -66,11 +82,11 @@ class BLOSC:
 
 
 class BloscError(RuntimeError):
-    """BLOSC codec exceptions."""
+    """BLOSC codec exception."""
 
 
 def blosc_version():
-    """Return C-Blosc library version string."""
+    """Return C-Blosc library version."""
     return 'c-blosc ' + BLOSC_VERSION_STRING.decode()
 
 
@@ -91,7 +107,42 @@ def blosc_encode(
     numthreads=None,
     out=None,
 ):
-    """Return BLOSC encoded data."""
+    """Return BLOSC encoded data.
+
+    Parameters:
+        data:
+            Data to encode.
+        level:
+            Compression level from 0 (no compression) to 9 (maximum).
+            Defaults to ``9``.
+        compressor:
+            Compression codec.
+        shuffle:
+            Shuffle filter.
+        typesize:
+            Size in bytes of the elements to shuffle.
+            By default, the item size of ``data`` is used.
+        blocksize:
+            Size in bytes of the internal blocks.
+            ``0`` or ``None`` selects an automatic block size.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses the C-Blosc default.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            ``typesize`` is zero, ``compressor`` is not supported,
+            or the data is larger than 2 GB.
+        BloscError:
+            Encoding failed.
+
+    """
     cdef:
         ssize_t itemsize
         const uint8_t[::1] src = _readable_input(data, out, &itemsize)
@@ -100,7 +151,7 @@ def blosc_encode(
         ssize_t dstsize
         size_t cblocksize = 0 if blocksize is None else blocksize
         size_t ctypesize = itemsize if typesize is None else typesize
-        const char* compname = NULL
+        const char *compname = NULL
         int clevel = _default_value(level, 9, 0, 9)
         int numinternalthreads = _default_threads(numthreads)
         int compcode = _enum_value(
@@ -142,13 +193,13 @@ def blosc_encode(
             clevel,
             doshuffle,
             ctypesize,
-            <size_t> srcsize,
-            <const void*> src._data,
-            <void*> dst._data,
-            <size_t> dstsize,
-            <const char*> compname,
+            <size_t>srcsize,
+            <const void*>src._data,
+            <void*>dst._data,
+            <size_t>dstsize,
+            <const char*>compname,
             cblocksize,
-            numinternalthreads
+            numinternalthreads,
         )
     if ret <= 0:
         raise BloscError(f'blosc_compress_ctx returned {ret}')
@@ -164,7 +215,29 @@ def blosc_decode(
     numthreads=None,
     out=None,
 ):
-    """Return decoded BLOSC data."""
+    """Return decoded BLOSC data.
+
+    Parameters:
+        data:
+            Data to decode.
+        numthreads:
+            Number of threads to use.
+            Defaults to ``1``.
+            ``0`` uses the C-Blosc default.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Decoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Attempt to transform in-place,
+            or the data or output is larger than 2 GB.
+        BloscError:
+            The header is invalid or decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -184,17 +257,12 @@ def blosc_decode(
         raise BloscError('invalid blosc data: header too short')
 
     # blosc_decompress_ctx trusts the compressed size in the header
-    blosc_cbuffer_sizes(
-        <const void*> src._data,
-        &nbytes,
-        &cbytes,
-        &blocksize
-    )
+    blosc_cbuffer_sizes(<const void*>src._data, &nbytes, &cbytes, &blocksize)
     if (
         (nbytes == 0 and blocksize == 0)
-        or nbytes > <size_t> INT32_MAX  # negative int32 read as size_t
-        or cbytes < <size_t> BLOSC_MIN_HEADER_LENGTH
-        or cbytes > <size_t> srcsize
+        or nbytes > <size_t>INT32_MAX  # negative int32 read as size_t
+        or cbytes < <size_t>BLOSC_MIN_HEADER_LENGTH
+        or cbytes > <size_t>srcsize
     ):
         raise BloscError('blosc_cbuffer_sizes returned invalid blosc data')
 
@@ -202,7 +270,7 @@ def blosc_decode(
 
     if out is None:
         if dstsize < 0:
-            dstsize = <ssize_t> nbytes
+            dstsize = <ssize_t>nbytes
         out = _create_output(outtype, dstsize)
 
     dst = _inplace_input(out) if outgiven else out
@@ -215,10 +283,10 @@ def blosc_decode(
             numinternalthreads = blosc_get_nthreads()
 
         ret = blosc_decompress_ctx(
-            <const void*> src._data,
-            <void*> dst._data,
+            <const void*>src._data,
+            <void*>dst._data,
             dstsize,
-            numinternalthreads
+            numinternalthreads,
         )
     if ret < 0:
         raise BloscError(f'blosc_decompress_ctx returned {ret}')
@@ -228,9 +296,19 @@ def blosc_decode(
 
 
 def blosc_info(const uint8_t[::1] data not None, /):
-    """Return information about BLOSC data."""
+    """Return information about BLOSC data.
+
+    Parameters:
+        data:
+            Encoded data.
+
+    Returns:
+        Compressed data properties, including ``nbytes``, ``cbytes``,
+        ``blocksize``, ``typesize``, ``compressor``, and ``shuffle``.
+
+    """
     cdef:
-        const void* src = <const void*> data._data
+        const void *src = <const void*>data._data
         ssize_t srcsize = data.shape[0]
         size_t nbytes, cbytes, blocksize, typesize
         int flags, version, compversion
