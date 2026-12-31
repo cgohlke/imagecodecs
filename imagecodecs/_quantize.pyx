@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2023-2026, Christoph Gohlke
+# Copyright (c) 2023-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,6 +35,10 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
 """QUANTIZE codec for the imagecodecs package."""
 
 include '_shared.pxi'
@@ -44,7 +48,20 @@ from nc4var cimport *
 
 
 class QUANTIZE:
-    """QUANTIZE codec constants."""
+    """QUANTIZE lossy array-array filter that reduces the precision of
+    floating-point arrays.
+
+    The Scale, BitGroom, Granular BitRound, and BitRound algorithms round or
+    clear the least significant bits of values to a number of significant
+    digits, which makes the data more compressible by subsequent lossless
+    compressors. The quantized values remain valid floating-point numbers, so
+    decoding returns the data unchanged. Non-finite values are not quantized.
+
+    Implemented using modified `nc4var.c`_ from the netCDF-C library.
+
+    See also :py:class:`BFLOAT16` and :py:class:`ZFP`.
+
+    """
 
     available = True
 
@@ -60,11 +77,11 @@ class QUANTIZE:
 
 
 class QuantizeError(RuntimeError):
-    """QUANTIZE codec exceptions."""
+    """QUANTIZE codec exception."""
 
 
 def quantize_version():
-    """Return nc4var library version string."""
+    """Return nc4var library version."""
     return f'nc4var {NC_VERSION_MAJOR}.{NC_VERSION_MINOR}.{NC_VERSION_PATCH}'
 
 
@@ -83,14 +100,35 @@ def quantize_encode(
 ):
     """Return quantized floating point data.
 
-    ``nsd`` ("number of significant digits") is interpreted differently
-    by the modes:
+    Parameters:
+        data:
+            Floating point array to quantize.
+        mode:
+            Quantization mode.
+        nsd:
+            Number of significant digits.
+            Interpretation depends on ``mode``.
+        out:
+            Optional output array.
 
-    - BitGroom, Granular BitRound, and Scale: number of significant
-      decimal digits.
-    - BitRound: number of significant binary digits (bits).
+    Returns:
+        Quantized data, or ``out`` if provided.
 
-    Non-finite values are not quantized.
+    Raises:
+        ValueError:
+            Not a floating point array, or ``nsd`` is out of range.
+        QuantizeError:
+            Quantization failed.
+
+    Notes:
+        The ``nsd`` ("number of significant digits") parameter
+        is interpreted differently by the modes:
+
+        - BitGroom, Granular BitRound, and Scale: number of significant
+          decimal digits.
+        - BitRound: number of significant binary digits (bits).
+
+        Non-finite values are not quantized.
 
     """
     cdef:
@@ -105,11 +143,11 @@ def quantize_encode(
         int nsd_max = 0
         float fill_flt = NAN
         double fill_dbl = NAN
-        const void* fill_value
+        const void *fill_value
 
     data = _array_input(data, out, None, True, True)
     src = data
-    src_size = <size_t> src.size
+    src_size = <size_t>src.size
 
     if src.dtype.kind != 'f' or src.itemsize not in {4, 8}:
         raise ValueError('not a floating-point array')
@@ -117,10 +155,10 @@ def quantize_encode(
     if src.itemsize == 4:
         src_type = NC_FLOAT
         # NaN fill value disables fill value masking
-        fill_value = <const void*> &fill_flt
+        fill_value = <const void*>&fill_flt
     else:
         src_type = NC_DOUBLE
-        fill_value = <const void*> &fill_dbl
+        fill_value = <const void*>&fill_dbl
 
     quantize_mode = _enum_value(mode, QUANTIZE.MODE)
 
@@ -147,16 +185,16 @@ def quantize_encode(
         if quantize_mode == 100:
             if src_type == NC_FLOAT:
                 _quantize_scale(
-                    <float*> dst.data, <float*> src.data, src_size, nsd
+                    <float*>dst.data, <float*>src.data, src_size, nsd
                 )
             else:
                 _quantize_scale(
-                    <double*> dst.data, <double*> src.data, src_size, nsd
+                    <double*>dst.data, <double*>src.data, src_size, nsd
                 )
         else:
             ret = nc4_convert_type(
-                <const void*> src.data,
-                <void*> dst.data,
+                <const void*>src.data,
+                <void*>dst.data,
                 src_type,
                 src_type,
                 src_size,
@@ -164,7 +202,7 @@ def quantize_encode(
                 fill_value,
                 1,  # strict_nc3
                 quantize_mode,
-                nsd
+                nsd,
             )
             if ret < 0:
                 raise QuantizeError(f'nc4_convert_type returned {ret!r}')
@@ -180,9 +218,29 @@ def quantize_decode(
     *,
     out=None,
 ):
-    """Return de-quantized data. Raise QuantizeError if lossy.
+    """Return de-quantized data.
 
-    Out is not used.
+    Parameters:
+        data:
+            Data to return.
+        mode:
+            Quantization mode used to encode data.
+        nsd:
+            Number of significant digits.
+            Not used.
+        out:
+            Not used.
+
+    Returns:
+        Input data.
+
+    Raises:
+        QuantizeError:
+            Quantization mode is lossy.
+
+    Notes:
+        Quantization is lossy and cannot be reversed. Only data encoded
+        with :py:attr:`~QUANTIZE.MODE.NOQUANTIZE` can be decoded.
 
     """
     if _enum_value(mode, QUANTIZE.MODE) != NC_NOQUANTIZE:
@@ -195,14 +253,15 @@ def quantize_decode(
 # and bits is determined from the nsd. For example, if nsd=1, bits will be 4.
 # https://github.com/Blosc/bcolz utils.py
 
+
 ctypedef fused data_t:
     float
     double
 
 
 cdef void _quantize_scale(
-    data_t* dst,
-    const data_t* src,
+    data_t *dst,
+    const data_t *src,
     const ssize_t size,
     const int nsd,
 ) noexcept nogil:
@@ -215,6 +274,6 @@ cdef void _quantize_scale(
         value = src[i] * scale
         # skip Inf, NaN, and values without fractional bits at this scale
         if fabs(value) < 4503599627370496.0:  # 2**52
-            dst[i] = <data_t> (round(value) / scale)
+            dst[i] = <data_t>(round(value) / scale)
         else:
             dst[i] = src[i]
