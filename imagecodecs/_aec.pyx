@@ -6,7 +6,7 @@
 # cython: nonecheck = False
 # cython: freethreading_compatible = True
 
-# Copyright (c) 2019-2026, Christoph Gohlke
+# Copyright (c) 2019-2027, Christoph Gohlke
 # All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
@@ -35,7 +35,11 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""AEC (Adaptive Entropy Coding) codec for the imagecodecs package."""
+# Any code or documentation derived from this source or its documentation,
+# including ports, translations, and reimplementations, whether produced by
+# humans or AI, MUST retain the above copyright notice and the license text.
+
+"""AEC codec for the imagecodecs package."""
 
 include '_shared.pxi'
 
@@ -43,7 +47,20 @@ from libaec cimport *
 
 
 class AEC:
-    """AEC codec constants."""
+    """AEC lossless bytes-bytes compressor for integer samples.
+
+    AEC (Adaptive Entropy Coding) is the CCSDS lossless data compression
+    standard, which applies an adaptive Rice coder to samples of 1 to 32 bits
+    after optional preprocessing.
+    It does not work well with interleaved RGB samples.
+
+    Implemented using the `libaec`_ library.
+
+    Specified in CCSDS 121.0-B-3.
+
+    See also :py:class:`SZIP` and :py:class:`RCOMP`.
+
+    """
 
     available = True
 
@@ -59,7 +76,7 @@ class AEC:
 
 
 class AecError(RuntimeError):
-    """AEC codec exceptions."""
+    """AEC codec exception."""
 
     def __init__(self, func, err):
         msg = {
@@ -75,7 +92,7 @@ class AecError(RuntimeError):
 
 
 def aec_version():
-    """Return libaec library version string."""
+    """Return libaec library version."""
     return (
         f'libaec {AEC_VERSION_MAJOR}.{AEC_VERSION_MINOR}.{AEC_VERSION_PATCH}'
     )
@@ -99,6 +116,33 @@ def aec_encode(
     """Return AEC encoded data.
 
     Does not work well with RGB contig samples.
+
+    Parameters:
+        data:
+            Data to encode.
+        bitspersample:
+            Number of significant bits per sample.
+            By default, the item size of ``data`` in bits.
+        flags:
+            Libaec flags.
+            Defaults to :py:attr:`~AEC.FLAG.DATA_PREPROCESS`.
+        blocksize:
+            Samples per block.
+            Must be 8, 16, 24, 32, or 64.
+        rsi:
+            Reference sample interval in blocks in range 1 to 4096.
+        out:
+            Optional output buffer.
+
+    Returns:
+        Encoded data, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input or output parameters are invalid, or output buffer is
+            too small.
+        AecError:
+            Encoding failed.
 
     """
     cdef:
@@ -133,10 +177,18 @@ def aec_encode(
         else:
             src = view.tobytes()  # copy
         if view.format.lstrip('@=<>!') in {
-            'b', 'h', 'i', 'l', 'q', 'n', 'f', 'd', 'e'
+            'b',
+            'h',
+            'i',
+            'l',
+            'q',
+            'n',
+            'f',
+            'd',
+            'e',
         }:
             flags_ |= AEC_DATA_SIGNED
-        bits_per_sample = <unsigned int> (view.itemsize * 8)
+        bits_per_sample = <unsigned int>(view.itemsize * 8)
 
     srcsize = src.shape[0]
 
@@ -163,10 +215,10 @@ def aec_encode(
 
     try:
         with nogil:
-            memset(<void*> &strm, 0, sizeof(aec_stream))
-            strm.next_in = <unsigned char*> src._data
+            memset(<void*>&strm, 0, sizeof(aec_stream))
+            strm.next_in = <unsigned char*>src._data
             strm.avail_in = srcsize
-            strm.next_out = <unsigned char*> dst._data
+            strm.next_out = <unsigned char*>dst._data
             strm.avail_out = dstsize
             strm.bits_per_sample = bits_per_sample
             strm.block_size = block_size
@@ -182,8 +234,8 @@ def aec_encode(
             if ret != AEC_OK:
                 raise AecError('aec_encode', ret)
 
-            byteswritten = <ssize_t> strm.total_out
-            if strm.total_in != <size_t> srcsize:
+            byteswritten = <ssize_t>strm.total_out
+            if strm.total_in != <size_t>srcsize:
                 raise ValueError('output buffer too small')
 
             # AEC_STREAM_ERROR if the final flush did not fit in output
@@ -211,7 +263,37 @@ def aec_decode(
     rsi=None,
     out=None,
 ):
-    """Return decoded AEC data."""
+    """Return decoded AEC data.
+
+    Parameters:
+        data:
+            Data to decode.
+        bitspersample:
+            Number of significant bits per sample.
+            By default, the item size of ``out`` in bits, if ``out``
+            is an array.
+        flags:
+            Libaec flags.
+            Defaults to :py:attr:`~AEC.FLAG.AEC_DATA_PREPROCESS`.
+        blocksize:
+            Samples per block.
+            Must be 8, 16, 24, 32, or 64.
+        rsi:
+            Reference sample interval in blocks in range 1 to 4096.
+        out:
+            Optional output array.
+
+    Returns:
+        Decoded array, or ``out`` if provided.
+
+    Raises:
+        ValueError:
+            Input or output parameters are invalid, or output is not
+            contiguous.
+        AecError:
+            Decoding failed.
+
+    """
     cdef:
         const uint8_t[::1] src = data
         const uint8_t[::1] dst  # must be const to write to bytes
@@ -265,10 +347,10 @@ def aec_decode(
 
     try:
         with nogil:
-            memset(<void*> &strm, 0, sizeof(aec_stream))
-            strm.next_in = <unsigned char*> src._data
+            memset(<void*>&strm, 0, sizeof(aec_stream))
+            strm.next_in = <unsigned char*>src._data
             strm.avail_in = srcsize
-            strm.next_out = <unsigned char*> dst._data
+            strm.next_out = <unsigned char*>dst._data
             strm.avail_out = dstsize
             strm.bits_per_sample = bits_per_sample
             strm.block_size = block_size
@@ -284,8 +366,8 @@ def aec_decode(
             if ret != AEC_OK:
                 raise AecError('aec_decode', ret)
 
-            byteswritten = <ssize_t> strm.total_out
-            if strm.total_in != <size_t> srcsize:
+            byteswritten = <ssize_t>strm.total_out
+            if strm.total_in != <size_t>srcsize:
                 raise ValueError('output buffer too small')
     finally:
         if initialized:
@@ -307,25 +389,25 @@ cdef _aec_decode(
 ):
     """Decode AEC stream of unknown decoded size into growing buffer."""
     cdef:
-        size_t srcsize = <size_t> src.shape[0]
+        size_t srcsize = <size_t>src.shape[0]
         size_t size = _align_size_t(srcsize * 8)
         size_t total_in, total_out
-        uint8_t* buffer = NULL
-        uint8_t* tmp
+        uint8_t *buffer = NULL
+        uint8_t *tmp
         aec_stream strm
         int ret = AEC_OK
         bint initialized = False
 
     try:
         with nogil:
-            buffer = <uint8_t*> malloc(size)
+            buffer = <uint8_t*>malloc(size)
             if buffer == NULL:
                 raise MemoryError('failed to allocate output buffer')
 
-            memset(<void*> &strm, 0, sizeof(aec_stream))
-            strm.next_in = <unsigned char*> src._data
+            memset(<void*>&strm, 0, sizeof(aec_stream))
+            strm.next_in = <unsigned char*>src._data
             strm.avail_in = srcsize
-            strm.next_out = <unsigned char*> buffer
+            strm.next_out = <unsigned char*>buffer
             strm.avail_out = size
             strm.bits_per_sample = bits_per_sample
             strm.block_size = block_size
@@ -344,11 +426,7 @@ cdef _aec_decode(
                 # AEC_MEM_ERROR: output ended within a sample
                 if ret != AEC_OK and ret != AEC_MEM_ERROR:
                     raise AecError('aec_decode', ret)
-                if (
-                    ret == AEC_OK
-                    and strm.avail_in == 0
-                    and strm.avail_out > 0
-                ):
+                if ret == AEC_OK and strm.avail_in == 0 and strm.avail_out > 0:
                     break
                 if (
                     strm.total_in == total_in
@@ -357,16 +435,16 @@ cdef _aec_decode(
                 ):
                     raise AecError('aec_decode', AEC_STREAM_ERROR)
                 # grow geometrically and resume decoding
-                tmp = <uint8_t*> realloc(<void*> buffer, size * 2)
+                tmp = <uint8_t*>realloc(<void*>buffer, size * 2)
                 if tmp == NULL:
                     raise MemoryError('failed to reallocate output buffer')
                 buffer = tmp
-                strm.next_out = <unsigned char*> (buffer + strm.total_out)
+                strm.next_out = <unsigned char*>(buffer + strm.total_out)
                 strm.avail_out = size * 2 - strm.total_out
                 size *= 2
 
         out = _create_output(
-            outtype, <ssize_t> strm.total_out, <const char*> buffer
+            outtype, <ssize_t>strm.total_out, <const char*>buffer
         )
     finally:
         if initialized:
