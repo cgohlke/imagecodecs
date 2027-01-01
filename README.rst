@@ -24,14 +24,14 @@ RCOMP (Rice), SPERR, SZ3, and ZFP;
 **Filters**: Bitorder reversal, CMS (color space transformations), Delta,
 Quantize (Scale, BitGroom, BitRound, GranularBR), and XOR Delta;
 **Shufflers**: Bitshuffle, Byteshuffle, Floating Point Predictor, Meshopt,
-Packed Integers (TIFF, MONO p and packed), and WavPack,
+Packed Integers (TIFF, MONO p and packed), and WavPack;
 **Type conversions**: Bfloat16 (brain floating point), and Float24 (24-bit
 floating point); and
 **Checksums**: CRC-32, Adler-32, Fletcher-32, and Jenkins lookup3.
 
 :Author: `Christoph Gohlke <https://www.cgohlke.com>`_
 :License: BSD-3-Clause
-:Version: 2026.11.11
+:Version: 2027.1.1
 :DOI: `10.5281/zenodo.6915978 <https://doi.org/10.5281/zenodo.6915978>`_
 
 Quickstart
@@ -49,7 +49,9 @@ Imagecodecs is also available in other package repositories such as
 
 See `Requirements`_ and `Notes`_ for building from source.
 
-See `Programming interface`_ and `Examples`_ for using the library.
+See `Examples`_, `Programming interface`_ and the
+`Documentation <https://www.cgohlke.com/docs/imagecodecs/>`_
+for using the library.
 
 Source code and support are available on
 `GitHub <https://github.com/cgohlke/imagecodecs>`_.
@@ -60,64 +62,64 @@ Requirements
 This revision was tested with the following requirements and dependencies
 (other versions may work):
 
-- `CPython <https://www.python.org>`_ 3.12.10, 3.13.17, 3.14.10, 3.15.2 64-bit
-- `numpy <https://pypi.org/project/numpy>`_ 2.5.4
-- `zarr <https://pypi.org/project/zarr/>`_ 3.4.2
+- `CPython <https://www.python.org>`_ 3.12.10, 3.13.17, 3.14.11, 3.15.3 64-bit
+- `Numpy <https://pypi.org/project/numpy>`_ 2.6.0
+- `Zarr <https://pypi.org/project/zarr/>`_ 3.5.0
   (optional, for Zarr 3 compatible codecs)
-- `numcodecs <https://pypi.org/project/numcodecs/>`_ 0.17.1
+- `Numcodecs <https://pypi.org/project/numcodecs/>`_ 0.18.0
   (optional, for Zarr file format 2 compatible codecs)
 
 Build requirements:
 
-- `Cython <https://github.com/cython/cython>`_ 3.3.1
+- `Cython <https://github.com/cython/cython>`_ 3.3.2
 - `brotli <https://github.com/google/brotli>`_ 1.2.1
 - `bzip2 <https://gitlab.com/bzip2/bzip2>`_ 1.0.8
 - `c-blosc <https://github.com/Blosc/c-blosc>`_ 1.21.7
-- `c-blosc2 <https://github.com/Blosc/c-blosc2>`_ 3.6.0
-- `charls <https://github.com/team-charls/charls>`_ 2.4.5
+- `c-blosc2 <https://github.com/Blosc/c-blosc2>`_ 3.10.0
+- `charls <https://github.com/team-charls/charls>`_ 2.4.7
 - `giflib <https://sourceforge.net/projects/giflib/>`_ 6.1.3
 - `isa-l <https://github.com/intel/isa-l>`_ 2.32.1
 - `jpegli <https://github.com/google/jpegli>`_ main
-- `jxrlib <https://github.com/cgohlke/jxrlib>`_ 1.2
+- `jxrlib <https://github.com/cgohlke/jxrlib>`_ 1.2 (modified)
 - `lcms2 <https://github.com/mm2/Little-CMS>`_ 2.20.0
-- `lerc <https://github.com/Esri/lerc>`_ 4.3.0
+- `lerc <https://github.com/Esri/lerc>`_ 4.3.1
 - `libaec <https://github.com/Deutsches-Klimarechenzentrum/libaec>`_ 1.1.8
 - `libavif <https://github.com/AOMediaCodec/libavif>`_ 1.4.2
   (`aom <https://aomedia.googlesource.com/aom>`_ 3.15.3,
-  `dav1d <https://github.com/videolan/dav1d>`_ 1.5.4,
+  `dav1d <https://github.com/videolan/dav1d>`_ 1.6.0,
   `rav1e <https://github.com/xiph/rav1e>`_ 0.8.1,
   `svt-av1 <https://gitlab.com/AOMediaCodec/SVT-AV1>`_ 4.3.0,
   `libyuv <https://chromium.googlesource.com/libyuv/libyuv>`_ main,
   `libxml2 <https://gitlab.gnome.org/GNOME/libxml2>`_ 2.15.4)
-- `libdeflate <https://github.com/ebiggers/libdeflate>`_ 1.26
+- `libdeflate <https://github.com/ebiggers/libdeflate>`_ 1.27
 - `libheif <https://github.com/strukturag/libheif>`_ 1.23.7
   (`libde265 <https://github.com/strukturag/libde265>`_ 1.1.3,
   `x265 <https://bitbucket.org/multicoreware/x265_git/src/master/>`_ 4.2)
-- `libjpeg-turbo <https://github.com/libjpeg-turbo/libjpeg-turbo>`_ 3.2.1
-- `libjxl <https://github.com/libjxl/libjxl>`_ 0.12.0
+- `libjpeg-turbo <https://github.com/libjpeg-turbo/libjpeg-turbo>`_ 3.2.2
+- `libjxl <https://github.com/libjxl/libjxl>`_ 0.13.0
 - `libjxs <https://jpeg.org/jpegxs/software.html>`_ 3.0.2-ED3
-- `liblzma <https://github.com/tukaani-project/xz>`_ 5.8.4
+- `liblzma <https://github.com/tukaani-project/xz>`_ 5.8.5
 - `libpng <https://github.com/glennrp/libpng>`_ 1.6.59
 - `libpng-apng <https://sourceforge.net/projects/libpng-apng/>`_ 1.6.59
 - `libtiff <https://gitlab.com/libtiff/libtiff>`_ 4.7.2 (with issue 864 patch)
 - `libultrahdr <https://github.com/google/libultrahdr>`_ 2.0.2
 - `libwebp <https://github.com/webmproject/libwebp>`_ 1.6.0
-- `lz4 <https://github.com/lz4/lz4>`_ 1.11.1
+- `lz4 <https://github.com/lz4/lz4>`_ 1.12.0
 - `meshoptimizer <https://github.com/zeux/meshoptimizer>`_ 1.3
-- `openexr <https://github.com/AcademySoftwareFoundation/openexr>`_ 3.5.4
+- `openexr <https://github.com/AcademySoftwareFoundation/openexr>`_ 3.5.5
   (`imath <https://github.com/AcademySoftwareFoundation/Imath>`_ 3.2.3)
 - `openjpeg <https://github.com/uclouvain/openjpeg>`_ 2.5.4
 - `openjph <https://github.com/aous72/OpenJPH>`_ 0.33.0
 - `openzl <https://github.com/facebook/openzl>`_ 0.3.0
-- `pcodec <https://github.com/mwlon/pcodec>`_ 1.0.4
+- `pcodec <https://github.com/mwlon/pcodec>`_ 1.1.0
 - `snappy <https://github.com/google/snappy>`_ 1.3.1
 - `sperr <https://github.com/NCAR/SPERR>`_ 0.8.5
 - `sz3 <https://github.com/szcompressor/SZ3>`_ 3.4.0
 - `wavpack <https://github.com/dbry/wavpack>`_ 5.9.0
 - `zfp <https://github.com/LLNL/zfp>`_ 1.0.1
 - `zlib <https://github.com/madler/zlib>`_ 1.4
-- `zlib-ng <https://github.com/zlib-ng/zlib-ng>`_ 2.3.3
-- `zstd <https://github.com/facebook/zstd>`_ 1.5.7
+- `zlib-ng <https://github.com/zlib-ng/zlib-ng>`_ 2.4.0
+- `zstd <https://github.com/facebook/zstd>`_ 1.6.0
 
 Unmaintained or discontinued build requirements:
 
@@ -125,7 +127,7 @@ Unmaintained or discontinued build requirements:
 - `jetraw <https://github.com/Jetraw>`_ 23.03.16.4
 - `lzfse <https://github.com/lzfse/lzfse/>`_ 1.0
 - `lzham_codec <https://github.com/richgel999/lzham_codec/>`_ 1.0
-- `lzokay <https://github.com/AxioDL/lzokay>`_ db2df1f
+- `lzokay <https://github.com/AxioDL/lzokay>`_ 3827d21
 - `mozjpeg <https://github.com/mozilla/mozjpeg>`_ 4.1.5
 - `zopfli <https://github.com/google/zopfli>`_ 1.0.3
 
@@ -133,13 +135,22 @@ Bundled source files:
 
 - `bcdec.h <https://github.com/iOrange/bcdec>`_ 80859ed
 - `bitshuffle <https://github.com/kiyo-masui/bitshuffle>`_ 0.5.2
-- bmp.c original 0BSD implementation
-- ccitt.c original 0BSD implementation
-- `cfitsio ricecomp.c, pliocomp.c, hcompress.c
-  <https://heasarc.gsfc.nasa.gov/fitsio/>`_ modified
+- `bmp.c
+  <https://github.com/cgohlke/imagecodecs/blob/master/3rdparty/bmp/bmp.c>`_
+  original 0BSD implementation
+- `ccitt.c
+  <https://github.com/cgohlke/imagecodecs/blob/master/3rdparty/ccitt/ccitt.c>`_
+  original 0BSD implementation
+- `cfitsio <https://heasarc.gsfc.nasa.gov/fitsio/>`_
+  modified ricecomp.c, pliocomp.c, hcompress.c
 - `h5checksum.c <https://github.com/HDFGroup/hdf5/>`_ modified
-- jpeg_tools.c original 0BSD implementation
-- `jpg_0XC3.cpp
+- `imcd.c
+  <https://github.com/cgohlke/imagecodecs/blob/master/imagecodecs/imcd.c>`_
+  original BSD-3 implementation
+- `jpeg_tools.c
+  <https://github.com/cgohlke/imagecodecs/blob/master/3rdparty/jpeg_tools/jpeg_tools.c>`_
+  original 0BSD implementation
+- `jpg_0xc3.cpp
   <https://github.com/rordenlab/dcm2niix/blob/master/console/jpg_0XC3.cpp>`_
   modified
 - `liblj92
@@ -148,36 +159,78 @@ Bundled source files:
 - `libspng <https://github.com/randy408/libspng>`_ 0d37ad9
 - `nc4var.c <https://github.com/Unidata/netcdf-c/blob/main/libsrc4/nc4var.c>`_
   modified
-- pcx.c original 0BSD implementation
+- `pcx.c
+  <https://github.com/cgohlke/imagecodecs/blob/master/3rdparty/pcx/pcx.c>`_
+  original 0BSD implementation
 - `pg_lzcompress.c <https://github.com/postgres/postgres>`_ modified
-- `libtiff pixarlog.c
+- `pixarlog.c
   <https://gitlab.com/libtiff/libtiff/-/blob/master/libtiff/tif_pixarlog.c>`_
-  v4.7.1 modified
+  modified from libtiff v4.7.1
 - `qoi.h <https://github.com/phoboslab/qoi/>`_ 4461cc3
 - `rgbe.c <https://www.graphics.cornell.edu/~bjw/rgbe/rgbe.c>`_ modified
-- tga.c original 0BSD implementation
-- wic.cpp original 0BSD implementation
+- `tga.c
+  <https://github.com/cgohlke/imagecodecs/blob/master/3rdparty/tga/tga.c>`_
+  original 0BSD implementation
+- `wic.cpp
+  <https://github.com/cgohlke/imagecodecs/blob/master/3rdparty/wic/wic.cpp>`_
+  original 0BSD implementation
 
 Test requirements:
 
-- `tifffile <https://github.com/cgohlke/tifffile>`_ 2026.11.8
-- `czifile <https://github.com/cgohlke/czifile>`_ 2026.11.8
-- `liffile <https://github.com/cgohlke/liffile>`_ 2026.11.8
-- `sdtfile <https://github.com/cgohlke/sdtfile>`_ 2026.11.6
-- `roifile <https://github.com/cgohlke/roifile>`_ 2026.11.6
+- `tifffile <https://github.com/cgohlke/tifffile>`_ 2027.1.1
+- `czifile <https://github.com/cgohlke/czifile>`_ 2027.1.1
+- `liffile <https://github.com/cgohlke/liffile>`_ 2026.12.12
+- `sdtfile <https://github.com/cgohlke/sdtfile>`_ 2026.12.4
+- `roifile <https://github.com/cgohlke/roifile>`_ 2027.1.1
 - `kerchunk <https://github.com/fsspec/kerchunk>`_ 0.2.10
 - `python-blosc <https://github.com/Blosc/python-blosc>`_ 1.11.4
-- `python-blosc2 <https://github.com/Blosc/python-blosc2>`_ 4.14.1
-- `python-brotli <https://github.com/google/brotli/tree/master/python>`_ 1.2.0
+- `python-blosc2 <https://github.com/Blosc/python-blosc2>`_ 4.17.0
+- `python-brotli <https://github.com/google/brotli/tree/master/python>`_ 1.2.1
 - `python-lz4 <https://github.com/python-lz4/python-lz4>`_ 4.4.5
 - `python-lzf <https://github.com/teepark/python-lzf>`_ 0.2.6
 - `python-snappy <https://github.com/andrix/python-snappy>`_ 0.6.1
 - `pyliblzfse <https://github.com/ydkhatri/pyliblzfse>`_ 0.4.1
-- `backports.zstd <https://github.com/rogdham/backports.zstd>`_ 1.7.0
-- `zopflipy <https://github.com/hattya/zopflipy>`_ 1.13
+- `backports.zstd <https://github.com/rogdham/backports.zstd>`_ 1.9.0
+- `zopflipy <https://github.com/hattya/zopflipy>`_ 1.14
 
 Revisions
 ---------
+
+2027.1.1
+
+- Reject object arrays as codec input and output buffers (#169, security).
+- Reject out-of-range data and > 25 bits in jpeg2k_encode (breaking).
+- Return all channels, contiguous by default, from jpegxl_decode (breaking).
+- Change jpegxl_encode default transfer for uint16 to sRGB (breaking).
+- Change jpeg2k_decode to not apply ICC profiles by default (breaking).
+- Remove unused usecontainer parameter from jpegxl_encode_jpeg (breaking).
+- Avoid growing lz4_decode output on corrupt data (requires lz4 >= 1.11.0).
+- Raise NotImplementedError from info functions of codecs without info.
+- Add iccprofile to PNG, APNG, WEBP, JPEG2K, JPEGXR, and JPEGXL encoders.
+- Add iccprofile to jpegxr_info.
+- Add ratio and subsampling parameters to jpeg2k_encode.
+- Add keepcolorspace parameter to jpeg2k_decode.
+- Add extrasample, extradistance, and frames parameters to jpegxl_encode.
+- Add planar and hasalpha parameters to jpegxl_decode and jpegxl_info.
+- Support JXL and JP2000 compression in tiff_encode (requires libtiff > 4.7.2).
+- Support BLIZZ codec in BLOSC2 (requires c-blosc2 >= 3.10.0).
+- Support more chroma subsampling modes in jpeg2k_decode.
+- Support contiguous extra samples and planar RGB in jpegxl_encode.
+- Support arrays with incompatible strides in PNG and JPEG encoders.
+- Fix PNG and JPEG encoders for arrays with leading singleton dimensions.
+- Fix (a)png_decode failing on bad chunks after image data (regression).
+- Fix tiff_encode ignoring level for LERC compression without subcodec.
+- Fix tiff_encode silently writing invalid data with unknown codecs.
+- Fix CCITT 2D decoding of zero-length runs (#167).
+- Fix JPEG2K stream seek/skip bounds and check component data (security).
+- Fix jpeg2k_encode lossless RGB not being lossless for extreme input.
+- Fix jpeg2k_encode overflow at > 16 bits with too many resolutions.
+- Fix jpeg2k_decode applying ICC profiles to grayscale images > 8-bit.
+- Fix htj2k_decode integer wraparound of out-of-range samples (#171).
+- Fix ljpeg_decode crash on scan without Huffman table (security).
+- Fix ljpeg_decode handling of fill bytes and other SOF markers.
+- Fix lz4h5_encode crash with blocksize < 1 (#168).
+- Improve documentation.
 
 2026.11.11
 
@@ -432,7 +485,7 @@ The purpose of the Imagecodecs library is to support Python modules in
 encoding and decoding such data segments. The specific aims are:
 
 - Provide functions for encoding and decoding small image data segments
-  in-memory (as opposed to in-file) from and to bytes or numpy arrays for
+  in-memory (as opposed to in-file) from and to bytes or NumPy arrays for
   many compression and filtering methods.
 - Support image formats and compression methods that are not available
   elsewhere in the Python ecosystem.
@@ -453,14 +506,17 @@ Each codec is exposed through a set of module attributes, where ``CODEC``
 and ``codec`` stand for the upper and lower case codec name, for example,
 ``JPEG2K`` and ``jpeg2k``:
 
-- ``CODEC``: class with an ``available`` attribute indicating whether
-  the codec is available in the build, and enums of codec constants.
+- ``CODEC``: class with a description of the codec, an ``available`` attribute
+  indicating whether the codec is available in the build, and enums of
+  codec constants.
 - ``CodecError``: exception raised by the codec functions.
 - ``codec_version()``: return version of the underlying library.
 - ``codec_check(data)``: return whether data likely are encoded by the
   codec, or ``None`` if unknown.
-- ``codec_info(data)``: return information about encoded data, such as
-  shape and dtype, without decoding (not supported by all codecs).
+- ``codec_info(data, ...)``: return information about encoded data, such
+  as shape and dtype, without decoding (not supported by all codecs).
+  The shape and dtype match the output of ``codec_decode`` called with
+  the same arguments.
 - ``codec_encode(data, ..., out)``: return encoded data.
 - ``codec_decode(data, ..., out)``: return decoded data.
 
@@ -468,9 +524,9 @@ The encode, decode, and info functions of codecs not available in the
 build raise ``DelayedImportError``. Functions not implemented by a codec
 raise ``NotImplementedError``.
 
-Encode functions take numpy arrays or bytes-like objects and return
+Encode functions take NumPy arrays or bytes-like objects and return
 bytes-like encoded data. Decode functions take bytes-like encoded data
-and return numpy arrays (image and array codecs) or bytes-like objects
+and return NumPy arrays (image and array codecs) or bytes-like objects
 (byte compressors and filters).
 
 The optional ``out`` parameter of encode and decode functions controls
@@ -479,16 +535,16 @@ the output:
 ``bytes`` or ``bytearray`` select the type of the allocated output;
 an integer specifies the output size;
 a writable, contiguous buffer receives the output directly.
-Functions returning numpy arrays return a new array, or ``out`` or a view
+Functions returning NumPy arrays return a new array, or ``out`` or a view
 of it with the decoded shape and dtype.
 Functions returning bytes-like objects return a new ``bytes`` or
 ``bytearray`` object, or a view of the provided ``out`` buffer:
-a 1D uint8 view of a numpy array, a byte memoryview of other buffers,
+a 1D uint8 view of a NumPy array, a byte memoryview of other buffers,
 or the bytearray itself if completely filled.
 The length of the returned object is the number of bytes written.
 
 Some codecs deviate from these rules, for example, filters and shufflers
-may return numpy arrays from encode functions, and some functions return
+may return NumPy arrays from encode functions, and some functions return
 tuples. Refer to the docstrings and type hints of individual functions.
 
 Additional functions, such as checksums (``zlib_crc32``),
@@ -527,7 +583,7 @@ Print the version of the JPEG2K codec's underlying OpenJPEG library:
     >>> jpeg2k_version()
     'openjpeg 2.5.4'
 
-Encode a numpy array in lossless JP2 format:
+Encode a NumPy array in lossless JP2 format:
 
 .. code-block:: python
 
@@ -551,7 +607,7 @@ Obtain information about the encoded image:
     >>> jpeg2k_info(encoded)
     {..., 'shape': (256, 256, 3), 'dtype': dtype('uint8'), ...}
 
-Decode the JP2 encoded bytes to a numpy array:
+Decode the JP2 encoded bytes to a NumPy array:
 
 .. code-block:: python
 
@@ -559,7 +615,7 @@ Decode the JP2 encoded bytes to a numpy array:
     >>> numpy.array_equal(decoded, array)
     True
 
-Decode the JP2 encoded bytes to an existing numpy array:
+Decode the JP2 encoded bytes to an existing NumPy array:
 
 .. code-block:: python
 
@@ -589,14 +645,14 @@ Not all codecs are fully implemented, raising exceptions at runtime:
      ...
     NotImplementedError: dicomrle_encode
 
-Write the numpy array to a JP2 file:
+Write the NumPy array to a JP2 file:
 
 .. code-block:: python
 
     >>> from imagecodecs import imwrite, imread
     >>> imwrite('_test.jp2', array)
 
-Read the image from the JP2 file as numpy array:
+Read the image from the JP2 file as NumPy array:
 
 .. code-block:: python
 
@@ -614,7 +670,7 @@ Create a JPEG 2000 compressed Zarr format 2 (legacy) array using numcodecs:
     >>> zarr.zeros(
     ...     (4, 5, 512, 512, 3),
     ...     chunks=(1, 1, 256, 256, 3),
-    ...     dtype='u2',
+    ...     dtype=numpy.uint16,
     ...     compressor=Jpeg2k(bitspersample=10),
     ...     zarr_format=2,
     ... )
@@ -629,7 +685,7 @@ Create a Delta-LZW compressed Zarr format 3 array using native zarr codecs:
     >>> zarr.zeros(
     ...     (4, 5, 512, 512, 3),
     ...     chunks=(1, 1, 256, 256, 3),
-    ...     dtype='u1',
+    ...     dtype=numpy.uint8,
     ...     codecs=[Delta(), zarr.codecs.BytesCodec(), Lzw()],
     ... )
     <Array ... shape=(4, 5, 512, 512, 3) dtype=uint8>
