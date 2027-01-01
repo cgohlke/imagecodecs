@@ -4,6 +4,42 @@
 Revisions
 =========
 
+2027.1.1
+
+- Reject object arrays as codec input and output buffers (#169, security).
+- Reject out-of-range data and > 25 bits in jpeg2k_encode (breaking).
+- Return all channels, contiguous by default, from jpegxl_decode (breaking).
+- Change jpegxl_encode default transfer for uint16 to sRGB (breaking).
+- Change jpeg2k_decode to not apply ICC profiles by default (breaking).
+- Remove unused usecontainer parameter from jpegxl_encode_jpeg (breaking).
+- Avoid growing lz4_decode output on corrupt data (requires lz4 >= 1.11.0).
+- Raise NotImplementedError from info functions of codecs without info.
+- Add iccprofile to PNG, APNG, WEBP, JPEG2K, JPEGXR, and JPEGXL encoders.
+- Add iccprofile to jpegxr_info.
+- Add ratio and subsampling parameters to jpeg2k_encode.
+- Add keepcolorspace parameter to jpeg2k_decode.
+- Add extrasample, extradistance, and frames parameters to jpegxl_encode.
+- Add planar and hasalpha parameters to jpegxl_decode and jpegxl_info.
+- Support JXL and JP2000 compression in tiff_encode (requires libtiff > 4.7.2).
+- Support BLIZZ codec in BLOSC2 (requires c-blosc2 >= 3.10.0).
+- Support more chroma subsampling modes in jpeg2k_decode.
+- Support contiguous extra samples and planar RGB in jpegxl_encode.
+- Support arrays with incompatible strides in PNG and JPEG encoders.
+- Fix PNG and JPEG encoders for arrays with leading singleton dimensions.
+- Fix (a)png_decode failing on bad chunks after image data (regression).
+- Fix tiff_encode ignoring level for LERC compression without subcodec.
+- Fix tiff_encode silently writing invalid data with unknown codecs.
+- Fix CCITT 2D decoding of zero-length runs (#167).
+- Fix JPEG2K stream seek/skip bounds and check component data (security).
+- Fix jpeg2k_encode lossless RGB not being lossless for extreme input.
+- Fix jpeg2k_encode overflow at > 16 bits with too many resolutions.
+- Fix jpeg2k_decode applying ICC profiles to grayscale images > 8-bit.
+- Fix htj2k_decode integer wraparound of out-of-range samples (#171).
+- Fix ljpeg_decode crash on scan without Huffman table (security).
+- Fix ljpeg_decode handling of fill bytes and other SOF markers.
+- Fix lz4h5_encode crash with blocksize < 1 (#168).
+- Improve documentation.
+
 2026.11.11
 
 - Rename JPEG8 codec to JPEG and deprecate JPEG8 alias (breaking).
